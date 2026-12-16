@@ -82,6 +82,13 @@
     "network": "hello.net.xml",
     "demand": "hello.rou.xml"
   },
+  "input_inspection": {
+    "tool": "inspect_sumo_hello_route",
+    "client": "mcp.json",
+    "scope": "Read-only inspection of the synthetic route and proposed launch settings",
+    "evidence": "evidence/binding-20261216.json",
+    "simulation_executed": false
+  },
   "engine_status": "not_verified",
   "mcp_binding_status": "not_implemented",
   "expected_result_status": "native_baseline_pending",
