@@ -2,6 +2,10 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Walking transfer before city acquisition · 16 December 2026
+
+[PR #47](https://github.com/polisplexity/urban-mcp/pull/47) integrated the development candidate at `298baf0`. The [third-city guide](docs/tasks/walking-third-city.md) explains how to check school-to-library access before attempting an independent reproduction. The [walking workflow](.github/workflows/walking.yml) now runs the transfer module before restoring either historical snapshot. In separate offline containers with Python 3.12.14 and the walking dependencies from the local review, all six transfer tests and 46 contract and runtime tests passed. The synthetic study includes an unreachable school, missing or changed inputs and full native versus MCP artifact comparisons. No new city data or host observations were used for these tests. [Issue #41](https://github.com/polisplexity/urban-mcp/issues/41) remains open for independent reproduction and review.
+
 ## Candidate review · 16 December 2026 · local development
 
 Can a reviewer reproduce the historical results and distinguish a longer walk from a lost route in a separate study? The [review guide](docs/local-candidate-review.md) describes the uncommitted changes over `31e553e`, approved input layout, offline commands, checks by case and unresolved external requirements. The earlier 84/83 walking, 110/131 vegetation and 176/160 drainage counts belong to the November implementations.

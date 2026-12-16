@@ -6,6 +6,8 @@ Start with the project [master test record](../../MASTER_TEST_RECORD.md). See th
 
 For a separate study, follow the [local walking package guide](local-case.md). Use `verify-local` for identity and integrity, then `preflight-local` or the isolated `serve-local` MCP interface for geographic, network and service checks. To create runs, follow the [offline study walkthrough and agent guide](local-study.md). The bundled synthetic grid is a software test. New municipal candidates require their own input, execution and review evidence.
 
+For [issue #41](https://github.com/polisplexity/urban-mcp/issues/41), follow the [third-city reproduction guide](../../docs/tasks/walking-third-city.md). It separates the offline transfer check from the work needed to test the full interface with a different municipality.
+
 The [issue-39 revision](issue-39.md) adds explicit per-school threshold transitions and closed-link route membership, preserves the original numerical results, and repeats the two-city Codex/Hermes tests with a [versioned task](agent-task-issue-39.md). Its evidence is stored separately under `evidence/issue-39/`; the original v1 observations and verdicts remain historical evidence.
 
 ## Scope and inputs
