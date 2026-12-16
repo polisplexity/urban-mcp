@@ -1,0 +1,50 @@
+{
+  "platform": "win32",
+  "architecture": "x64",
+  "node": "v24.13.0",
+  "client_sha256": "6cae97f0c0bc988e83499d485ed89ea607b5c72f1f5fb3f07496c4b4464120aa",
+  "protocol": "2025-06-18",
+  "server": {
+    "name": "GDAL-MCP",
+    "version": "1.14.0"
+  },
+  "snapshot": "20261110T112344Z-500b5c",
+  "archive_sha256": "e6f96c4d4f40e345861e97702c61078702b318b5780f468a31c5cf73854ab150",
+  "inputs": {
+    "harvest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+    "recipe_sha256": "c027d24a0c27abfe83522297a1e0c9b19438472eafaa6a70bd100268ee17008d",
+    "sources_sha256": "3f235c38973d83e4e85f2e506adc09f886a8037ca72110f055880f2167e2b245"
+  },
+  "preparation_code_sha256": "92397251b1cd1408e00aa2f31948a7c045af71c2bb0b8708f2114cd5ea4265db",
+  "requests": 14,
+  "tools": [
+    "municipal_status",
+    "harvest_municipal_sources",
+    "prepare_municipal_data",
+    "inventory_by_district",
+    "read_case_artifact",
+    "service_catalog"
+  ],
+  "rejections": [
+    "unknown ID",
+    "missing artifact"
+  ],
+  "tables": {
+    "library": {
+      "run": "node-library",
+      "service": 813,
+      "districts": 34,
+      "points": 46,
+      "bytes": 1143,
+      "sha256": "aaa8d0c97184e9515bc959bea5c9cf3d4890f6368a215b26fe175ccfc57a3b94"
+    },
+    "health": {
+      "run": "node-health",
+      "service": 703,
+      "districts": 34,
+      "points": 23,
+      "bytes": 1143,
+      "sha256": "08ed8219a4879e34834017a7b8a2e7d974316ddc42e77ecac7bf09580a438273"
+    }
+  }
+}

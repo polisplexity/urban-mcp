@@ -33,6 +33,12 @@ Status, catalog and district inventory verify the active receipt, recipe,
 preparation code, dataset paths and seven file hashes. Artifact reads
 retrieve previous results and do not establish current preparation status.
 
+The [external Node.js client](client-reproduction.md) covers the six
+municipal tools above, including snapshot restoration, exact catalog
+selection and complete CSV delivery. It checks recovery after an unknown
+category and a missing artifact. The Python suite retains responsibility
+for the full geospatial interface, resources and prompts.
+
 Además: 2 recursos concretos del caso, 16 familias de recursos upstream y 4 prompts. La suite lee metadatos vectoriales/ráster, bandas/estadísticas, catálogo/CRS/referencias y un resultado de consulta; renderiza las cuatro familias de prompts. Los hosts pueden exponer estos elementos de forma diferente: el ensayo registró que Codex no ofrecía el selector de prompts de GDAL y sí pudo registrar la justificación mediante la herramienta tipada. Hermes ofreció acceso a prompts/recursos.
 
 Las pruebas con agentes usan la tarea municipal de bibliotecas y salud. No se les atribuye cada llamada de la suite determinista: la evidencia distingue funciones llamadas por cada agente de las probadas por el cliente de protocolo.
