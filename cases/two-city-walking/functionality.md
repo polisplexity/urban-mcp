@@ -32,4 +32,9 @@ Missing input, unknown city/feature/node/edge, remote coordinates, invalid budge
 
 Agent review exposed a specific interpretation hazard: k-shortest paths can overlap. `walking_route` alternatives do not establish availability after a link closure; inspect the new per-rank flags and overlap, then use the separately solved closure analysis for modeled rerouting. The [version-1 narrative review](evidence/narrative-review.md) preserves the original Amsterdam/Helsinki errors. The [current dossier](evidence/issue-39/README.md) records all four hosts' matching diagnostic results and passing targeted JSON claims while retaining broader Hermes prose qualifications.
 
+The [library access checker](../../tools/check_walking_access.py) runs
+outside the MCP server. It checks the [two historical tables](review-20261216.md)
+against source tags, OSM timestamps, route CSVs and per-school diagnostics.
+It leaves the routing rules and all 15 server tools unchanged.
+
 Not admitted: all of OSMnx, all original MCP tools, every driver/parameter, motor-speed imputation, DEM/elevation/grade, metric intersection consolidation, calibrated pedestrian simulation, barriers/turn restrictions, continuous-edge isochrone polygons, wheelchair routing, population coverage, authoritative school/library completeness, or whole-city/global reachability. Add a new operation only with its data contract, municipal need and native comparison.

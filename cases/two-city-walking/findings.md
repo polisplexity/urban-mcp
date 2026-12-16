@@ -27,6 +27,11 @@ The library destination pool includes specialist and academic libraries. Missing
 
 ## Hypothetical link closure
 
+The [per-library tables and source review](review-20261216.md) show how
+many school objects change destination, how many leave coverage and which
+destinations lack recorded admission or hours. They also distinguish
+the retrieval dates from the database timestamps in the raw responses.
+
 For each city, remove the most-used node-pair link among the baseline routes, breaking ties by node IDs. Remove both directions and all parallel edges. This is a reproducible stress-test choice, not an observed closure, an optimal criticality ranking or a proposed intervention.
 
 | Result | Helsinki | Amsterdam |

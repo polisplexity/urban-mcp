@@ -1,0 +1,38 @@
+{
+  "city": "helsinki",
+  "source": "© OpenStreetMap contributors, ODbL-1.0",
+  "access_verified_in_field": false,
+  "manifest_sha256": "6a71ce0b324b31b95c0baadffc19cb1d711aa34a44db60d699987796981fe673",
+  "observations": {
+    "network": {
+      "file": "001.response",
+      "sha256": "fe395ea51e39dbdff50b4c97afc62e4a7f8b43e46f139d82d52f976addee201d",
+      "host": "overpass-api.de",
+      "retrieved_at": "2026-11-10T13:14:40.593744+00:00",
+      "timestamp_osm_base": "2026-11-10T13:13:11Z"
+    },
+    "facilities": {
+      "file": "009.response",
+      "sha256": "a0fea11632a7d21e83ee63fbc165b9cf7de999cc13d566c016463f528fd129c1",
+      "host": "overpass.private.coffee",
+      "retrieved_at": "2026-11-10T13:26:44.606194+00:00",
+      "timestamp_osm_base": "2026-07-24T11:04:51Z"
+    }
+  },
+  "retained_libraries": 31,
+  "csv_sha256": "249330d13c7595fee75bbca8bda2beaafbb9824cbde488e22cb83249a9cb8b97",
+  "baseline": {
+    "origins": 48,
+    "within": 45,
+    "within_missing_tag": 41,
+    "within_yes_tag": 4,
+    "within_missing_access_and_hours": 14
+  },
+  "closure": {
+    "origins": 48,
+    "within": 40,
+    "within_missing_tag": 36,
+    "within_yes_tag": 4,
+    "within_missing_access_and_hours": 19
+  }
+}
