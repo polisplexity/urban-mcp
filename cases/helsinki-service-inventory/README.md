@@ -58,6 +58,14 @@ Sum the CSV's `registered_units` column and compare it with `assigned_point_unit
 
 The [stdio suite](../../urban_mcp_case/mcp_check.py) checks all three selections, every district count and rate, and the zero-count district IDs. The [issue #33 review](review-20261216.md) records 86 checks across 19 tools, including refusal and recovery after withholding a prepared file. It also identifies a library ranking error in an archived host answer. The [original receipt](evidence/reproduction.json) records 72 checks on its own revision. For another municipality, document the registry taxonomy, boundary and population keys, observation dates, treatment of incomplete counts and ambiguous locations, metric CRS and redistribution rights before preparing a separate reference dataset.
 
+## Check the tables from a second client
+
+The [Node.js replay](client-reproduction.md) restores the cached ZIP in a
+new workspace and reads both complete CSVs over stdio from outside Docker.
+It compares their bytes with the native runs above and the published
+tables. The guide includes the Windows client observation and the specific
+evidence a community reviewer can add for [#36](https://github.com/polisplexity/urban-mcp/issues/36).
+
 ## Connect an MCP-capable host
 
 ```sh
@@ -80,7 +88,11 @@ The workflow is `municipal_status` → `harvest_municipal_sources` → `prepare_
 
 ## Repeat and review host tests
 
-Use new labels and initially empty data mounts for each host. A Hermes profile must point at the matching `.urban-mcp/hermes-<label>` directory before launch; the runner does not rewrite that profile.
+Use new labels and initially empty data mounts for each host. The inventory
+runner accepts only Helsinki and refuses a nonempty expected data directory.
+Verify that the isolated Hermes profile points to the matching
+`.urban-mcp/hermes-<label>` directory before launch. The runner checks that
+directory separately from the profile and leaves the profile unchanged.
 
 ```sh
 python tools/run_agent_check.py codex --capability inventory --label inventory-main-review

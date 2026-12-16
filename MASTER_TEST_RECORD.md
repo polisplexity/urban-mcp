@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Helsinki inventory from a Windows client · 16 December 2026
+
+The [review of issue #36](cases/helsinki-service-inventory/client-reproduction.md) found that all four archived host CSV excerpts end before the last district. The [new Node.js client](tools/check_inventory_client.mjs) outside Docker received both complete tables from a Linux server. Each contained 34 districts and 1,143 bytes. They matched their native and published counterparts, including 46 library records and 23 health-station records.
+
+The [Windows receipt](cases/helsinki-service-inventory/evidence/node-client-20261216.json) covers six municipal tools and two expected errors. The separate Python suite passed 86 checks across 19 tools, resources and prompts, plus 69 original-server regressions. No new agent session was run. Community reproduction and independent product qualification remain open.
+
 ## Walking distances and library admission · 16 December 2026
 
 The [review of issue #34](cases/two-city-walking/review-20261216.md) traced the two school-to-library experiments to the archived Overpass responses. The Helsinki facility data carry an OSM base timestamp 109 days earlier than the network, despite both downloads taking place on 10 November. Amsterdam's two timestamps differ by four minutes and one second.

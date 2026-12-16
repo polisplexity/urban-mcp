@@ -37,10 +37,15 @@ def main():
     parser.add_argument("--task",help="Versioned public task path relative to this repository")
     parser.add_argument("--max-turns",type=int,help="Hermes turn budget; default 65 for vegetation, 45 for earlier cases")
     args=parser.parse_args()
-    allowed={"sumo":{"bologna","ingolstadt"},"swmm":{"odense","utrecht"}}
+    allowed={"inventory":{"helsinki"},"sumo":{"bologna","ingolstadt"},"swmm":{"odense","utrecht"}}
     if args.city not in allowed.get(args.capability,{"helsinki","amsterdam"}):
         raise ValueError("City is not supported by the selected capability")
     if not args.label.replace("-","").replace("_","").isalnum():raise SystemExit("Use a simple alphanumeric label")
+    mount=ROOT/".urban-mcp"/(args.host+"-"+args.label)
+    if args.capability=="inventory":
+        # Only the expected directory can be checked here. Hermes uses a separate profile.
+        if mount.is_symlink() or (mount.exists() and (not mount.is_dir() or any(mount.iterdir()))):
+            raise ValueError("The Helsinki inventory requires an empty data directory. Use a new label.")
     out=ROOT/".urban-mcp/agent-evidence"/(args.host+"-"+args.label)
     out.mkdir(parents=True,exist_ok=False)
     work=out/"work";work.mkdir()
@@ -58,7 +63,7 @@ def main():
     if args.host=="codex":
         executable=shutil.which("codex")
         if not executable:raise SystemExit("Install/configure Codex CLI with your account first")
-        cfg=server_config(ROOT/".urban-mcp"/("codex-"+args.label),args.wsl_distro,args.capability)
+        cfg=server_config(mount,args.wsl_distro,args.capability)
         cfg.update(startup_timeout_sec=60,tool_timeout_sec=420 if args.capability in {"sumo","swmm"} else 300,required=True,default_tools_approval_mode="approve")
         config_path=Path(os.environ.get("CODEX_HOME",str(Path.home()/".codex")))/"config.toml"
         host_config=tomllib.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}

@@ -1,9 +1,9 @@
 name: Helsinki municipal native and MCP case
 on:
   push:
-    paths: ['urban_mcp_case/**', 'adapters/municipal_inventory/**', 'cases/helsinki-service-inventory/**', 'compose.yaml', '.github/workflows/municipal.yml']
+    paths: ['urban_mcp_case/**', 'adapters/municipal_inventory/**', 'cases/helsinki-service-inventory/**', 'tools/check_inventory_client.mjs', 'tests/inventory_client.test.mjs', 'compose.yaml', '.github/workflows/municipal.yml']
   pull_request:
-    paths: ['urban_mcp_case/**', 'adapters/municipal_inventory/**', 'cases/helsinki-service-inventory/**', 'compose.yaml', '.github/workflows/municipal.yml']
+    paths: ['urban_mcp_case/**', 'adapters/municipal_inventory/**', 'cases/helsinki-service-inventory/**', 'tools/check_inventory_client.mjs', 'tests/inventory_client.test.mjs', 'compose.yaml', '.github/workflows/municipal.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,10 +18,16 @@ jobs:
           mkdir -p .urban-mcp/helsinki
           echo "URBAN_MCP_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "URBAN_MCP_GID=$(id -g)" >> "$GITHUB_ENV"
-      - run: docker compose --profile municipal build inventory
+      # Fetch the pinned public Python image without inheriting runner registry credentials.
+      - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile municipal build inventory
       - run: docker compose --profile municipal run --rm harvest harvest --mode snapshot
       - run: docker compose --profile municipal run --rm inventory prepare
-      - run: docker compose --profile municipal run --rm inventory inventory --service-id 813 --run-id ci-native-library
+      - run: docker compose --profile municipal run --rm inventory inventory --service-id 813 --run-id native-library
+      - run: docker compose --profile municipal run --rm inventory inventory --service-id 703 --run-id native-health
+      - name: Check both complete district tables from a separate Node.js client
+        run: |
+          node --test tests/inventory_client.test.mjs
+          node tools/check_inventory_client.mjs .urban-mcp/helsinki .urban-mcp/helsinki-node
       - run: docker compose --profile municipal run --rm inventory test
       - name: Original server regression suite with its expected empty-workspace environment
         run: docker compose --profile municipal run --rm --entrypoint env inventory -u GDAL_MCP_WORKSPACES python -m pytest /opt/gdal-mcp/test -q -o cache_dir=/tmp/pytest-cache
