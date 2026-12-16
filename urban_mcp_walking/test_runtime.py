@@ -1,5 +1,7 @@
 """Synthetic walking runtime regressions. City suites also exercise real stdio MCP."""
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
@@ -211,6 +213,52 @@ class ScenarioPresentation(unittest.TestCase):
         self.assertEqual(engine.link_labels(baseline), [])
 
 
+class GraphMLRoundTrip(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "network.graphml"
+        self.graph = nx.MultiDiGraph(crs="EPSG:4326")
+        self.graph.add_node(9)  # Isolated nodes must also survive the export.
+        self.graph.add_edge(1, 2, key=0, length=12.5)
+        self.graph.add_edge(1, 2, key=7, length=8.0)
+
+    def export(self, graph):
+        checks.ox.save_graphml(graph, self.path)
+        return engine.read_page(self.path, 0, 100)
+
+    def test_real_graphml_preserves_parallel_edges_and_isolated_nodes(self):
+        receipt = self.export(self.graph)
+        self.assertTrue(checks.graphml_round_trip(self.graph, self.path, receipt))
+
+    def test_stale_receipt_is_rejected_before_loading(self):
+        receipt = self.export(self.graph)
+        with patch.object(checks.ox, "load_graphml") as load:
+            for field, value in (("name", "other.graphml"), ("bytes", 1), ("sha256", "0" * 64)):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, "MCP receipt"):
+                    checks.graphml_round_trip(self.graph, self.path, {**receipt, field: value})
+            load.assert_not_called()
+
+    def test_valid_receipt_cannot_hide_changes_to_graph_contents(self):
+        for change in ("isolated node", "direction", "key", "length", "extra edge", "missing edge"):
+            with self.subTest(change=change):
+                other = self.graph.copy()
+                if change == "isolated node":
+                    other.remove_node(9)
+                    other.add_node(10)
+                elif change == "extra edge":
+                    other.add_edge(1, 2, key=8, length=8.0)
+                else:
+                    other.remove_edge(1, 2, 7)
+                    if change == "direction":
+                        other.add_edge(2, 1, key=7, length=8.0)
+                    elif change == "key":
+                        other.add_edge(1, 2, key=8, length=8.0)
+                    elif change == "length":
+                        other.add_edge(1, 2, key=7, length=8.1)
+                self.assertFalse(checks.graphml_round_trip(self.graph, self.path, self.export(other)))
+
+
 class RuntimeConcurrency(unittest.TestCase):
     def test_simultaneous_cold_graph_requests_deserialize_once(self):
         graph = nx.MultiDiGraph(crs="EPSG:4326", city="helsinki")
@@ -222,7 +270,7 @@ class RuntimeConcurrency(unittest.TestCase):
             return graph
         engine._load_cached.cache_clear()
         try:
-            with patch.object(engine.data, "verify", return_value=(__import__("pathlib").Path("/synthetic"), {"nodes": 2, "edges": 1})), patch.object(engine.ox, "load_graphml", side_effect=deserialize):
+            with patch.object(engine.data, "verify", return_value=(Path("/synthetic"), {"nodes": 2, "edges": 1})), patch.object(engine.ox, "load_graphml", side_effect=deserialize):
                 with ThreadPoolExecutor(max_workers=3) as pool:
                     results = list(pool.map(engine.load, ["helsinki"] * 3))
             self.assertEqual(len(calls), 1)

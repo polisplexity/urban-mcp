@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-16",
+  "issue": 41,
+  "scope": "Local verifier checks on the two historical walking snapshots. Independent third-city reproduction remains pending.",
+  "control_commit": "e32982fd5a3933d8c8b21f7776558eb11d8b8e03",
+  "control_checks_sha256": "0d1ce52b21b82db5bd4505228ca2771282101b677bab5d7488e22df2a87668d0",
+  "candidate_checks_sha256": "1f51f73e7e8fbba261c12a11cfa55b4ca112928acd7707c41a5aa6115d124c4e",
+  "engine_sha256": "82b49271e95a093ce86931d6f45028444004dfd7981947fe2fe4fdeb7712231f",
+  "image": "sha256:e74d5df005c13b510d78883ea718acc848d0f5e83cc6c9767fd02c871fa6fafc",
+  "python": "3.12.14",
+  "osmnx": "2.1.1",
+  "networkx": "3.7",
+  "limits": {
+    "cpus": 2,
+    "memory_bytes": 3221225472,
+    "network": "none",
+    "input_mount": "read-only"
+  },
+  "previous_failure": "A Helsinki run failed with errno 12 while parsing the exported GraphML. Its file hash matched the input. A fresh retry passed before this change.",
+  "helsinki_observation": {
+    "method": "One fresh container per revision. Read the Linux cgroup v2 counters immediately before and after the original osmnx.load_graphml call on the exported file in the verifier. Count direct child processes of the verifier at each observation. Read memory.peak at verifier exit.",
+    "units": "Bytes except for children and OOM kill counts. anon comes from memory.stat. memory.current includes file cache. Swap is recorded separately.",
+    "limits": "Single observations. The samples do not establish a general memory ceiling or a unique cause for the earlier failure.",
+    "control": {
+      "export_start": {
+        "children": 1,
+        "memory.current": 3022753792,
+        "anon": 2973671424,
+        "memory.swap.current": 912244736
+      },
+      "export_loaded": {
+        "children": 1,
+        "memory.current": 3221114880,
+        "anon": 3089305600,
+        "memory.swap.current": 1263505408
+      },
+      "container_peak_bytes": 3221225472,
+      "container_oom_kill": 0
+    },
+    "candidate": {
+      "export_start": {
+        "children": 0,
+        "memory.current": 1221423104,
+        "anon": 1181089792,
+        "memory.swap.current": 725045248
+      },
+      "export_loaded": {
+        "children": 0,
+        "memory.current": 2130153472,
+        "anon": 2094698496,
+        "memory.swap.current": 86044672
+      },
+      "container_peak_bytes": 3221229568,
+      "container_oom_kill": 0
+    }
+  },
+  "candidate_observations": {
+    "helsinki": {
+      "passed": 100,
+      "distinct_mcp_tools": 15,
+      "input_manifest_sha256": "6a71ce0b324b31b95c0baadffc19cb1d711aa34a44db60d699987796981fe673",
+      "baseline_csv_sha256": "0091c35f0e99e41afc05fbe362248dd901e7a08b94519a841ae4413fe9950a1f",
+      "scenario_csv_sha256": "04ec8cec8305ad8cc144b06ae9131d22ac8d30a4d2d5c5611ac34c0718834b9d",
+      "network.graphml_sha256": "2ea8f1570dfea012a77bd7a7ab0f1042e73660c06e6454cadd8df5f63de495d5",
+      "map.png_sha256": "d23f950e64fd9bf6fe5d8ef07f80a2b403d0d581c87f3b257c5422516604e991"
+    },
+    "amsterdam": {
+      "passed": 99,
+      "distinct_mcp_tools": 15,
+      "input_manifest_sha256": "3c2c8dce71deeac129471de1e1a0ce3d8fb17de772b5316288a53f4ac3538e34",
+      "baseline_csv_sha256": "f246dca57b503e73746e272152a63933fcafdc12500b8aa7d14f4cf86c8fe575",
+      "scenario_csv_sha256": "83272b7213f3c4d3716981d780d5272a996aea08e891ff2167cd0bc1dde6dcf0",
+      "network.graphml_sha256": "c76f0abd5b41962ce4722ad0e969d9fb78bb49b3f05374ab4c760d363837f44e",
+      "map.png_sha256": "ed716fe8e1822afdcd52f75b7125597969b318768d121ef9b362d3ed10b0926d"
+    }
+  },
+  "offline_tests": {
+    "transfer": 6,
+    "contracts_and_runtime": 52
+  },
+  "attribution": "© OpenStreetMap contributors, ODbL-1.0. https://www.openstreetmap.org/copyright"
+}
