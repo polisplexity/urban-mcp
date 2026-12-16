@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-16",
+  "scope": "Agreement of the retained hourly events, original model identities and two prepared SWMM inputs per city. Deliberately altered copies are software tests.",
+  "checker_sha256": "2fd4d92e1621a8274bfd0a4b834c2f14ab98dc97bab655b6de4539f7069a1bd1",
+  "recipe_sha256": "de5ac0aaf4ac078ef23dd9a750186d5e29bd9a3d5bba19c9ad66a231784c7a69",
+  "cities": {
+    "odense": {
+      "rain_binding_matches": true,
+      "sha256": {
+        "model.inp": "1ac98b81fbce2a42898423e2cf120ed46d36910637f73ad27c2a1004973c472c",
+        "quality.json": "b3f4ecd56212845c726f2b03edf8c22fe54a9fd7e8497be53e724d3d470e45c2",
+        "rainfall.csv": "7a3beea273e275c7596b38f4219c274ef88b85be540ffff1c21128e530f38de3",
+        "baseline.inp": "a9ff1442307de67c4fccba13070ce708e3eed8ca704c65b682d800cc21f2748e",
+        "capacity75.inp": "9a163efe7095c9450da93ceccce903422335fcb0c9b2a7e8dd4919533a6f115b"
+      },
+      "start_local": "2018-08-11T00:00:00",
+      "timezone": "Europe/Copenhagen",
+      "hours_per_model": 72,
+      "gauges": 2,
+      "subcatchments": 713,
+      "trace_intervals": 0,
+      "total_mm": "31.0",
+      "trace_uncertainty_mm": "0.0",
+      "attribution": "Bellinge dataset authors (Pedersen et al., 2021), DOI 10.11583/DTU.12513428.v2; DMI Open Data. No endorsement of the derived experiment.",
+      "rejected_variants": {
+        "half-hour gauge in baseline": "baseline.inp: Incompatible rain gauge",
+        "one missing rainfall row in capacity75": "capacity75.inp: Incomplete or extended OBS_RAIN series",
+        "same gauge reassignment in both inputs": "baseline.inp: Gauge identities or subcatchment assignments changed"
+      }
+    },
+    "utrecht": {
+      "rain_binding_matches": true,
+      "sha256": {
+        "model.inp": "72b51ba44dda035cd195545a9fc4b0fdf1ca31ad9c7569d342ab2ae851423a85",
+        "quality.json": "5ab5f011d1295899d73554cb5c2ca115394ffb6b34cec4bba52477112a081a45",
+        "rainfall.csv": "e053f87688cff21bfc35f319aee5d6a415e0779499c87b32cf1ea5668039774d",
+        "baseline.inp": "93d30f93bb5c53b43ffa0692e4f3052dccdac63b3c32bd79c34a62dfa709a79f",
+        "capacity75.inp": "bed03fc1d002ffd068bfa5dd86dc2ae4d76e3bf78b8dd74de38cdef678786cdf"
+      },
+      "start_local": "2018-08-24T00:00:00",
+      "timezone": "Europe/Amsterdam",
+      "hours_per_model": 72,
+      "gauges": 3,
+      "subcatchments": 311,
+      "trace_intervals": 9,
+      "total_mm": "23.025",
+      "trace_uncertainty_mm": "0.225",
+      "attribution": "Jorge Alexander Garzón Díaz (2024), Garzón, Kapelan, Langeveld and Taormina; DOI 10.4121/fec1e3de-9586-4a61-b3a1-02382592e52c.v1, CC BY 4.0. Rain source: KNMI. KNMI was not involved in and does not necessarily endorse this derived work.",
+      "rejected_variants": {
+        "zero substituted for one trace in baseline": "baseline.inp: OBS_RAIN mismatch at 2018-08-24T21:00:00",
+        "undeclared trace in reference": "Reference disagrees with trace_intervals",
+        "two hourly depths exchanged in capacity75 with total preserved": "capacity75.inp: OBS_RAIN mismatch at 2018-08-24T00:00:00"
+      }
+    }
+  },
+  "product_qualified": false,
+  "calibration_revalidated": false,
+  "forecast_admitted": false
+}

@@ -50,3 +50,10 @@ Live API controls are isolated software tests with declared values and source
 IDs. They neither actuate municipal infrastructure nor alter either bound
 scenario's inputs/results. An empty LID catalog or zero groundwater variable
 does not validate LID design, groundwater physics or pollutant transport.
+
+The [rainfall check](../../tools/check_swmm_rain.py) is an offline review
+utility outside the MCP server. It compares each prepared input with the
+original model's gauge assignments and a retained 72-hour reference.
+The [operator guide](../../docs/tasks/swmm-third-city.md) lists the accepted
+format and limits. Source quality, hydraulic assumptions and calibration
+still require separate evidence.

@@ -32,3 +32,9 @@ jobs:
         run: docker compose --profile swmm run --rm --entrypoint python swmm-harvest /opt/urban-mcp/tools/audit_swmm_upstream.py --output /data/evidence/upstream-audit.json
       - name: Original EPA CLI oracle and all 27 actual stdio MCP operations
         run: docker compose --profile swmm run --rm swmm test --city ${{ matrix.city }}
+      - name: Compare hourly rain in both prepared inputs with the retained event
+        run: |
+          python3 tools/check_swmm_rain.py \
+            --source .urban-mcp/swmm/sources/${{ matrix.city }}/model.inp \
+            --reference cases/two-city-swmm/evidence/${{ matrix.city }} \
+            --models .urban-mcp/swmm/models/${{ matrix.city }}

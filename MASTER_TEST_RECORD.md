@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Checking hourly rain before comparing drainage scenarios · 16 December 2026
+
+An unchanged storm total can hide a change in rainfall timing. For [issue #46](https://github.com/polisplexity/urban-mcp/issues/46), the [offline check](tools/check_swmm_rain.py) compared the original gauge assignments and every retained hourly depth with both prepared SWMM inputs. The [operator guide](docs/tasks/swmm-third-city.md) explains how to repeat it without starting a simulation.
+
+The [results](cases/two-city-swmm/evidence/rain-binding-20261216.json) cover 72 hours per input. Odense matched 31.0 mm across two gauges and 713 subcatchments. Utrecht matched 23.025 mm across three gauges and 311 subcatchments, including nine traces with a combined uncertainty of ±0.225 mm from midpoint substitution. All six altered copies were rejected, including a reassignment made in both models and a swap of two hourly depths that preserved the total. The [synthetic tests](tests/test_swmm_rain.py) also cover missing values, clock changes and recovery.
+
+The original models, rainfall records and host verdicts are unchanged. A match cannot establish local rainfall coverage, calibration, forecast skill or independent third-city acceptance.
+
 ## Checking a proposed SUMO case against its publisher configuration · 16 December 2026
 
 [Issue #44](https://github.com/polisplexity/urban-mcp/issues/44) requires a municipality to preserve the original route order and signal programs. Matching file hashes alone cannot reveal an omitted signal program in a proposed recipe. The [offline checker](tools/check_sumo_binding.py) compares a separate local proposal with its original SUMO configuration before simulation. The [third-city guide](docs/tasks/sumo-third-city.md) explains the accepted layouts and review boundaries.
