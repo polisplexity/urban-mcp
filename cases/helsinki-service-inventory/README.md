@@ -10,6 +10,10 @@ the two optional arguments from the required source and prepared data.
 
 ## Reproduce from main in Docker
 
+The [acquisition review](../../docs/data/acquisition-review.md) explains how
+to verify the archive, receipt, attribution and 2025 population selection.
+After updating the source reader, prepare the inputs in a fresh workspace.
+
 Requirements: Git, Docker Engine with Compose, and HTTPS access during image construction and snapshot restoration. Native analysis and protocol checks run offline after restoration, with no data key or LLM account. Linux amd64 through WSL2 was tested; other platforms need their own evidence. Use a new workspace for each independent reproduction.
 
 ```sh

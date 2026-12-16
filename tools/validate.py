@@ -2,11 +2,16 @@
 import json
 from pathlib import Path
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
+PRIVATE_PARAMETERS = {
+    "access_token", "api_key", "apikey", "auth", "authorization", "client_secret",
+    "key", "password", "refresh_token", "sig", "signature", "token",
+    "x_amz_credential", "x_amz_security_token", "x_amz_signature", "x_goog_signature",
+}
 
 
 def read(path):
@@ -16,8 +21,15 @@ def read(path):
 def check_url(url):
     if url is None:
         return True
-    parsed = urlsplit(url)
-    return parsed.scheme == "https" and bool(parsed.hostname) and not parsed.username and not parsed.password
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None:
+        return False
+    return not any(key.lower().replace("-", "_") in PRIVATE_PARAMETERS
+                   for part in (parsed.query, parsed.fragment)
+                   for key, _ in parse_qsl(part, keep_blank_values=True))
 
 
 def validate_data(tools, sources, profiles, cases, root=ROOT):
@@ -35,9 +47,22 @@ def validate_data(tools, sources, profiles, cases, root=ROOT):
     source_ids = {item["id"] for item in sources}
     profile_ids = {item["id"] for item in profiles}
     tool_ids = {item["id"] for item in tools}
+    implementations = {sid: [] for sid in source_ids}
+    for case in cases:
+        declared = case.get("source_ids", [])
+        if (not isinstance(declared, list) or any(not isinstance(sid, str) or sid not in source_ids for sid in declared)
+                or len(declared) != len(set(declared))):
+            errors.append(f"Invalid source_ids in {case['id']}")
+            continue
+        if case["ready_to_run"] and case["status"] == "admitted":
+            for sid in declared:
+                implementations[sid].append(case["id"])
     for source in sources:
         if not check_url(source["url"]):
             errors.append(f"Source URL must be HTTPS without credentials: {source['id']}")
+        expected = sorted(implementations[source["id"]])
+        if source.get("download_implemented") is not bool(expected) or source.get("implemented_cases") != expected:
+            errors.append(f"Source implementation differs from admitted cases: {source['id']}")
     for profile in profiles:
         ids = [r["id"] for r in profile["requirements"]]
         if len(ids) != len(set(ids)):

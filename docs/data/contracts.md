@@ -1,5 +1,7 @@
 # Contrato de fuentes, preparación y entradas
 
+See the [16 December acquisition review](acquisition-review.md) for the locked municipal inputs, Helsinki request checks, access limits and remaining soil and weather questions.
+
 ## Fuente no es asset
 
 Una fuente es un canal de adquisición. El asset es el archivo, respuesta o snapshot específico utilizado. Registrar por asset: proveedor y URL/query; versión/fecha de adquisición; SHA-256 o fingerprint de snapshot; licencia y atribución aplicables; tamaño/formato; extensión y periodo; CRS horizontal/vertical/época; unidades; resolución/timestep; observación/modelo/supuesto; restricciones de distribución y credencial requerida, sin guardar su valor.

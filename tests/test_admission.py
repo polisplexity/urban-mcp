@@ -1,5 +1,6 @@
 import copy
 import hashlib
+import json
 import sys
 from pathlib import Path
 import unittest
@@ -19,6 +20,29 @@ class AdmissionTests(unittest.TestCase):
 
     def test_current_proposal_is_consistent(self):
         self.assertEqual(self.errors(), [])
+
+    def test_snapshot_assets_match_locks_and_archived_harvests(self):
+        root = Path(__file__).resolve().parents[1]
+        locks = {}
+        for path in (root / "cases").glob("*/snapshot.lock.json"):
+            data = json.loads(path.read_bytes())
+            entries = [data] if "url" in data else data.get("cities", data).values()
+            for lock in entries:
+                self.assertNotIn(lock["url"], locks)
+                locks[lock["url"]] = lock
+        for case in self.cases:
+            if not case["ready_to_run"] or "urban-mcp-snapshots" not in case.get("source_ids", []):
+                continue
+            with self.subTest(case=case["id"]):
+                assets = [a for a in case["assets"] if a["source_id"] == "urban-mcp-snapshots"]
+                self.assertTrue(assets)
+                receipt = (root / case["municipal_case"]["harvest_manifest"]).read_bytes()
+                for asset in assets:
+                    lock = locks[asset["url"]]
+                    self.assertEqual(asset["file"], lock["url"].rsplit("/", 1)[-1])
+                    self.assertEqual(asset["bytes"], lock["bytes"])
+                    self.assertEqual(asset["sha256"], lock["sha256"])
+                    self.assertEqual(hashlib.sha256(receipt).hexdigest(), lock["manifest_sha256"])
 
     def test_unknown_source_is_rejected(self):
         self.profiles[0]["requirements"][0]["candidate_sources"] = ["missing-provider"]
@@ -69,6 +93,36 @@ class AdmissionTests(unittest.TestCase):
     def test_source_url_cannot_embed_credentials(self):
         self.sources[0]["url"] = "https://example-user:example-value@example.org/data"
         self.assertTrue(any("without credentials" in e for e in self.errors()))
+
+    def test_reject_private_url_parameters_without_echoing_their_values(self):
+        for suffix in ("?API-Key=", "?%74oken=", "#access_token=", "?X-Amz-Signature="):
+            self.sources[0]["url"] = "https://example.org/data" + suffix + "example-value"
+            errors = self.errors()
+            with self.subTest(suffix=suffix):
+                self.assertTrue(any("without credentials" in e for e in errors))
+                self.assertNotIn("example-value", str(errors))
+        self.sources[0]["url"] = "https://example.org/items?stationId=06120&limit=1000"
+        self.assertEqual(self.errors(), [])
+        self.cases[0]["assets"][0]["url"] = "https://example.org/file?sig=example-value"
+        errors = self.errors()
+        self.assertTrue(any("Invalid source/URL" in e for e in errors))
+        self.assertNotIn("example-value", str(errors))
+
+    def test_source_implementation_must_match_admitted_cases(self):
+        sources = {source["id"]: source for source in self.sources}
+        sources["soilgrids"]["download_implemented"] = True
+        sources["weather-knmi-hourly"]["implemented_cases"] = ["odense-swmm"]
+        sources["upstream-fixture"].update(download_implemented=True, implemented_cases=[self.cases[0]["id"]])
+        self.cases[0]["source_ids"] = ["upstream-fixture"]
+        errors = self.errors()
+        for sid in ("soilgrids", "weather-knmi-hourly", "upstream-fixture"):
+            self.assertIn(f"Source implementation differs from admitted cases: {sid}", errors)
+
+    def test_reject_invalid_source_ids_even_in_unadmitted_cases(self):
+        for value in ("osm", ["missing-source"], ["osm", "osm"], [None]):
+            self.cases[0]["source_ids"] = value
+            with self.subTest(value=value):
+                self.assertTrue(any("Invalid source_ids" in e for e in self.errors()))
 
     def test_asset_path_cannot_escape_case(self):
         self.cases[0]["assets"][0]["file"] = "../outside.xml"
