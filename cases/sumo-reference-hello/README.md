@@ -1,25 +1,53 @@
-# Referencia técnica auxiliar: SUMO Hello
+# Hello SUMO input review
 
-Estado: **caso propuesto, no ejecutable admitido**. Ejemplo sintético upstream; no representa una ciudad real ni demanda calibrada.
+**Six files verified for local synthetic tests on 16 December 2026.** The [review receipt](evidence/asset-review.json) covers the prebuilt network and its inputs. The example has one vehicle and no municipal observations. The runtime, MCP comparison and agent workflow remain pending for this example.
 
-La [aceptación final del proyecto](../../docs/cases/municipal-first.md) requiere un caso municipal con cosecha y reproducción independiente. Completar este ejemplo verifica una referencia técnica y no promueve por sí solo la herramienta a capacidad municipal admitida.
+## Reproduce the check
 
-`case.json` identifica seis archivos originales en el commit `9a562c33fc452272ccd1fe5790632ae4e5ba7dc3`, con hashes SHA-256, tamaño y blob. Se verificaron bytes para preparar la propuesta; los archivos no se redistribuyen en Git.
+Use Python 3.12 from the repository root. The first command shows the plan. The second downloads only missing files over HTTPS from the pinned Eclipse SUMO revision. It needs no account. The last command checks the same files offline without writing a receipt.
 
-## Trabajo de datos
+```sh
+python tools/reference_case.py
+python tools/reference_case.py --fetch-for-review
+python tools/reference_case.py --check-local
+```
 
-- Revisar licencia/atribución y alcance de los archivos elegidos.
-- Adquirir y comprobar el conjunto completo, conservando nombres relativos.
-- Verificar que `hello.sumocfg` resuelve red/rutas/configuración y que las rutas usan aristas de la red.
-- Registrar que las coordenadas son las del ejemplo; no inventar CRS geográfico.
+Keep all six original filenames together in `.urban-mcp/cases/sumo-reference-hello/inputs/`. The [checker](../../tools/reference_case.py) compares the [manifest](case.json) with the reviewed file identities, then checks byte lengths, SHA-256 digests and Git blob IDs. It parses the verified bytes without expanding paths or downloading XML schemas. After a successful fetch, compare `.urban-mcp/cases/sumo-reference-hello/data-review-receipt.json` with the [review receipt](evidence/asset-review.json). A successful check reports `reference_assets_verified`, `execution_ready: false` and `engine_executed: false`.
 
-## Trabajo del sandbox y MCP
+If an input fails its digest check, preserve the failed copy outside the input directory for inspection. Restore the exact upstream bytes before retrying. Changing line endings can invalidate the file. The default Docker `preflight` command checks registry metadata. To check the cached files separately after building the profile, run the following command.
 
-1. Elegir una distribución SUMO y fijar imagen/versión compatibles.
-2. Ejecutar el original con la configuración del ejemplo y semilla/tiempos explícitos.
-3. Conservar baseline, logs, recuentos y límites de recursos; probar repetición y cierre.
-4. Inspeccionar y seleccionar una operación de un MCP SUMO existente; fijar sus dependencias y mapear el mismo conjunto de entradas.
-5. Comparar los mismos resultados y errores por MCP.
-6. Ensayar skill/agente y documentar qué falta para un caso real.
+```sh
+docker compose --profile preflight run --rm --build preflight tools/reference_case.py --check-local
+```
 
-El archivo `.sumocfg` es una entrada nativa, no el esquema de argumentos del MCP. La herramienta debe mapearlo explícitamente. Una comprobación de XML/hashes no acredita simulación correcta.
+## Which files belong together?
+
+The [upstream directory](https://github.com/eclipse-sumo/sumo/tree/9a562c33fc452272ccd1fe5790632ae4e5ba7dc3/tests/complex/tutorial/hello/data) also contains a seventh file, `hello.netccfg`. The [upstream test runner](https://github.com/eclipse-sumo/sumo/blob/9a562c33fc452272ccd1fe5790632ae4e5ba7dc3/tests/complex/tutorial/hello/runner.py) uses it to rebuild the network with netconvert before simulation. That step would overwrite the pinned network. This review uses the original prebuilt network unchanged. A rebuild would require a separate directory, converter version, configuration and output hash.
+
+| File | Role in the six-file set |
+| --- | --- |
+| `hello.sumocfg` | Native entry point with a time window from 0 to 10,000 seconds. It references the network, demand and GUI settings by basename. It specifies no seed or step length. |
+| `hello.net.xml` | Network format 0.13. Two external edges, `1to2` and `out`, connect through junction 2. Lane lengths are 500 m and 1 m. The internal connector is separate. |
+| `hello.rou.xml` | Vehicle `veh0`, type `Car`, is scheduled at second 1 on `route0` through both external edges in order. Arrival remains unmeasured. |
+| `hello.settings.xml` | Viewport and playback delay for the graphical interface. The delay does not specify the simulation time step. |
+| `hello.nod.xml` | Three construction nodes in local coordinates. Check their IDs against the network junctions. |
+| `hello.edg.xml` | Construction edges. Verify their endpoints against the original nodes and the compiled external edges. |
+
+The [tutorial](https://sumo.dlr.de/docs/Tutorials/Hello_SUMO.html) uses metres. The [network location fields](https://sumo.dlr.de/docs/Networks/SUMO_Road_Networks.html) specify an x offset of 250 m and `projParameter="!"`. The original x range is −250 to 251 m. The converted range is 0 to 501 m. Keep this coordinate system local. File generation dates and format numbers cannot identify a city, an observation year or the simulator used in a later run.
+
+## Rights and attribution
+
+Credit **Eclipse SUMO project, Hello SUMO tutorial test inputs**. Copyright remains with the respective authors or their employers, as described in the [project notice](https://github.com/eclipse-sumo/sumo/blob/9a562c33fc452272ccd1fe5790632ae4e5ba7dc3/NOTICE.md).
+
+The [test suite instructions](https://github.com/eclipse-sumo/sumo/blob/9a562c33fc452272ccd1fe5790632ae4e5ba7dc3/tests/README_Tests.md) extend [EPL-2.0](https://github.com/eclipse-sumo/sumo/blob/9a562c33fc452272ccd1fe5790632ae4e5ba7dc3/LICENSE) to test inputs in subdirectories, including files without individual notices. The network also carries its own EPL-2.0 header. This review covers unchanged local downloads and synthetic tests. Preserve all headers. Urban MCP publishes the file identities and check results only. Upstream treats modified test inputs as derivative works. Review the source, licence and notice requirements before distributing any files or derivatives.
+
+## What remains open?
+
+The [negative tests](../../tests/test_hello_assets.py) exercise missing, swapped and unsafe references, mismatched nodes, disconnected routes and invalid vehicle references. Input checks alone cannot establish travel times or compatibility with a particular server.
+
+1. [#4](https://github.com/polisplexity/urban-mcp/issues/4) maps the original inputs to an actual MCP operation and records explicit time and seed choices.
+2. [#5](https://github.com/polisplexity/urban-mcp/issues/5) runs and repeats a native baseline with resource and lifecycle checks.
+3. [#6](https://github.com/polisplexity/urban-mcp/issues/6) compares MCP results, errors and shutdown against that baseline.
+4. [#7](https://github.com/polisplexity/urban-mcp/issues/7) checks a separate agent's use of the operation and its handling of incomplete inputs.
+
+The [historical Bologna and Ingolstadt experiments](../two-city-sumo/README.md) have separate data, runtime and evidence. The [independent third-city requirement](../../docs/product-qualification.md) remains open.

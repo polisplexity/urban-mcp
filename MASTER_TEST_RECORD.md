@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Hello SUMO input review · 16 December 2026
+
+The [six-file review](cases/sumo-reference-hello/README.md) checks whether the synthetic vehicle, route and construction files agree with the prebuilt network at Eclipse SUMO revision `9a562c33fc452272ccd1fe5790632ae4e5ba7dc3`. The [receipt](cases/sumo-reference-hello/evidence/asset-review.json) records the upstream EPL-2.0 basis, individual digests, Git object IDs and the verified file references. A fresh fetch and offline checks of both the original cache and a fresh copy returned the same JSON.
+
+In isolated XML checks on revision `ec5f1a4`, removing the route file declaration, naming the demand file as the network, referencing an absent route, reversing its edges and changing a construction endpoint all went undetected. The revised [checker](tools/reference_case.py) rejected each altered copy. These tests isolate the XML checks from the byte checks, which already rejected modified assets. The [regressions](tests/test_hello_assets.py) also exercise missing inputs, corrupt files and changed origins.
+
+No Hello simulation or agent session took place. A single scheduled vehicle provides no municipal demand estimate. The [two historical city experiments](cases/two-city-sumo/README.md) retain their own evidence and limitations. Independent third-city qualification remains pending.
+
 ## Municipal source checks · 16 December 2026
 
 The [acquisition review](docs/data/acquisition-review.md) traces the population behind Helsinki's district rates. On revision `7859fcc`, changing the saved year to 2024 and recomputing its file digest in a temporary copy left the 2025 response eligible for activation. The revised [checks](tests/test_harvesting.py) rejected that copy and accepted the original archive. The archive and the historical evidence retain their original bytes.
