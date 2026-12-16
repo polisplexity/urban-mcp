@@ -96,12 +96,17 @@
     "evidence": "evidence/native-20261216.json",
     "scope": "Native single-vehicle synthetic simulation only"
   },
+  "mcp_execution": {
+    "tool": "run_sumo_hello_trip",
+    "client": "mcp.json",
+    "evidence": "evidence/trip-20261216.json",
+    "scope": "One synthetic trip through the original SUMO MCP control and state operations"
+  },
   "engine_status": "verified",
-  "mcp_binding_status": "not_implemented",
+  "mcp_binding_status": "verified",
   "expected_result_status": "native_baseline_verified",
   "ready_to_run": false,
   "blockers": [
-    "Map an existing MCP operation and compare the same case",
     "Test agent handoff and negative cases"
   ]
 }

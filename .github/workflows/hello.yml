@@ -1,9 +1,9 @@
-name: Hello SUMO route and native replay
+name: Hello SUMO native and MCP trip
 on:
   push:
-    paths: ['cases/sumo-reference-hello/**', 'tools/reference_case.py', 'adapters/sumo/**', 'tests/test_hello_*.py', '.github/workflows/hello.yml']
+    paths: ['cases/sumo-reference-hello/**', 'tools/reference_case.py', 'adapters/sumo/**', 'urban_mcp_sumo/compat.py', 'tests/test_hello_*.py', '.github/workflows/hello.yml']
   pull_request:
-    paths: ['cases/sumo-reference-hello/**', 'tools/reference_case.py', 'adapters/sumo/**', 'tests/test_hello_*.py', '.github/workflows/hello.yml']
+    paths: ['cases/sumo-reference-hello/**', 'tools/reference_case.py', 'adapters/sumo/**', 'urban_mcp_sumo/compat.py', 'tests/test_hello_*.py', '.github/workflows/hello.yml']
 permissions:
   contents: read
 jobs:
@@ -23,3 +23,8 @@ jobs:
           cat "$RUNNER_TEMP/hello.json"
       - name: Run the native case, reject missing settings and repeat after cleanup
         run: python3 cases/sumo-reference-hello/native.py --check
+      - name: Compare the trip over MCP and verify recovery and shutdown
+        run: |
+          docker compose -f cases/sumo-reference-hello/compose.yaml run --rm --no-deps -T trip verify > "$RUNNER_TEMP/trip.json"
+          diff -u cases/sumo-reference-hello/evidence/trip-20261216.json "$RUNNER_TEMP/trip.json"
+          cat "$RUNNER_TEMP/trip.json"

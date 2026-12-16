@@ -26,7 +26,7 @@ class HelloAssetTests(unittest.TestCase):
         self.assertEqual(RECEIPT["assets"], 6)
         self.assertTrue(set(CASE["blockers"]) < set(RECEIPT["blockers"]))
         self.assertEqual(CASE["engine_status"], "verified")
-        self.assertEqual(CASE["mcp_binding_status"], "not_implemented")
+        self.assertFalse(CASE["input_inspection"]["simulation_executed"])
         self.assertFalse(RECEIPT["execution_ready"])
         self.assertFalse(RECEIPT["engine_executed"])
         self.assertEqual(RECEIPT["input_checks"]["external_edges"], ["1to2", "out"])

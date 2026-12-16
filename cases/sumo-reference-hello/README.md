@@ -1,8 +1,8 @@
 # Hello SUMO synthetic trip
 
-**One car completed the trip in 49 simulated seconds.** On 16 December 2026, Eclipse SUMO 1.28.0 reproduced the same [native result](evidence/native-20261216.json) after a deliberate configuration failure. This tutorial has no municipal observations. Comparison with the original MCP server and an independent agent exercise remain open.
+**One car completed the trip in 49 simulated seconds.** On 16 December 2026, Eclipse SUMO 1.28.0 and the [original server over MCP](evidence/trip-20261216.json) produced identical trip records and model statistics. This tutorial has no municipal observations. The independent agent exercise remains open.
 
-Use the [read-only MCP inspector](binding.md) to examine the route and the planned calls. Use the [native runner](native.py) below to simulate the trip.
+Use the [read-only MCP inspector](binding.md) to examine the route. Call [`run_sumo_hello_trip`](trip.md) to execute it through MCP, or use the [native runner](native.py) below for a direct comparison.
 
 ## Run the native trip
 
@@ -71,9 +71,9 @@ The [test suite instructions](https://github.com/eclipse-sumo/sumo/blob/9a562c33
 
 The [negative tests](../../tests/test_hello_assets.py) exercise missing, swapped and unsafe references, mismatched nodes, disconnected routes and invalid vehicle references. Input checks alone cannot establish travel times or compatibility with a particular server.
 
-1. [#4](https://github.com/polisplexity/urban-mcp/issues/4) has a [verified input mapping](evidence/binding-20261216.json) and a [separate inspection tool](binding.py). Running the proposed control sequence remains pending.
+1. [#4](https://github.com/polisplexity/urban-mcp/issues/4) has a [verified input mapping](evidence/binding-20261216.json) and a [separate inspection tool](binding.py).
 2. [#5](https://github.com/polisplexity/urban-mcp/issues/5) produced the [native baseline](evidence/native-20261216.json) with repeat, error, resource and cleanup checks.
-3. [#6](https://github.com/polisplexity/urban-mcp/issues/6) compares MCP results, errors and shutdown against that baseline.
+3. [#6](https://github.com/polisplexity/urban-mcp/issues/6) produced the [MCP comparison](evidence/trip-20261216.json) with missing configuration, cancellation, shutdown and recovery checks.
 4. [#7](https://github.com/polisplexity/urban-mcp/issues/7) checks a separate agent's use of the operation and its handling of incomplete inputs.
 
 The [historical Bologna and Ingolstadt experiments](../two-city-sumo/README.md) have separate data, runtime and evidence. The [independent third-city requirement](../../docs/product-qualification.md) remains open.

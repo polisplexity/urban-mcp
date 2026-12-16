@@ -13,7 +13,7 @@ docker compose -f cases/sumo-reference-hello/compose.yaml run --rm -T hello insp
 docker compose -f cases/sumo-reference-hello/compose.yaml run --rm -T hello verify
 ```
 
-The [client configuration](mcp.json) starts the stdio service with the repository root as the client's working directory. If the client starts elsewhere, supply the absolute path to [compose.yaml](compose.yaml) after `-f`. The service exposes only the inspection operation. A client can send this `tools/call` request after initialization.
+The `urban_mcp_hello` entry in the [client configuration](mcp.json) starts the inspection service with the repository root as the client's working directory. If the client starts elsewhere, supply the absolute path to [compose.yaml](compose.yaml) after `-f`. The second entry starts the [trip service](trip.md). A client can send this `tools/call` request to the inspector after initialization.
 
 ```json
 {
@@ -58,4 +58,4 @@ The original server advertises `control_simulation(action, params)` and `query_s
 3. Query the simulation state. Per-step vehicle counts cannot establish a cumulative trip total. Use the requested trip records in the later comparison.
 4. Disconnect even after an error and check process termination independently.
 
-The original server returned an unknown-action message with `isError=false` in a harmless negative probe. Check response text as well as transport status. The verifier exercised version discovery and this error path only on the original server. Running the control sequence and comparing its results remain [#6](https://github.com/polisplexity/urban-mcp/issues/6). No independent agent trial or municipal validation follows from this input inspection.
+The original server returned an unknown-action message with `isError=false` in a harmless negative probe. Check response text as well as transport status. The inspection verifier exercised version discovery and this error path only on the original server. The separate [trip verifier](verify_trip.py) executes the control sequence and checks the [result](evidence/trip-20261216.json) against native SUMO. No independent agent trial or municipal validation follows from this input inspection.

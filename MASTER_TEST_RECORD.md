@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Hello SUMO trip through MCP · 16 December 2026
+
+The [trip tool](cases/sumo-reference-hello/trip.md) lets a transport analyst test the path from MCP to SUMO and back before supplying municipal data. The [result](cases/sumo-reference-hello/evidence/trip-20261216.json) matches the full normalized native record. The synthetic vehicle departed at 1 s, arrived at 50 s and travelled 496 m. XRDS SUMO-MCP-Server 0.1.0 at `6b62a25` ran the original control and query operations over stdio with MCP SDK 1.25.0, TraCI and Eclipse SUMO 1.28.0. The client reads the completed XML for trip measurements missing from those responses.
+
+The raw server printed an unframed retry line and failed to exit within eight seconds after stdin closed. The XML matched despite that lifecycle failure. The tested client redirects TraCI messages to stderr, uses SDK shutdown and checks the actual processes. The original server returns a missing-configuration error as text with `isError=false`. It produced no result XML. The Pydantic lifespan warning persists.
+
+Cancelling a first implementation during connection left a solver in the private container. The process guard stopped the service. The revised implementation allows disconnect to finish. The [verifier](cases/sumo-reference-hello/verify_trip.py) cancels after connection and checks that the step is skipped, the processes exit and scratch storage is empty. A subsequent trip succeeds. An unsupported vehicle returns an MCP error and a retry matches the first result. The Windows stdio client also received matching responses to two overlapping valid requests.
+
+This is a synthetic protocol test. [Agent handoff](https://github.com/polisplexity/urban-mcp/issues/7), calibration and [independent municipal qualification](docs/product-qualification.md) remain separate.
+
 ## Hello SUMO native simulation · 16 December 2026
 
 The [replay command](cases/sumo-reference-hello/README.md#run-the-native-trip) lets a transport analyst check a local SUMO installation against a known trip before attempting municipal work. The [receipt](cases/sumo-reference-hello/evidence/native-20261216.json) records the Linux amd64 image ID, Eclipse SUMO 1.28.0 executable hash and the exact settings from the route inspector. With seed 37, `veh0` left at 1 s and arrived at 50 s after 496 m. Both runs ended at simulation second 10,000 with one completed trip, no collisions and no teleports.
