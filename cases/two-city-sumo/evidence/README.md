@@ -1,5 +1,11 @@
 # SUMO public evidence index
 
+The [December input checks](source-binding-20261216.json) record the offline
+configuration comparison on both original asset trees and six rejected
+proposals. Each negative test changed a separate recipe copy while keeping
+the source files fixed. See the [transfer guide](../../../docs/tasks/sumo-third-city.md)
+for the distinction between declared inputs and independent reproduction.
+
 The [reproduction index](reproduction.json) and [runtime/source receipt](runtime.json)
 bind the final executing backend to `a3f857ca1ae2d3689749fc71ad7b8d8a0990adaf`.
 Collection, review, CI and documentation commits after it do not create new

@@ -1,5 +1,9 @@
 # Operation coverage and justified additions
 
+The [third-city input check](../../docs/tasks/sumo-third-city.md) is a
+standalone maintenance command. It reads a proposed local asset tree and
+does not add an MCP operation or change the runtime city list.
+
 The profile advertises **13 tools**. The independent SDK suite exercises
 every tool, static resource, both resource templates and the prompt. The
 blind host task exercises all tool families and complete paged comparison
