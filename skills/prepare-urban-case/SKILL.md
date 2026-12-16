@@ -1,7 +1,15 @@
 ---
 name: prepare-urban-case
-description: Preparar o revisar un caso de una herramienta urbana del registro Urban MCP, identificando datos, fuentes, transformaciones, bindings y bloqueos antes de ejecutarlo. Usar con un paquete o caso Urban MCP; no para declarar operativo un candidato de investigación.
+description: Prepare or review an Urban MCP case, including the synthetic Hello SUMO trip. Check sources, units, bindings and blockers before running the operation.
 ---
+
+## Hello SUMO exercise
+
+For the isolated synthetic trip, use only the provided MCP service. List its tools and call `check_sumo_hello_inputs`. The check verifies input data only. If the status is blocked, stop and report the affected file, precise reason and recovery step. Never convert an unverified file, infer units or substitute another source.
+
+If inputs are verified, pass the returned vehicle ID to `run_sumo_hello_trip` once. Check both the error flag and message. If the engine fails, preserve the diagnostic and state which outputs are unavailable. For a completed trip, compare the elapsed time with arrival minus departure, use the measured travel distance and check both the native comparison and cleanup. Preserve the complete returned JSON and digest. Keep conclusions limited to this synthetic case. The following municipal procedures do not apply to this isolated exercise.
+
+## Other Urban MCP cases
 
 Lee primero el manifiesto de la capacidad/caso solicitado y el registro de la herramienta. Selecciona solo su perfil de datos y sus fuentes. Los perfiles de esta RFC proponen un primer caso; no son el esquema de todas las operaciones del motor.
 
@@ -11,7 +19,7 @@ Separa caso de referencia y ciudad real. Para cada entrada obligatoria, identifi
 
 Mapea entradas preparadas a la API/archivo/argumento original y después al esquema MCP efectivamente expuesto. Conserva originales y escenario base. Prefiere funciones/jobs existentes del upstream a otra infraestructura propia.
 
-`python tools/validate.py` comprueba contratos/metadatos y no ejecuta motores. `cases/helsinki-service-inventory/README.md` describe el primer caso ejecutable por Docker/MCP; su admisión está delimitada por operaciones, parámetros y evidencia. `cases/sumo-reference-hello/` permanece como referencia técnica sintética sin motor admitido. Consulta `docs/cases/municipal-first.md`, `docs/data/contracts.md` y `docs/agents/day-zero.md` para prioridades, datos y prueba del agente.
+`python tools/validate.py` checks contracts and metadata without running engines. See `cases/helsinki-service-inventory/README.md` for the first municipal Docker/MCP example. Its scope depends on the tested operations, parameters and evidence. See `docs/cases/municipal-first.md`, `docs/data/contracts.md` and `docs/agents/day-zero.md` for case priorities, input contracts and agent checks.
 
 En Helsinki comienza por `municipal_status`; adquiere el snapshot fijado si faltan datos, prepara, busca las categorías reales y ejecuta el inventario. Los nombres y rutas devueltos son los del servidor/contenedor. Usa CRS proyectado en metros para buffers/simplificación. La diferencia entre población municipal y filas distritales es una conciliación estadística, no ubicación de residentes. El ráster de IDs distritales es categórico, no población. No deduzcas falta de acceso por un cero de registros.
 

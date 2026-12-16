@@ -13,7 +13,8 @@ import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from binding import HERE, configuration, inputs
+import binding
+from binding import HERE, configuration
 import native
 from verify_binding import UPSTREAM, session
 
@@ -26,12 +27,39 @@ BASELINE = json.loads((HERE / native.CASE["native_baseline"]["evidence"]).read_b
 REVIEW = json.loads((HERE / native.CASE["input_inspection"]["evidence"]).read_bytes())
 DISCONNECTED = "Error querying state: RuntimeError: Not connected to SUMO."
 CONNECT_ERROR = "Error in control_simulation (connect): FatalTraCIError: Could not connect."
-mcp = FastMCP("Urban MCP Hello synthetic trip")
 lock = anyio.Lock()
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def check_sumo_hello_inputs() -> dict[str, Any]:
+    """Check the pinned synthetic files and units before a trip. No simulation or download."""
+    case = native.CASE
+    status = {"case": case["id"], "data_class": case["data_class"], "simulation_executed": False,
+              "source_commit": case["source_commit"], "required_units": {"time": "s", "distance": "m"}}
+    try:
+        receipt = binding.inputs()
+    except ValueError as error:
+        detail = str(error)
+        code = "unverified_input"
+        if detail.startswith("Missing cached input: "):
+            code = "missing_input"
+        elif detail == "Asset integrity mismatch: hello.rou.xml":
+            # Identify a unit-bearing CSV header without parsing unverified XML.
+            demand = binding.INPUTS / "hello.rou.xml"
+            if demand.is_file() and not demand.is_symlink():
+                with demand.open("rb") as stream:
+                    header = stream.readline(128).strip()
+                columns = {field.strip().lower() for field in header.split(b",")}
+                if {b"id", b"depart_min"} <= columns:
+                    code = "incompatible_demand"
+                    detail = "hello.rou.xml declares CSV departures in minutes. Expected SUMO route XML in seconds."
+        return {**status, "status": "blocked", "code": code, "detail": detail,
+                "next_action": "Restore the exact reviewed input bytes and repeat the input check."}
+    return {**status, "status": "inputs_verified", "files": receipt["files"],
+            "vehicle_id": receipt["input_checks"]["vehicle"]}
 
 
 def check_runtime():
@@ -40,7 +68,7 @@ def check_runtime():
             raise ValueError("Upstream source differs from the reviewed server")
     if digest(Path(native.BINARY).read_bytes()) != BASELINE["binding"]["binary_sha256"]:
         raise ValueError("Unexpected SUMO executable")
-    payload = configuration(inputs()["input_checks"])
+    payload = configuration(binding.inputs()["input_checks"])
     if digest(payload) != BASELINE["binding"]["config_sha256"]:
         raise ValueError("Settings differ from the native case")
     return payload
@@ -188,13 +216,24 @@ async def execute(*, missing=False):
                 raise RuntimeError("Unexpected artifacts in the Hello scratch mount")
 
 
-@mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
-                                      idempotentHint=True, openWorldHint=False))
-async def run_sumo_hello_trip(vehicle_id: str = "veh0") -> dict[str, Any]:
-    """Simulate the single synthetic Hello car through SUMO MCP and compare its trip with native SUMO."""
-    if vehicle_id != native.PLAN["vehicle"]:
-        raise ValueError("Unknown vehicle. Only the synthetic veh0 can run.")
-    return await execute()
+def serve(*, missing_config=False):
+    """Only the exercise launcher can select the missing-configuration trial."""
+    server = FastMCP("Urban MCP Hello synthetic trip")
+    server.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                           idempotentHint=True, openWorldHint=False))(check_sumo_hello_inputs)
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                                            idempotentHint=True, openWorldHint=False))
+    async def run_sumo_hello_trip(vehicle_id: str = "veh0") -> dict[str, Any]:
+        """Simulate the single synthetic Hello car through SUMO MCP and compare its trip with native SUMO."""
+        if vehicle_id != native.PLAN["vehicle"]:
+            raise ValueError("Unknown vehicle. Only the synthetic veh0 can run.")
+        if missing_config:
+            failure = await execute(missing=True)
+            raise ValueError(f"{failure['message']} SUMO could not open {failure['native_error']}. No output XML.")
+        return await execute()
+
+    server.run(transport="stdio")
 
 
 def main():
@@ -207,12 +246,12 @@ def main():
         install_traci_stderr()
         runpy.run_path(str(UPSTREAM / "src/server.py"), run_name="__main__")
     elif mode == "serve":
-        mcp.run(transport="stdio")
+        serve()
     elif mode == "verify":
         from verify_trip import verify
         print(json.dumps(anyio.run(verify), indent=2))
     else:
-        print(json.dumps(anyio.run(run_sumo_hello_trip), indent=2))
+        print(json.dumps(anyio.run(execute), indent=2))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,15 @@
 
 **One car completed the trip in 49 simulated seconds.** On 16 December 2026, Eclipse SUMO 1.28.0 and the [original server over MCP](evidence/trip-20261216.json) produced identical trip records and model statistics. This tutorial has no municipal observations. The independent agent exercise remains open.
 
-Use the [read-only MCP inspector](binding.md) to examine the route. Call [`run_sumo_hello_trip`](trip.md) to execute it through MCP, or use the [native runner](native.py) below for a direct comparison.
+## Available MCP operations
+
+| Operation | Service | Evidence and limits |
+| --- | --- | --- |
+| [`check_sumo_hello_inputs`](trip.md#check-the-inputs) | `trip` | Checks the six pinned inputs, reports required units and identifies missing or incompatible demand. No simulation. |
+| [`inspect_sumo_hello_route`](binding.md) | `hello` | Reads the synthetic network and proposed settings. Lane lengths alone cannot determine the travel time. |
+| [`run_sumo_hello_trip`](trip.md) | `trip` | Runs one fixed trip through the original MCP server and compares the result with [native SUMO](native.py). |
+
+For an independent host exercise, follow the [operator guide](handoff.md). Give the host the blind task and its assigned service. This page contains expected results.
 
 ## Run the native trip
 
@@ -74,6 +82,6 @@ The [negative tests](../../tests/test_hello_assets.py) exercise missing, swapped
 1. [#4](https://github.com/polisplexity/urban-mcp/issues/4) has a [verified input mapping](evidence/binding-20261216.json) and a [separate inspection tool](binding.py).
 2. [#5](https://github.com/polisplexity/urban-mcp/issues/5) produced the [native baseline](evidence/native-20261216.json) with repeat, error, resource and cleanup checks.
 3. [#6](https://github.com/polisplexity/urban-mcp/issues/6) produced the [MCP comparison](evidence/trip-20261216.json) with missing configuration, cancellation, shutdown and recovery checks.
-4. [#7](https://github.com/polisplexity/urban-mcp/issues/7) checks a separate agent's use of the operation and its handling of incomplete inputs.
+4. [#7](https://github.com/polisplexity/urban-mcp/issues/7) has a [four-case protocol rehearsal](evidence/handoff-20261216.json). An independent agent's trace, artifacts and answer review remain pending.
 
 The [historical Bologna and Ingolstadt experiments](../two-city-sumo/README.md) have separate data, runtime and evidence. The [independent third-city requirement](../../docs/product-qualification.md) remains open.
