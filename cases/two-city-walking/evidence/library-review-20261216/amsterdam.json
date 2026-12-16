@@ -1,0 +1,38 @@
+{
+  "city": "amsterdam",
+  "source": "© OpenStreetMap contributors, ODbL-1.0",
+  "access_verified_in_field": false,
+  "manifest_sha256": "3c2c8dce71deeac129471de1e1a0ce3d8fb17de772b5316288a53f4ac3538e34",
+  "observations": {
+    "network": {
+      "file": "001.response",
+      "sha256": "84837f74f93e857796f46180c7427d241e6bab43cc962a6558470503c86c7cd2",
+      "host": "overpass-api.de",
+      "retrieved_at": "2026-11-10T13:14:42.873359+00:00",
+      "timestamp_osm_base": "2026-11-10T13:13:11Z"
+    },
+    "facilities": {
+      "file": "005.response",
+      "sha256": "08a59f448a075f8a028f79d13d92103627b57c08b4d3db5a9d5eedd59e7f9ce3",
+      "host": "overpass-api.de",
+      "retrieved_at": "2026-11-10T13:18:30.959140+00:00",
+      "timestamp_osm_base": "2026-11-10T13:17:12Z"
+    }
+  },
+  "retained_libraries": 21,
+  "csv_sha256": "7e9f0a2711a4a0b1ef64087ac03a2717c573fc25f47a07e4a523f596085eb300",
+  "baseline": {
+    "origins": 40,
+    "within": 22,
+    "within_missing_tag": 22,
+    "within_yes_tag": 0,
+    "within_missing_access_and_hours": 16
+  },
+  "closure": {
+    "origins": 40,
+    "within": 22,
+    "within_missing_tag": 22,
+    "within_yes_tag": 0,
+    "within_missing_access_and_hours": 16
+  }
+}

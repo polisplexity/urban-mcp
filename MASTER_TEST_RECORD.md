@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Walking distances and library admission · 16 December 2026
+
+The [review of issue #34](cases/two-city-walking/review-20261216.md) traced the two school-to-library experiments to the archived Overpass responses. The Helsinki facility data carry an OSM base timestamp 109 days earlier than the network, despite both downloads taking place on 10 November. Amsterdam's two timestamps differ by four minutes and one second.
+
+The [Helsinki table](cases/two-city-walking/evidence/library-review-20261216/helsinki.csv) shows 41 of 45 within-limit baseline origins selecting a destination without an access tag. In [Amsterdam](cases/two-city-walking/evidence/library-review-20261216/amsterdam.csv) all 22 did. No visitor eligibility was inferred. Both historical suites passed again with 100 and 99 checks respectively. The [offline checker](tools/check_walking_access.py) and [tests](tests/test_walking_access.py) preserve the denominator, original destinations and source dates. The historical host verdicts and pending independent qualification are unchanged.
+
 ## Helsinki inventory evidence and district rankings · 16 December 2026
 
 The [review of issue #33](cases/helsinki-service-inventory/review-20261216.md) checked the implementation merged in [PR #37](https://github.com/polisplexity/urban-mcp/pull/37) against the published task. Both historical hosts produced matching CSVs. The archived Hermes answer misranked the third lowest positive library rate. Lauttasaari ranks third and Mellunkylä seventh. The new [evidence tests](tests/test_inventory_evidence.py) verify the original hashes, all 68 service rows, ties and rankings.

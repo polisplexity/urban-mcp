@@ -12,6 +12,12 @@ The [issue-39 revision](issue-39.md) adds explicit per-school threshold transiti
 
 ## Scope and inputs
 
+Read the [library access and source review](review-20261216.md) before
+interpreting the counts. The Helsinki school and library response carries
+a July OSM database timestamp, although it was retrieved in November.
+Of the 45 baseline school objects within 1,200 m in Helsinki, 41 selected
+a library with no recorded access tag. All 22 in Amsterdam did so.
+
 When comparing a baseline with a closure, `walking_compare` checks the city and run ID on each saved summary. It reconciles counts and coverage shares with the full accessibility rows, including rejected snaps and disconnected origins. A mismatch stops the comparison and identifies the affected field. This checks internal consistency. It cannot authenticate a coordinated replacement of all outputs or validate a route on the ground.
 
 ### Reading a change in coverage
