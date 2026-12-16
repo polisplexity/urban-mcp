@@ -18,7 +18,8 @@ jobs:
           mkdir -p .urban-mcp/helsinki
           echo "URBAN_MCP_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "URBAN_MCP_GID=$(id -g)" >> "$GITHUB_ENV"
-      - run: docker compose --profile municipal build inventory
+      # Fetch the pinned public Python image without inheriting runner registry credentials.
+      - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile municipal build inventory
       - run: docker compose --profile municipal run --rm harvest harvest --mode snapshot
       - run: docker compose --profile municipal run --rm inventory prepare
       - run: docker compose --profile municipal run --rm inventory inventory --service-id 813 --run-id native-library

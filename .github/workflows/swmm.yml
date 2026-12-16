@@ -22,7 +22,8 @@ jobs:
           mkdir -p .urban-mcp/swmm
           echo "URBAN_MCP_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "URBAN_MCP_GID=$(id -g)" >> "$GITHUB_ENV"
-      - run: docker compose --profile swmm build swmm
+      # Fetch the pinned public Python image without inheriting runner registry credentials.
+      - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile swmm build swmm
       - run: docker compose --profile swmm run --rm swmm-harvest harvest --city ${{ matrix.city }} --mode snapshot
       - name: Synthetic interval, coverage, trace, paging and source-selection contracts
         run: docker compose --profile swmm run --rm --entrypoint python swmm -m unittest urban_mcp_swmm.test_contracts -v

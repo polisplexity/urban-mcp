@@ -17,4 +17,5 @@ jobs:
       - run: python tools/validate.py
       - run: python -m unittest discover -s tests
       - run: python tools/reference_case.py --fetch-for-review
-      - run: docker compose --profile preflight run --rm --build preflight
+      # Fetch the pinned public Python image without inheriting runner registry credentials.
+      - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile preflight run --rm --build preflight

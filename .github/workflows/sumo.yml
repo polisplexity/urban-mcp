@@ -22,7 +22,8 @@ jobs:
           mkdir -p .urban-mcp/sumo
           echo "URBAN_MCP_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "URBAN_MCP_GID=$(id -g)" >> "$GITHUB_ENV"
-      - run: docker compose --profile sumo build sumo
+      # Fetch the pinned public Python image without inheriting runner registry credentials.
+      - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile sumo build sumo
       - run: docker compose --profile sumo run --rm sumo-harvest harvest --city ${{ matrix.city }} --mode snapshot
       - name: Compare publisher configuration and asset order with the case recipe
         run: python3 tools/check_sumo_binding.py --city ${{ matrix.city }} --inputs ".urban-mcp/sumo/inputs/${{ matrix.city }}"

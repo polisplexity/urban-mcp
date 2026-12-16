@@ -22,7 +22,8 @@ jobs:
           mkdir -p .urban-mcp/vegetation
           echo "URBAN_MCP_UID=$(id -u)" >> "$GITHUB_ENV"
           echo "URBAN_MCP_GID=$(id -g)" >> "$GITHUB_ENV"
-      - run: docker compose --profile vegetation build vegetation
+      # Fetch the pinned public Python image without inheriting runner registry credentials.
+      - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile vegetation build vegetation
       - run: docker compose --profile vegetation run --rm vegetation-harvest harvest --mode snapshot --city ${{ matrix.city }}
       - name: Synthetic categorical and snapshot-integrity regressions
         run: docker compose --profile vegetation run --rm --entrypoint python vegetation -m unittest urban_mcp_vegetation.test_contracts -v
