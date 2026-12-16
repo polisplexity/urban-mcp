@@ -45,7 +45,7 @@ For the planned native comparison, save those exact bytes at `/work/hello.run.su
 | Headless operation | Retain the settings file. Its playback delay has no effect on the step length. |
 | Trip records and statistics | Request `/work/tripinfo.xml` with unfinished and undeparted records, and `/work/statistics.xml`. These are expected output paths. |
 
-SUMO 1.28.0 parsed the settings through `--save-configuration` and exited before simulation. The receipt contains the proposed native argument vector. Baseline timings, vehicle outcomes and cleanup still require [#5](https://github.com/polisplexity/urban-mcp/issues/5).
+SUMO 1.28.0 parsed the settings through `--save-configuration` and exited before simulation. The receipt contains the proposed native argument vector. The separate [native replay](README.md#run-the-native-trip) used those settings to measure the simulated trip and test cleanup.
 
 ## Which MCP can use the plan?
 

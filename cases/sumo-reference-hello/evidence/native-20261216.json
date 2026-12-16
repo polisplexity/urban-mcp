@@ -1,0 +1,133 @@
+{
+  "case": "sumo-reference-hello",
+  "binding": {
+    "engine": "Eclipse SUMO sumo 1.28.0",
+    "binary_sha256": "450cb887af6a08dac1f9bd0454effa6dea2bb4e9f19e67adcb64ca36ce490c3a",
+    "config_sha256": "cf6f9894c22e006c68d4b71dff31a886122e709d0da39964477112013310a4cc",
+    "source_commit": "9a562c33fc452272ccd1fe5790632ae4e5ba7dc3",
+    "data_class": "upstream_synthetic_example",
+    "experiment": {
+      "seed": 37,
+      "step_length_s": 1,
+      "gui": false
+    },
+    "native_argv": [
+      "sumo",
+      "-c",
+      "/work/hello.run.sumocfg",
+      "--no-step-log",
+      "true"
+    ]
+  },
+  "image_id": "sha256:bc27277f9d907bf68401e41304f6a74e88287f3d842220cc7d3b5ee7985f1a8a",
+  "limits": {
+    "Memory": 1073741824,
+    "NanoCpus": 1000000000,
+    "PidsLimit": 96,
+    "ReadonlyRootfs": true,
+    "NetworkMode": "none"
+  },
+  "timeout_s": 45,
+  "runs": {
+    "baseline": {
+      "exit_code": 0,
+      "elapsed_s": 0.406,
+      "removed": true
+    },
+    "missing_config": {
+      "exit_code": 1,
+      "elapsed_s": 0.375,
+      "removed": true,
+      "error": "missing.sumocfg"
+    },
+    "repeat": {
+      "exit_code": 0,
+      "elapsed_s": 0.422,
+      "removed": true
+    }
+  },
+  "repeat_equal": true,
+  "result": {
+    "trip": {
+      "id": "veh0",
+      "depart": "1.00",
+      "departLane": "1to2_0",
+      "departPos": "5.10",
+      "departSpeed": "10.29",
+      "departDelay": "0.00",
+      "arrival": "50.00",
+      "arrivalLane": "out_0",
+      "arrivalPos": "1.00",
+      "arrivalSpeed": "10.29",
+      "duration": "49.00",
+      "routeLength": "496.00",
+      "waitingTime": "0.00",
+      "waitingCount": "0",
+      "stopTime": "0.00",
+      "timeLoss": "0.00",
+      "rerouteNo": "0",
+      "devices": "tripinfo_veh0",
+      "vType": "Car",
+      "speedFactor": "0.74",
+      "vaporized": ""
+    },
+    "statistics": {
+      "performance": {
+        "begin": "0.00",
+        "end": "10000.00",
+        "duration": "10000.00"
+      },
+      "vehicles": {
+        "loaded": "1",
+        "inserted": "1",
+        "running": "0",
+        "waiting": "0"
+      },
+      "teleports": {
+        "total": "0",
+        "jam": "0",
+        "yield": "0",
+        "wrongLane": "0"
+      },
+      "safety": {
+        "collisions": "0",
+        "emergencyStops": "0",
+        "emergencyBraking": "0"
+      },
+      "persons": {
+        "loaded": "0",
+        "running": "0",
+        "jammed": "0"
+      },
+      "personTeleports": {
+        "total": "0",
+        "abortWait": "0",
+        "wrongDest": "0"
+      },
+      "vehicleTripStatistics": {
+        "count": "1",
+        "routeLength": "496.00",
+        "speed": "10.12",
+        "duration": "49.00",
+        "waitingTime": "0.00",
+        "timeLoss": "0.00",
+        "departDelay": "0.00",
+        "departDelayWaiting": "0.00",
+        "totalTravelTime": "49.00",
+        "totalDepartDelay": "0.00"
+      },
+      "pedestrianStatistics": {
+        "number": "0",
+        "routeLength": "0.00",
+        "duration": "0.00",
+        "timeLoss": "0.00"
+      },
+      "rideStatistics": {
+        "number": "0"
+      },
+      "transportStatistics": {
+        "number": "0"
+      }
+    }
+  }
+}

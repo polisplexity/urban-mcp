@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Hello SUMO native simulation · 16 December 2026
+
+The [replay command](cases/sumo-reference-hello/README.md#run-the-native-trip) lets a transport analyst check a local SUMO installation against a known trip before attempting municipal work. The [receipt](cases/sumo-reference-hello/evidence/native-20261216.json) records the Linux amd64 image ID, Eclipse SUMO 1.28.0 executable hash and the exact settings from the route inspector. With seed 37, `veh0` left at 1 s and arrived at 50 s after 496 m. Both runs ended at simulation second 10,000 with one completed trip, no collisions and no teleports.
+
+Between successful runs, SUMO rejected a missing configuration with exit code 1 and produced no XML. Each isolated container exited and was removed. A local timeout probe also stopped and removed a sleeping process after a two-second deadline. The [offline tests](tests/test_hello_native.py) reject unfinished or removed vehicles, duplicate rows, unexpected counts, incidents and an incomplete clock. The inspector still emits a Pydantic warning for the lifespan annotation. Its reviewed response was unchanged.
+
+This result applies only to the synthetic tutorial. It supplies the native comparison for [#6](https://github.com/polisplexity/urban-mcp/issues/6). MCP execution, agent use, traffic calibration and [independent third-city review](docs/product-qualification.md) require separate evidence.
+
 ## Hello SUMO route inspection · 16 December 2026
 
 The [read-only stdio tool](cases/sumo-reference-hello/binding.md) uses sumolib 1.28.0 to check the vehicle's planned path before a traffic experiment. It reported 501 m across two external lanes and a separate 0.1 m internal connector. The [receipt](cases/sumo-reference-hello/evidence/binding-20261216.json) includes settings parsed by SUMO, schemas from the original server and the proposed control sequence. The synthetic inspection runs separately from the municipal profiles.

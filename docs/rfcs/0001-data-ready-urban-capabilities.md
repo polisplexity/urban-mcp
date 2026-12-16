@@ -89,7 +89,7 @@ Operaciones transversales propuestas: inspeccionar requisitos/capacidades; plani
 - Entradas de solo lectura, salida por caso, usuario sin privilegios, límites de CPU/memoria/tiempo y limpieza de procesos comprobada.
 - Imágenes/datos/versiones fijados; credenciales inyectadas por el operador y fuera de artefactos y Git.
 - Perfiles distintos para CLI, escritorio, JVM, R, GPU y HPC. Docker es el primer entorno reproducible, no una promesa de que cualquier herramienta cabe o funciona dentro de un contenedor.
-- The [Hello SUMO input review](../../cases/sumo-reference-hello/README.md) checks six pinned files, their EPL-2.0 scope and their relative references. The synthetic example still needs a native baseline and a verified MCP binding.
+- The [Hello SUMO input review](../../cases/sumo-reference-hello/README.md) checks six pinned files, their EPL-2.0 scope and their relative references. The [native simulation](../../cases/sumo-reference-hello/evidence/native-20261216.json) reproduced the synthetic trip after a missing configuration error. Running the same trip through the original MCP server remains pending.
 - Docker `preflight` checks registry metadata by default. Run the separate file check against the cache. The `municipal` profile runs the Helsinki inventory. Historical [Bologna and Ingolstadt](../../cases/two-city-sumo/README.md) results belong to the separate `sumo` profile.
 
 ## MCP, skills y perfil del agente
