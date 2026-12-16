@@ -48,6 +48,11 @@ class LocalTransfer(LocalPackage):
                 self.assertEqual(row["kind"], "synthetic")
                 self.assertEqual(row["manifest_sha256"], before["manifest_sha256"])
             tables.append({row["origin_id"]: row for row in rows})
+        routes = self.command("read-local", "--run-id", "baseline", "--name", "routes.geojson")
+        paths = {p["origin_id"]: p["edges"] for p in
+                 (feature["properties"] for feature in json.loads(routes["text"])["features"])}
+        subject = checks.closure_diagnostic_origin(self.city, tables[0], paths, before["suggested_closure"])
+        self.assertEqual(subject, "fixture/1")
         checks.check_closure_coverage(lambda label, passed: self.assertTrue(passed, label), *tables, result)
         report = self.command("read-local", "--run-id", "closure", "--name", "report.md")["text"]
         for phrase in ("synthetic", "MIT", "1200 m", "4.8 km/h", "unknown access", "2 ↔ 3"):

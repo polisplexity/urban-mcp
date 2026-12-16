@@ -9,6 +9,35 @@ import networkx as nx
 from . import checks, diagnostics, engine, report
 
 
+class ClosureDiagnosticOrigin(unittest.TestCase):
+    def setUp(self):
+        self.rows = {name: {"status": "routed", "destination_id": "library/1"}
+                     for name in ("school/1", "school/3", "school/2")}
+        self.routes = {"school/1": [{"u": 1, "v": 2, "key": 0}],
+                       "school/3": [{"u": 2, "v": 3, "key": 0}],
+                       "school/2": [{"u": 4, "v": 3, "key": 0}, {"u": 3, "v": 2, "key": 7}]}
+        self.link = {"u": 2, "v": 3}
+
+    def test_lexical_first_link_user_ignores_order_direction_and_parallel_key(self):
+        for link in (self.link, {"u": 3, "v": 2}):
+            for rows in (self.rows, dict(reversed(self.rows.items()))):
+                for routes in (self.routes, dict(reversed(self.routes.items()))):
+                    self.assertEqual(checks.closure_diagnostic_origin("new", rows, routes, link), "school/2")
+
+    def test_no_match_or_missing_destination_cannot_fall_back_to_another_row(self):
+        with self.assertRaisesRegex(ValueError, "No baseline route"):
+            checks.closure_diagnostic_origin("new", self.rows, self.routes, {"u": 1, "v": 3})
+        for row in (None, {"status": "routed", "destination_id": ""}, {"status": "unreachable"}):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "no routed baseline destination"):
+                checks.closure_diagnostic_origin("new", {**self.rows, "school/2": row}, self.routes, self.link)
+
+    def test_published_subject_must_still_use_the_link(self):
+        with patch.dict(checks.REFERENCE_CASES, {"pinned": {"route_origin": "school/3"}}):
+            self.assertEqual(checks.closure_diagnostic_origin("pinned", self.rows, self.routes, self.link), "school/3")
+            with self.assertRaisesRegex(ValueError, "pinned diagnostic origin"):
+                checks.closure_diagnostic_origin("pinned", self.rows, self.routes, {"u": 1, "v": 2})
+
+
 class ClosureCoverage(unittest.TestCase):
     """A synthetic directed graph with a shared link from node 2 to library 9."""
 

@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Selecting a school whose route uses the proposed closure link · 16 December 2026
+
+For [issue #41](https://github.com/polisplexity/urban-mcp/issues/41), the first routed row in an access table can describe a school that never uses the selected link. The [native verifier](urban_mcp_walking/checks.py) now selects a baseline user from the exported route edges and looks up its routed destination. The original Helsinki and Amsterdam subjects remain fixed. Outside those two cases the smallest matching origin ID in lexical order is reproducible across file order, link direction and parallel keys.
+
+Six transfer tests and 49 contract and runtime tests passed offline. The new [regressions](urban_mcp_walking/test_runtime.py) cover reordered rows and paths, reversed edges, nonzero keys, missing evidence and preservation of the pinned subject. Replaying the generic selection on both historical exports matched the first sorted ID among the comparison's link users. Both closed networks correctly failed the same selection. This checks the diagnostic rule only. Independent third-city data, execution and acceptance remain pending.
+
 ## Walking transfer before city acquisition · 16 December 2026
 
 [PR #47](https://github.com/polisplexity/urban-mcp/pull/47) integrated the development candidate at `298baf0`. The [third-city guide](docs/tasks/walking-third-city.md) explains how to check school-to-library access before attempting an independent reproduction. The [walking workflow](.github/workflows/walking.yml) now runs the transfer module before restoring either historical snapshot. In separate offline containers with Python 3.12.14 and the walking dependencies from the local review, all six transfer tests and 46 contract and runtime tests passed. The synthetic study includes an unreachable school, missing or changed inputs and full native versus MCP artifact comparisons. No new city data or host observations were used for these tests. [Issue #41](https://github.com/polisplexity/urban-mcp/issues/41) remains open for independent reproduction and review.

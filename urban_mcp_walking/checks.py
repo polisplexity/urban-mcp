@@ -102,6 +102,25 @@ REFERENCE_CASES = {
 }
 
 
+def closure_diagnostic_origin(city, baseline_rows, baseline_routes, link):
+    """Select a baseline user of the physical link, keeping published subjects fixed."""
+    pair = {link["u"], link["v"]}
+    users = {origin for origin, edges in baseline_routes.items()
+             if any({edge["u"], edge["v"]} == pair for edge in edges)}
+    if not users:
+        raise ValueError("No baseline route uses the selected closure link")
+    if city in REFERENCE_CASES:
+        origin = REFERENCE_CASES[city]["route_origin"]
+        if origin not in users:
+            raise ValueError("The pinned diagnostic origin does not use the selected closure link")
+    else:
+        origin = min(users)
+    row = baseline_rows.get(origin)
+    if not row or row["status"] != "routed" or not row.get("destination_id"):
+        raise ValueError("The diagnostic origin has no routed baseline destination")
+    return origin
+
+
 def check_reference_closure(check, city, comparison, result_dir):
     reference = REFERENCE_CASES[city]
     check("pinned two-city threshold-identity regression",
@@ -304,7 +323,7 @@ async def run(city):
                   and all(math.isclose(p["network_m"], sum(e["length_m"] for e in p["edges"]), abs_tol=1e-6, rel_tol=0)
                           for p in alternatives["paths"]))
             check("single-route total matches municipal CSV", math.isclose(alternatives["paths"][0]["total_m"], float(routed_row["total_m"]), abs_tol=1e-6, rel_tol=0))
-            diagnostic_origin = REFERENCE_CASES.get(city, {}).get("route_origin", routed_row["origin_id"])
+            diagnostic_origin = closure_diagnostic_origin(city, baseline_rows, route_sets[0], link)
             diagnostic_args = {"city": city, "origin_id": diagnostic_origin, "destination_id": baseline_rows[diagnostic_origin]["destination_id"], "k": 2, "closed_links": [link]}
             diagnostic_routes = await invoke("walking_route", diagnostic_args)
             native_routes = engine.route(**diagnostic_args)
