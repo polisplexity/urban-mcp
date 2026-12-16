@@ -112,11 +112,13 @@ def harvest_live():
         (folder / "population.json").write_bytes(content)
         receipt["sources"]["population"] = {"url": url, "query_file": "population-query.json", "retries": retries + pop_retries, "pages": [{"file": name, "sha256": digest(folder / name), "bytes": (folder / name).stat().st_size} for name in ("population-metadata.json", "population-query.json", "population.json")]}
         receipt["complete"] = True
+        write_json(folder / "harvest.json", receipt)
+        verify_folder(folder)
     except Exception as exc:
+        receipt["complete"] = False
         receipt["failed"].append({"error_type": type(exc).__name__, "message": str(exc)})
         write_json(folder / "harvest.json", receipt)
         raise
-    write_json(folder / "harvest.json", receipt)
     write_json(root / "active.json", {"snapshot": version})
     return {"snapshot": version, "receipt": str(folder / "harvest.json"), "counts": {k: v.get("obtained") for k, v in receipt["sources"].items()}, "complete": True}
 
@@ -126,24 +128,77 @@ def active_folder():
     pointer = root / "active.json"
     if not pointer.is_file():
         raise ValueError("Missing admitted inputs: run harvest_municipal_sources or the harvest CLI first")
-    version = json.loads(pointer.read_text())["snapshot"]
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", version):
+    active = json.loads(pointer.read_text(encoding="utf-8"))
+    version = active.get("snapshot") if isinstance(active, dict) else None
+    if not isinstance(version, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", version):
         raise ValueError("Invalid snapshot identifier")
     folder = root / "sources" / version
     return folder, verify_folder(folder)
 
 
+def _verified_bytes(folder, page, filename):
+    if not isinstance(page, dict) or page.get("file") != filename:
+        raise ValueError(f"Missing or unexpected source entry: {filename}")
+    path = folder / filename
+    if not path.is_file() or path.stat().st_size != page.get("bytes"):
+        raise ValueError(f"Snapshot integrity mismatch: {filename}")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != page.get("sha256"):
+        raise ValueError(f"Snapshot integrity mismatch: {filename}")
+    return data
+
+
+def _verify_collection(folder, name, collection, first_url):
+    """Walk the original response chain, including its terminal page."""
+    pages = collection.get("pages")
+    if not isinstance(pages, list) or not 1 <= len(pages) <= 200:
+        raise ValueError(f"{name}: incomplete page list")
+    url = first_url
+    expected = collection.get("expected")
+    ids = set()
+    for number, page in enumerate(pages, 1):
+        raw = _verified_bytes(folder, page, f"{name}-{number:04d}.json")
+        data = json.loads(raw)
+        if not url or page.get("url") != url or not isinstance(data, dict) or "next" not in data:
+            raise ValueError(f"{name}: broken pagination chain")
+        rows = data.get("results")
+        if (not isinstance(rows, list) or len(rows) != page.get("records")
+                or type(expected) is not int or data.get("count") != expected):
+            raise ValueError(f"{name}: page count mismatch")
+        for row in rows:
+            key = row.get("id") if isinstance(row, dict) else None
+            if type(key) not in (str, int) or key in ids:
+                raise ValueError(f"{name}: missing or duplicate ID in snapshot")
+            ids.add(key)
+        url = data["next"]
+    if (url is not None or collection.get("complete_pagination") is not True
+            or collection.get("duplicates") != 0 or len(ids) != expected
+            or collection.get("obtained") != expected):
+        raise ValueError(f"{name}: incomplete or inconsistent pagination")
+
+
 def verify_folder(folder):
     receipt = json.loads((folder / "harvest.json").read_text(encoding="utf-8"))
-    if not receipt["complete"] or receipt["failed"]:
+    if not isinstance(receipt, dict) or receipt.get("complete") is not True or receipt.get("failed") != []:
         raise ValueError("Snapshot contains acquisition failures")
-    for source in receipt["sources"].values():
-        for page in source["pages"]:
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", page["file"]):
-                raise ValueError("Invalid source asset filename")
-            path = folder / page["file"]
-            if not path.is_file() or path.stat().st_size != page["bytes"] or digest(path) != page["sha256"]:
-                raise ValueError(f"Snapshot integrity mismatch: {page['file']}")
+    spec = recipe()
+    if receipt.get("snapshot") != folder.name or receipt.get("case") != spec["id"]:
+        raise ValueError("Harvest receipt does not match the requested snapshot and case")
+    sources = receipt.get("sources")
+    if (not isinstance(sources, dict) or set(sources) != {"units", "districts", "services", "population"}
+            or not all(isinstance(source, dict) for source in sources.values())):
+        raise ValueError("Incomplete Helsinki source set")
+    for name in ("units", "districts", "services"):
+        _verify_collection(folder, name, sources[name], spec["sources"][name])
+    population = sources["population"]
+    pages = population.get("pages")
+    files = ("population-metadata.json", "population-query.json", "population.json")
+    if (population.get("url") != spec["sources"]["population_metadata"]
+            or population.get("query_file") != "population-query.json"
+            or not isinstance(pages, list) or len(pages) != len(files)):
+        raise ValueError("Incomplete population metadata, query or response")
+    for page, filename in zip(pages, files, strict=True):
+        _verified_bytes(folder, page, filename)
     return receipt
 
 
@@ -156,9 +211,16 @@ def rows_for(folder, receipt, name):
 
 def population_counts(population, year):
     """Read Helsinki's JSON-stat municipal total and 34 district counts."""
-    if (population["id"] != ["Osa-alue", "Ikä", "Vuosi", "Tiedot"] or population["size"] != [35, 1, 1, 1]
-            or list(population["dimension"]["Vuosi"]["category"]["index"]) != [year]):
+    if population["id"] != ["Osa-alue", "Ikä", "Vuosi", "Tiedot"] or population["size"] != [35, 1, 1, 1]:
         raise ValueError("Population dimensions/year changed")
+    # A single age group or another measure can have exactly the same shape.
+    for field, code in (("Ikä", "ALL"), ("Vuosi", year), ("Tiedot", "lkm")):
+        try:
+            axis = population["dimension"][field]["category"]["index"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Missing population category index for {field}") from exc
+        if axis != {code: 0} or type(axis[code]) is not int:
+            raise ValueError(f"Population dimensions/year changed: expected {field}={code} at position zero")
     index = population["dimension"]["Osa-alue"]["category"]["index"]
     values = population["value"]
     if (not isinstance(index, dict) or "0910000000" not in index or len(index) != 35

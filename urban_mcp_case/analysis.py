@@ -14,7 +14,22 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from shapely.geometry import shape
 
+from urban_mcp_case import sources
 from urban_mcp_case.sources import active_folder, data_root, digest, population_counts, recipe, rows_for, write_json
+
+
+PREPARED_FILES = (
+    "units.geojson", "districts.geojson", "units_metric.gpkg", "districts_metric.gpkg",
+    "district_ids.tif", "services.json", "rejected.json",
+)
+
+
+def preparation_inputs(folder):
+    return {
+        "harvest_sha256": digest(folder / "harvest.json"),
+        "recipe_sha256": digest(sources.CASE / "recipe.json"),
+        "sources_sha256": digest(Path(sources.__file__)),
+    }
 
 
 def slug(value):
@@ -24,12 +39,14 @@ def slug(value):
 
 
 def status():
-    result = {"case": recipe()["id"], "municipality": recipe()["municipality"], "limits": recipe()["limits"], "inputs": "missing", "prepared": False}
+    spec = recipe()
+    result = {"case": spec["id"], "municipality": spec["municipality"], "limits": spec["limits"],
+              "inputs": "invalid" if (data_root() / "active.json").exists() else "missing", "prepared": False}
     try:
-        _, receipt = active_folder()
-        quality = data_root() / "prepared/quality.json"
-        q = json.loads(quality.read_text(encoding="utf-8")) if quality.is_file() else {}
-        result.update(inputs="verified", snapshot=receipt["snapshot"], prepared=q.get("snapshot") == receipt["snapshot"] and q.get("preparation_code_sha256") == digest(Path(__file__)))
+        folder, receipt = active_folder()
+        result.update(inputs="verified", snapshot=receipt["snapshot"])
+        _verified_preparation(folder, receipt)
+        result["prepared"] = True
     except (ValueError, OSError) as exc:
         result["blocker"] = str(exc)
     return result
@@ -94,27 +111,39 @@ def prepare():
         dst.write(pixels, 1)
         dst.update_tags(description="Cartographic district identifier; categorical, not population. Cell-centre rasterization at 100 m.", source="City of Helsinki Service Map; CC BY 4.0")
     quality = {"snapshot": receipt["snapshot"], "registry_units": len(units_raw), "valid_point_units": len(units), "rejected_units": len(rejected), "unmatched_point_units": int((units.district_id == "").sum()), "ambiguous_point_units": len(ambiguous), "districts": len(districts), "municipality_population_2025": municipality_population, "district_population_sum": int(districts.population_2025.sum()), "population_not_in_district_rows": int(municipality_population-districts.population_2025.sum()), "analysis_crs": spec["analysis_crs"], "limits": spec["limits"]}
-    quality["datasets"] = {name: str(out/name) for name in ("units.geojson", "districts.geojson", "units_metric.gpkg", "districts_metric.gpkg", "district_ids.tif", "services.json", "rejected.json")}
+    quality["datasets"] = {name: str(out/name) for name in PREPARED_FILES}
     quality["population_reconciliation"] = f"{quality['population_not_in_district_rows']} is the arithmetic difference between the municipal total and the 34 selected statistical district rows in this snapshot. It is not a point-in-polygon result for residents; no resident coordinates were acquired. Do not infer that these residents live outside the polygons or lack services."
     quality["prepared_assets"] = [{"file": name, "sha256": digest(out/name), "bytes": (out/name).stat().st_size} for name in quality["datasets"]]
     quality["preparation_code_sha256"] = digest(Path(__file__))
+    quality["preparation_inputs"] = preparation_inputs(folder)
     write_json(out / "quality.json", quality)
     return quality
 
 
 def prepared():
-    _, receipt = active_folder()
+    return _verified_preparation(*active_folder())
+
+
+def _verified_preparation(source_folder, receipt):
     folder = data_root() / "prepared"
     if not (folder / "quality.json").is_file():
         raise ValueError("Prepared data missing: run prepare_municipal_data first")
     quality = json.loads((folder / "quality.json").read_text(encoding="utf-8"))
-    if quality.get("preparation_code_sha256") != digest(Path(__file__)):
-        raise ValueError("Preparation implementation changed; prepare the admitted snapshot again")
-    if quality["snapshot"] != receipt["snapshot"]:
+    if not isinstance(quality, dict) or quality.get("snapshot") != receipt["snapshot"]:
         raise ValueError("Prepared data belongs to an older snapshot; prepare the active version")
-    for asset in quality["prepared_assets"]:
+    if (quality.get("preparation_code_sha256") != digest(Path(__file__))
+            or quality.get("preparation_inputs") != preparation_inputs(source_folder)):
+        raise ValueError("Preparation inputs or implementation changed; prepare the admitted snapshot again")
+    assets = quality.get("prepared_assets")
+    if (quality.get("datasets") != {name: str(folder/name) for name in PREPARED_FILES}
+            or not isinstance(assets, list) or len(assets) != len(PREPARED_FILES)
+            or not all(isinstance(asset, dict) and asset.get("file") in PREPARED_FILES for asset in assets)
+            or len({asset["file"] for asset in assets}) != len(PREPARED_FILES)):
+        raise ValueError("Prepared asset list is incomplete or inconsistent; prepare the admitted snapshot again")
+    for asset in assets:
         path = folder / asset["file"]
-        if not path.is_file() or digest(path) != asset["sha256"]:
+        if (not path.is_file() or path.stat().st_size != asset.get("bytes")
+                or digest(path) != asset.get("sha256")):
             raise ValueError("Prepared asset changed; prepare the admitted snapshot again")
     return folder, quality
 

@@ -1,5 +1,4 @@
 """Admission failures that must never be reported as a complete municipal harvest."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,7 +19,12 @@ class PopulationTests(unittest.TestCase):
         self.index["0910000000"] = 34
         self.population = {
             "id": ["Osa-alue", "Ikä", "Vuosi", "Tiedot"], "size": [35, 1, 1, 1],
-            "dimension": {"Osa-alue": {"category": {"index": self.index}}, "Vuosi": {"category": {"index": {"2025": 0}}}},
+            "dimension": {
+                "Osa-alue": {"category": {"index": self.index}},
+                "Ikä": {"category": {"index": {"ALL": 0}}},
+                "Vuosi": {"category": {"index": {"2025": 0}}},
+                "Tiedot": {"category": {"index": {"lkm": 0}}},
+            },
             "value": list(range(34)) + [600],
         }
 
@@ -44,6 +48,125 @@ class PopulationTests(unittest.TestCase):
         self.index["0910000000"] = 0
         with self.assertRaisesRegex(ValueError, "one population value"):
             sources.population_counts(self.population, "2025")
+
+    def test_reject_wrong_age_measure_or_position_with_the_same_shape(self):
+        for field, index in (("Ikä", {"0": 0}), ("Tiedot", {"other": 0}),
+                             ("Vuosi", {"2025": 1}), ("Ikä", {"ALL": False})):
+            dimension = {**self.population["dimension"], field: {"category": {"index": index}}}
+            with self.subTest(field=field, index=index), self.assertRaisesRegex(ValueError, field):
+                sources.population_counts({**self.population, "dimension": dimension}, "2025")
+
+    def test_reject_missing_measure(self):
+        del self.population["dimension"]["Tiedot"]
+        with self.assertRaisesRegex(ValueError, "Tiedot"):
+            sources.population_counts(self.population, "2025")
+
+
+class ReceiptTests(unittest.TestCase):
+    """Small synthetic fixture with a two-page collection and three population files."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = patch.dict(os.environ, {"URBAN_MCP_DATA": tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
+        self.folder = Path(tmp.name) / "sources/test-snapshot"
+        spec = sources.recipe()
+        self.receipt = {
+            "case": spec["id"], "snapshot": "test-snapshot",
+            "complete": True, "failed": [], "sources": {},
+        }
+        for name in ("units", "districts", "services"):
+            count = 2 if name == "units" else 1
+            url = spec["sources"][name]
+            pages = []
+            for i in range(1, count + 1):
+                following = f"{url}&page=2" if i < count else None
+                page = self.write_page(f"{name}-{i:04d}.json", {
+                    "count": count, "next": following, "results": [{"id": i}],
+                })
+                pages.append({**page, "url": url, "records": 1})
+                url = following
+            self.receipt["sources"][name] = {
+                "obtained": count, "expected": count, "duplicates": 0,
+                "complete_pagination": True, "pages": pages,
+            }
+        self.receipt["sources"]["population"] = {
+            "url": spec["sources"]["population_metadata"], "query_file": "population-query.json",
+            "pages": [self.write_page(name, {}) for name in (
+                "population-metadata.json", "population-query.json", "population.json")],
+        }
+        sources.write_json(Path(tmp.name) / "active.json", {"snapshot": "test-snapshot"})
+        self.units = self.receipt["sources"]["units"]
+
+    def write_page(self, name, value):
+        path = self.folder / name
+        sources.write_json(path, value)
+        return {"file": name, "bytes": path.stat().st_size, "sha256": sources.digest(path)}
+
+    def verify(self):
+        sources.write_json(self.folder / "harvest.json", self.receipt)
+        return sources.active_folder()
+
+    def test_snapshot_tampering_is_detected(self):
+        self.assertEqual(self.verify(), (self.folder, self.receipt))
+        path = self.folder / "units-0001.json"
+        data = path.read_bytes()
+        path.write_bytes(data.replace(b'"id": 1', b'"id": 3'))
+        with self.assertRaisesRegex(ValueError, "integrity mismatch"):
+            self.verify()
+        path.write_bytes(data)
+        self.assertEqual(self.verify()[1], self.receipt)
+
+    def test_reject_missing_collection_or_population_response(self):
+        services = self.receipt["sources"].pop("services")
+        with self.assertRaisesRegex(ValueError, "source set"):
+            self.verify()
+        self.receipt["sources"]["services"] = services
+        self.receipt["sources"]["population"]["pages"].pop()
+        with self.assertRaisesRegex(ValueError, "population"):
+            self.verify()
+
+    def test_snapshot_id_and_case_must_match(self):
+        for field in ("snapshot", "case"):
+            original = self.receipt[field]
+            self.receipt[field] = "another"
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "requested snapshot"):
+                self.verify()
+            self.receipt[field] = original
+
+    def test_reject_omitted_terminal_page_even_with_intact_files(self):
+        self.units["pages"].pop()
+        with self.assertRaisesRegex(ValueError, "inconsistent pagination"):
+            self.verify()
+
+    def test_reject_repeated_entry_and_inconsistent_pagination(self):
+        first, second = self.units["pages"]
+        self.units["pages"][1] = first
+        with self.assertRaisesRegex(ValueError, "unexpected source entry"):
+            self.verify()
+        self.units["pages"][1] = {**second, "url": first["url"]}
+        with self.assertRaisesRegex(ValueError, "broken pagination"):
+            self.verify()
+        self.units["pages"][1] = {**second, "records": 0}
+        with self.assertRaisesRegex(ValueError, "page count mismatch"):
+            self.verify()
+
+    def test_reject_repeated_row_even_when_digest_matches(self):
+        self.units["pages"][1].update(self.write_page("units-0002.json", {
+            "count": 2, "next": None, "results": [{"id": 1}],
+        }))
+        with self.assertRaisesRegex(ValueError, "duplicate ID"):
+            self.verify()
+
+    def test_reject_inconsistent_totals_and_completion_flags(self):
+        for field, value in (("duplicates", 1), ("obtained", 1), ("complete_pagination", False)):
+            original = self.units[field]
+            self.units[field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "inconsistent pagination"):
+                self.verify()
+            self.units[field] = original
 
 
 class HarvestTests(unittest.TestCase):
@@ -70,20 +193,6 @@ class HarvestTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside the admitted HTTPS recipe"):
                 sources.get_json(url)
 
-    def test_snapshot_tampering_is_detected(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"URBAN_MCP_DATA": tmp}):
-            root = Path(tmp)
-            folder = root / "sources/test-snapshot"
-            folder.mkdir(parents=True)
-            (folder/"units.json").write_bytes(b"abc")
-            receipt = {"complete": True, "failed": [], "sources": {"units": {"pages": [{"file": "units.json", "bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}]}}}
-            sources.write_json(folder/"harvest.json", receipt)
-            sources.write_json(root/"active.json", {"snapshot": "test-snapshot"})
-            sources.active_folder()
-            (folder/"units.json").write_bytes(b"abd")
-            with self.assertRaisesRegex(ValueError, "integrity mismatch"):
-                sources.active_folder()
-
     def test_snapshot_pointer_cannot_escape_workspace(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"URBAN_MCP_DATA": tmp}):
             sources.write_json(Path(tmp)/"active.json", {"snapshot": "../outside"})
@@ -99,6 +208,24 @@ class HarvestTests(unittest.TestCase):
             self.assertEqual(json.loads(pointer.read_text())["snapshot"], "previous-good")
             receipt=next((Path(tmp)/"sources").glob("*/harvest.json"))
             self.assertFalse(json.loads(receipt.read_text())["complete"])
+
+    def test_failed_final_receipt_check_preserves_active_snapshot(self):
+        metadata = {"variables": [
+            {"code": "Osa-alue", "values": ["0910000000"] + [f"0911{i:03d}000" for i in range(1, 35)],
+             "valueTexts": ["Helsinki"] + ["peruspiiri"] * 34},
+            {"code": "Vuosi", "values": ["2025"]},
+        ]}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"URBAN_MCP_DATA": tmp}):
+            pointer = Path(tmp) / "active.json"
+            sources.write_json(pointer, {"snapshot": "previous-good"})
+            with (patch.object(sources, "collect_pages", return_value=([], {"pages": []})),
+                  patch.object(sources, "get_json", return_value=(b"{}", metadata, []))):
+                with self.assertRaisesRegex(ValueError, "incomplete page list"):
+                    sources.harvest_live()
+            self.assertEqual(json.loads(pointer.read_bytes()), {"snapshot": "previous-good"})
+            failed = json.loads(next(Path(tmp).glob("sources/*/harvest.json")).read_bytes())
+            self.assertFalse(failed["complete"])
+            self.assertIn("incomplete page list", failed["failed"][0]["message"])
 
     def test_invalid_snapshot_is_not_published_as_active(self):
         with tempfile.TemporaryDirectory() as tmp:

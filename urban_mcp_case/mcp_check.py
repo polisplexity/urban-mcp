@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 from urllib.parse import quote
 
@@ -72,6 +73,24 @@ async def run():
             quality = await invoke("prepare_municipal_data")
             if quality is None:
                 raise RuntimeError("Preparation failed; inspect the recorded MCP error")
+            # Withhold one freshly generated file. Restore it before the real inventories.
+            generated = root / "prepared" / "services.json"
+            with tempfile.TemporaryDirectory(dir=root) as temp:
+                held = Path(temp) / generated.name
+                generated.rename(held)
+                try:
+                    stale = await invoke("municipal_status")
+                    record("incomplete preparation reported without losing raw input status",
+                           stale["inputs"] == "verified" and stale["prepared"] is False
+                           and "Prepared asset changed" in stale["blocker"])
+                    await invoke("service_catalog", expected_error=True, expected_message="Prepared asset changed")
+                    await invoke("inventory_by_district", {"service_ids": [813], "run_id": "incomplete"},
+                                 expected_error=True, expected_message="Prepared asset changed")
+                finally:
+                    held.rename(generated)
+            restored = await invoke("municipal_status")
+            record("preparation recovered after restoring the same bytes",
+                   restored["prepared"] is True and restored["snapshot"] == quality["snapshot"])
             catalog = await invoke("service_catalog", {"search": "librar", "limit": 100})
             sources.write_json(out / "library-catalog.json", catalog)
             # Select the source's exact general library category, not every book-related service.

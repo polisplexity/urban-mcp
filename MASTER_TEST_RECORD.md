@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Helsinki inventory evidence and district rankings · 16 December 2026
+
+The [review of issue #33](cases/helsinki-service-inventory/review-20261216.md) checked the implementation merged in [PR #37](https://github.com/polisplexity/urban-mcp/pull/37) against the published task. Both historical hosts produced matching CSVs. The archived Hermes answer misranked the third lowest positive library rate. Lauttasaari ranks third and Mellunkylä seventh. The new [evidence tests](tests/test_inventory_evidence.py) verify the original hashes, all 68 service rows, ties and rankings.
+
+Status previously reported usable preparations after six deliberate changes. The updated checks rejected all six and recovered after restoration. The [local replay](cases/helsinki-service-inventory/evidence/review-20261216.json) passed 86 checks across the same 19 tools and 69 original-server regressions. A second initial city, an independent third-city operator and accepted evidence are still required. No new agent observation or human approval is claimed.
+
 ## Checking hourly rain before comparing drainage scenarios · 16 December 2026
 
 An unchanged storm total can hide a change in rainfall timing. For [issue #46](https://github.com/polisplexity/urban-mcp/issues/46), the [offline check](tools/check_swmm_rain.py) compared the original gauge assignments and every retained hourly depth with both prepared SWMM inputs. The [operator guide](docs/tasks/swmm-third-city.md) explains how to repeat it without starting a simulation.
@@ -436,6 +442,8 @@ All four final workspaces restore their own public snapshots and reproduce nativ
 The repository suite has 32 tests, including nine diagnostic regressions and versioned artifact/answer integrity. Seven Docker regressions separately cover snapshot integrity and a three-thread cold-cache load. The real MCP suite also performs three concurrent cold inspections under the existing 3 GB cap. An initial concurrent Codex attempt reached that cap; duplicate graph loads were inferred from plain `lru_cache` semantics. Reentrant synchronization prevents duplicate cold misses in the threaded regression, and the repeated real MCP/host checks complete under the same cap. See [the failure record](cases/two-city-walking/evidence/issue-39/runtime-failure.json). [The corrected pre-integration two-city CI run passed](https://github.com/polisplexity/urban-mcp/actions/runs/42834941975); integrated-main CI is listed above.
 
 ## Earlier baseline experiments, retained
+
+The historical Helsinki host results below describe artifact agreement. See the [subsequent district review](cases/helsinki-service-inventory/review-20261216.md) for the separate error in the Hermes ranking.
 
 | Capability | Municipal scope and purpose | Native | MCP | Codex | Hermes | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
