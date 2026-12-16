@@ -1,0 +1,23 @@
+name: Hello SUMO route inspection
+on:
+  push:
+    paths: ['cases/sumo-reference-hello/**', 'tools/reference_case.py', 'adapters/sumo/**', 'tests/test_hello_binding.py', '.github/workflows/hello.yml']
+  pull_request:
+    paths: ['cases/sumo-reference-hello/**', 'tools/reference_case.py', 'adapters/sumo/**', 'tests/test_hello_binding.py', '.github/workflows/hello.yml']
+permissions:
+  contents: read
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Fetch and check the six original inputs
+        run: python3 tools/reference_case.py --fetch-for-review
+      - name: Build the existing SUMO runtime
+        run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile sumo build sumo
+      - name: Compare native settings and both stdio schemas with the reviewed receipt
+        run: |
+          docker compose -f cases/sumo-reference-hello/compose.yaml run --rm -T hello verify > "$RUNNER_TEMP/hello.json"
+          diff -u cases/sumo-reference-hello/evidence/binding-20261216.json "$RUNNER_TEMP/hello.json"
+          cat "$RUNNER_TEMP/hello.json"

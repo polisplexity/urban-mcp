@@ -2,6 +2,8 @@
 
 **Six files verified for local synthetic tests on 16 December 2026.** The [review receipt](evidence/asset-review.json) covers the prebuilt network and its inputs. The example has one vehicle and no municipal observations. The runtime, MCP comparison and agent workflow remain pending for this example.
 
+Use the [read-only MCP inspector](binding.md) to examine the route and the planned native and upstream calls. It runs without starting a simulation.
+
 ## Reproduce the check
 
 Use Python 3.12 from the repository root. The first command shows the plan. The second downloads only missing files over HTTPS from the pinned Eclipse SUMO revision. It needs no account. The last command checks the same files offline without writing a receipt.
@@ -45,7 +47,7 @@ The [test suite instructions](https://github.com/eclipse-sumo/sumo/blob/9a562c33
 
 The [negative tests](../../tests/test_hello_assets.py) exercise missing, swapped and unsafe references, mismatched nodes, disconnected routes and invalid vehicle references. Input checks alone cannot establish travel times or compatibility with a particular server.
 
-1. [#4](https://github.com/polisplexity/urban-mcp/issues/4) maps the original inputs to an actual MCP operation and records explicit time and seed choices.
+1. [#4](https://github.com/polisplexity/urban-mcp/issues/4) has a [verified input mapping](evidence/binding-20261216.json) and a [separate inspection tool](binding.py). Running the proposed control sequence remains pending.
 2. [#5](https://github.com/polisplexity/urban-mcp/issues/5) runs and repeats a native baseline with resource and lifecycle checks.
 3. [#6](https://github.com/polisplexity/urban-mcp/issues/6) compares MCP results, errors and shutdown against that baseline.
 4. [#7](https://github.com/polisplexity/urban-mcp/issues/7) checks a separate agent's use of the operation and its handling of incomplete inputs.

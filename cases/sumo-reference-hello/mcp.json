@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "urban_mcp_hello": {
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "cases/sumo-reference-hello/compose.yaml",
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "hello",
+        "serve"
+      ]
+    }
+  }
+}

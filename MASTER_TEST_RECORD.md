@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Hello SUMO route inspection · 16 December 2026
+
+The [read-only stdio tool](cases/sumo-reference-hello/binding.md) uses sumolib 1.28.0 to check the vehicle's planned path before a traffic experiment. It reported 501 m across two external lanes and a separate 0.1 m internal connector. The [receipt](cases/sumo-reference-hello/evidence/binding-20261216.json) includes settings parsed by SUMO, schemas from the original server and the proposed control sequence. The synthetic inspection runs separately from the municipal profiles.
+
+The first implementation returned text only. Declaring a typed dictionary exposed structured output. The final test matched both payloads to the direct inspection, rejected an unknown vehicle and recovered on the next call. A Windows client also used the [Docker stdio configuration](cases/sumo-reference-hello/mcp.json) successfully. The original server returned an unsupported-action message without setting the MCP error flag. A Pydantic settings warning about the lifespan annotation appeared on stderr during initialization. No simulation, arrival measurement, new agent run or independent qualification is claimed.
+
 ## Hello SUMO input review · 16 December 2026
 
 The [six-file review](cases/sumo-reference-hello/README.md) checks whether the synthetic vehicle, route and construction files agree with the prebuilt network at Eclipse SUMO revision `9a562c33fc452272ccd1fe5790632ae4e5ba7dc3`. The [receipt](cases/sumo-reference-hello/evidence/asset-review.json) records the upstream EPL-2.0 basis, individual digests, Git object IDs and the verified file references. A fresh fetch and offline checks of both the original cache and a fresh copy returned the same JSON.

@@ -1,0 +1,232 @@
+{
+  "source": "XRDS76354/SUMO-MCP-Server",
+  "revision": "6b62a25c1b13751d636309a03e4388594fcd7620",
+  "binding_sha256": "42fce6b6b242d3ead6ab90e1e890f48a2524463f2f4380e63f793997dbe773e4",
+  "upstream": {
+    "name": "SUMO-MCP-Server",
+    "protocol": "2025-11-25",
+    "server_version": "1.25.0",
+    "sdk": "1.25.0",
+    "project_version": "0.1.0",
+    "tools": [
+      "control_simulation",
+      "convert_ezdesignx_network",
+      "get_sumo_info",
+      "manage_demand",
+      "manage_network",
+      "manage_rl_task",
+      "optimize_traffic_signals",
+      "query_simulation_state",
+      "run_analysis",
+      "run_simple_simulation",
+      "run_workflow"
+    ],
+    "schemas": {
+      "control_simulation": {
+        "input": {
+          "properties": {
+            "action": {
+              "title": "Action",
+              "type": "string"
+            },
+            "params": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Params"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "title": "control_simulationArguments",
+          "type": "object"
+        },
+        "output": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "control_simulationOutput",
+          "type": "object"
+        }
+      },
+      "query_simulation_state": {
+        "input": {
+          "properties": {
+            "target": {
+              "title": "Target",
+              "type": "string"
+            },
+            "params": {
+              "anyOf": [
+                {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Params"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "title": "query_simulation_stateArguments",
+          "type": "object"
+        },
+        "output": {
+          "properties": {
+            "result": {
+              "title": "Result",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "title": "query_simulation_stateOutput",
+          "type": "object"
+        }
+      }
+    },
+    "source_sha256": {
+      "src/server.py": "094152d9906e83a2a72f60b748e24ce521982316e0e7db28361220e69cce0b4a",
+      "src/utils/connection.py": "b2ed66fb74a68521c916d13afb3f4b29eb7cc9e29a7c6c63ed34528ce7ff1f88",
+      "src/mcp_tools/simulation.py": "580696d7772c765a1be021f858ad859949590ae162264dae584f23c9da82f5a2"
+    },
+    "invalid_action": {
+      "isError": false,
+      "result": "Unknown action: inspect_only"
+    },
+    "native_version": "SUMO Version: Eclipse SUMO sumo 1.28.0"
+  },
+  "native_settings": {
+    "net-file": "/inputs/hello.net.xml",
+    "route-files": "/inputs/hello.rou.xml",
+    "gui-settings-file": "/inputs/hello.settings.xml",
+    "begin": "0",
+    "end": "10000",
+    "step-length": "1",
+    "seed": "37",
+    "random": "false",
+    "tripinfo-output": "/work/tripinfo.xml",
+    "tripinfo-output.write-unfinished": "true",
+    "tripinfo-output.write-undeparted": "true",
+    "statistic-output": "/work/statistics.xml"
+  },
+  "inspection": {
+    "name": "inspect_sumo_hello_route",
+    "input": {
+      "properties": {
+        "vehicle_id": {
+          "default": "veh0",
+          "title": "Vehicle Id",
+          "type": "string"
+        }
+      },
+      "title": "inspect_sumo_hello_routeArguments",
+      "type": "object"
+    },
+    "result": {
+      "data_class": "upstream_synthetic_example",
+      "source_commit": "9a562c33fc452272ccd1fe5790632ae4e5ba7dc3",
+      "vehicle": "veh0",
+      "type": "Car",
+      "scheduled_departure_s": 1,
+      "route": "route0",
+      "sumolib": "1.28.0",
+      "external_lanes": [
+        {
+          "edge": "1to2",
+          "length_m": 500.0,
+          "speed_limit_m_s": 13.9
+        },
+        {
+          "edge": "out",
+          "length_m": 1.0,
+          "speed_limit_m_s": 13.9
+        }
+      ],
+      "external_length_m": 501.0,
+      "internal_connector": {
+        "lane": ":2_0_0",
+        "length_m": 0.1
+      },
+      "source_clock_s": {
+        "begin": 0,
+        "end": 10000
+      },
+      "experiment_choices": {
+        "seed": 37,
+        "step_length_s": 1,
+        "gui": false
+      },
+      "config_sha256": "cf6f9894c22e006c68d4b71dff31a886122e709d0da39964477112013310a4cc",
+      "native_argv": [
+        "sumo",
+        "-c",
+        "/work/hello.run.sumocfg",
+        "--no-step-log",
+        "true"
+      ],
+      "upstream_call_plan": [
+        {
+          "name": "control_simulation",
+          "arguments": {
+            "action": "connect",
+            "params": {
+              "config_file": "/work/hello.run.sumocfg",
+              "gui": false,
+              "port": 8813,
+              "timeout_s": 45
+            }
+          }
+        },
+        {
+          "name": "control_simulation",
+          "arguments": {
+            "action": "step",
+            "params": {
+              "step": 10000.0
+            }
+          }
+        },
+        {
+          "name": "query_simulation_state",
+          "arguments": {
+            "target": "simulation"
+          }
+        },
+        {
+          "name": "control_simulation",
+          "arguments": {
+            "action": "disconnect"
+          }
+        }
+      ],
+      "simulation_executed": false,
+      "arrival_s": null
+    },
+    "unknown_vehicle_rejected": true,
+    "recovery_matched": true
+  },
+  "control_plan_executed": false,
+  "simulation_executed": false,
+  "agent_tested": false
+}

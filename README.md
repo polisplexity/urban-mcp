@@ -21,6 +21,10 @@ The [review guide](docs/local-candidate-review.md) identifies the changes over `
 
 The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pull/1) → [inventory #37](https://github.com/polisplexity/urban-mcp/pull/37) → [walking #38](https://github.com/polisplexity/urban-mcp/pull/38) → [diagnostics #40](https://github.com/polisplexity/urban-mcp/pull/40) → [vegetation #42](https://github.com/polisplexity/urban-mcp/pull/42) → [SUMO #43](https://github.com/polisplexity/urban-mcp/pull/43) → [SWMM #45](https://github.com/polisplexity/urban-mcp/pull/45). Use `main` for current reproduction. Historical branches and versioned failed observations remain available for audit.
 
+## Try a synthetic route over MCP
+
+The [Hello SUMO route inspector](cases/sumo-reference-hello/binding.md) reads a verified network with sumolib. It returns the two lane lengths, speed limits, internal connector and proposed native and MCP inputs for one scheduled vehicle. This offline example runs separately from the municipal traffic experiments.
+
 ## Reproduce and contribute
 
 The [Odense/Utrecht SWMM drainage-capacity case](cases/two-city-swmm/README.md)

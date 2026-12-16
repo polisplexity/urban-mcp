@@ -1,0 +1,27 @@
+name: urban-mcp-hello
+services:
+  hello:
+    image: urban-mcp-sumo:dev
+    pull_policy: never
+    platform: linux/amd64
+    user: "65532:65532"
+    entrypoint: ["python", "-B", "/opt/urban-mcp/cases/sumo-reference-hello/binding.py"]
+    command: ["serve"]
+    network_mode: none
+    stdin_open: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 96
+    cpus: 1
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=80m"]
+    volumes:
+      - .:/opt/urban-mcp/cases/sumo-reference-hello:ro
+      - ../../tools/reference_case.py:/opt/urban-mcp/tools/reference_case.py:ro
+      - type: bind
+        source: ../../.urban-mcp/cases/sumo-reference-hello/inputs
+        target: /inputs
+        read_only: true
+        bind:
+          create_host_path: false
