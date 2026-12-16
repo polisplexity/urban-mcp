@@ -3,6 +3,7 @@ import copy
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -70,9 +71,29 @@ class VegetationContracts(unittest.TestCase):
                 data.verify("helsinki", base)
 
     def test_threshold_is_bounded_before_missing_data_is_read(self):
-        for threshold in [float("nan"), float("inf"), -0.1, 1.1]:
+        for threshold in [float("nan"), float("inf"), -0.1, 1.1, True, False]:
             with self.assertRaisesRegex(ValueError, "threshold"):
                 engine.analyze("helsinki", "fixture-only", threshold)
+
+    def test_report_distinguishes_adjacent_thresholds(self):
+        summary = dict(city="helsinki", population_date="2025-12-31", landcover_year=2021,
+                       eligible_zone_count=2, low_vegetation_zone_count=0, low_zones_with_unknown_population=[],
+                       population_in_low_vegetation_zones=0, threshold=.2, limits=[])
+        self.assertIn("strictly below 20% in 0 of 2 zones", engine.report_text(summary))
+        summary.update(threshold=math.nextafter(.2, 1), low_vegetation_zone_count=1)
+        self.assertIn("strictly below 20.000000000000004% in 1 of 2 zones", engine.report_text(summary))
+        self.assertIn("the one zone below the threshold", engine.report_text(summary))
+
+    def test_report_distinguishes_unknown_population_from_published_zero(self):
+        summary = dict(city="amsterdam", population_date="2025-01-01", landcover_year=2021,
+                       eligible_zone_count=2, low_vegetation_zone_count=2, low_zones_with_unknown_population=["A", "B"],
+                       population_in_low_vegetation_zones=0, threshold=.4, limits=[])
+        text = engine.report_text(summary)
+        self.assertIn("Population is unknown for A, B.", text)
+        self.assertIn("No published population total", text)
+        self.assertNotIn("0 residents", text)
+        summary.update(low_zones_with_unknown_population=["A"])
+        self.assertIn("1 of the 2 zones below the threshold totals 0 residents.", engine.report_text(summary))
 
     def restore_fixture(self, entries, expected_error, corrupt_hash=False):
         with tempfile.TemporaryDirectory() as temp:

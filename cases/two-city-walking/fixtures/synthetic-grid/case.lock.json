@@ -1,0 +1,7 @@
+{
+  "case": "local-synthetic-grid",
+  "city": "synthetic-grid",
+  "kind": "synthetic",
+  "recipe_sha256": "101fe89dda2da96f68e33f54b107f36fcf410f423822196f3ddc09cf3806dddd",
+  "manifest_sha256": "72cb676c8f06796dc74cb32d76ee32cf2d4c2e6066514eb6c9b8600267215139"
+}

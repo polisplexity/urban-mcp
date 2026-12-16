@@ -46,6 +46,7 @@ async def run(city):
         receipt['checks'].append({'name':name,'passed':bool(condition),'details':details})
         if not condition:raise AssertionError(name+': '+str(details))
     native={}
+    flood_tables={}
     try:
         data.harvest(city);prepared=engine.prepare(city);folder=engine.prepared(city)
         source,_=data.verify(city);original=engine.sections((source/'model.inp').read_text(encoding='utf-8-sig'))
@@ -58,13 +59,22 @@ async def run(city):
         check('scenario changes exactly one XSECTIONS record',sum(a!=b for a,b in zip(base['XSECTIONS'],scenario['XSECTIONS'],strict=True))==1)
         check('scenario preserves all other sections',all(base[k]==scenario[k] for k in base if k!='XSECTIONS'))
         check('complete hourly forcing',prepared['event']['hourly_intervals']==72)
+        check('SI units, report resolution and inclusive threshold',
+              [prepared[k] for k in ('flow_units','length_units','area_units','flood_volume_report_resolution_m3','node_volume_threshold_m3')]
+              == ['CMS','m','ha',1,10])
         check('no silent calibration/forecast/qualification',all(prepared[k] is False for k in ['forecast_admitted','calibration_revalidated','product_qualified']))
         for name in ['baseline','capacity75']:
             result=engine.run_native(city,stamp+'-'+name,name);native[name]=result
             p=data.root()/'native'/city/(stamp+'-'+name)
             manual=independent_flood_report(p/'model.rpt')
+            flood_tables[name]=manual
             rows=list(csv.DictReader((p/'nodes.csv').open()))
             check('independent native flooding table '+name,{r['node_id']:float(r['flood_volume_m3']) for r in rows if r['listed_flooding']=='True'}=={k:v['volume_m3'] for k,v in manual.items()})
+            check('reported node units and listed zeros '+name,all(
+                float(r['flood_hours'])==manual[r['node_id']]['hours']
+                and float(r['peak_flood_rate_m3_s'])==manual[r['node_id']]['peak_m3_s']
+                if r['node_id'] in manual else all(float(r[k])==0 for k in ('flood_volume_m3','flood_hours','peak_flood_rate_m3_s'))
+                for r in rows))
             check('native complete node denominator '+name,len(rows)==sum(prepared['counts'][k] for k in ['junctions','storage','outfalls']))
             check('native observed rainfall conserved '+name,abs(result['report_precipitation_mm']-prepared['event']['forcing_total_mm'])<=.001)
             receipt['native'][name]={'run_id':result['native_run_id'],'summary':result}
@@ -119,6 +129,21 @@ async def run(city):
                             check('native full-run mass balance captured before close '+name+' '+key,abs(result['original_result'][key]-reported)<=.00051)
                     comparison=await call('compare_swmm_runs',{'city':city,'baseline_run_id':mcp_results['baseline']['run_id'],'scenario_run_id':mcp_results['capacity75']['run_id']})
                     receipt['comparison']=comparison
+                    with (data.root()/'municipal'/mcp_results['capacity75']['run_id']/'comparison.csv').open(newline='') as stream:
+                        compared=list(csv.DictReader(stream))
+                    with (data.root()/'native'/city/native['baseline']['native_run_id']/'nodes.csv').open(newline='') as stream:
+                        ids_native={r['node_id'] for r in csv.DictReader(stream)}
+                    check('each native node appears once in the paired table',
+                          len(compared)==len(ids_native) and {r['node_id'] for r in compared}==ids_native)
+                    above={key:{node for node,v in table.items() if v['volume_m3']>=10} for key,table in flood_tables.items()}
+                    new=above['capacity75']-above['baseline']
+                    check('threshold transitions reproduce the two EPA tables',
+                          comparison['newly_at_or_above_10m3']==len(new) and all(
+                              r['newly_at_or_above_10m3']==str(r['node_id'] in new)
+                              and all(r[label+'_listed_flooding']==str(r['node_id'] in flood_tables[scenario])
+                                      and r[label+'_at_or_above_10m3']==str(r['node_id'] in above[scenario])
+                                      for label,scenario in [('baseline','baseline'),('scenario','capacity75')])
+                              for r in compared))
                     for name in ['comparison.csv','comparison.json','nodes.csv','outfalls.csv','summary.json','binding.json']:
                         off=0;text='';rid=mcp_results['capacity75']['run_id'];path=data.root()/'municipal'/rid/name
                         while True:

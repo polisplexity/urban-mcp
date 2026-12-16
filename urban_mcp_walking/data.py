@@ -55,7 +55,11 @@ def sha(path):
 
 
 def study_polygon(city, buffered=False):
-    cfg, rec = city_config(city), recipe()
+    return study_area(city_config(city), recipe(), buffered)
+
+
+def study_area(cfg, rec, buffered=False):
+    """Build the WGS84 boundary from the selected study's metric radius."""
     radius = rec["core_radius_m"] + (rec["network_buffer_m"] if buffered else 0)
     return gpd.GeoSeries([Point(cfg["center_lon"], cfg["center_lat"])], crs=4326).to_crs(cfg["analysis_crs"]).buffer(radius).to_crs(4326).iloc[0]
 

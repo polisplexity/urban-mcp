@@ -58,7 +58,8 @@ def row_oracle(city, run_id):
         if trip:
             state = ("undeparted" if float(trip["depart"]) < 0 else "unfinished" if float(trip["arrival"]) < 0
                      else "removed" if trip.get("vaporized") else "arrived")
-        correct = row is not None and row["state"] == state and (row["teleport_warning_seen"] == "True") == (key in teleport_ids)
+        correct = (row is not None and row["state"] == state and row["teleport_warning_seen"] == str(key in teleport_ids)
+                   and all(row[k] == source[k] for k in source))
         for field in ["duration", "waitingTime", "timeLoss", "departDelay", "routeLength", "scheduled_to_arrival_s"]:
             expected = (float(trip["arrival"])-float(source["scheduled_depart"]) if field == "scheduled_to_arrival_s" else float(trip[field])) if state == "arrived" else None
             correct = correct and (math.isclose(float(row[field]), expected, abs_tol=1e-8, rel_tol=0) if expected is not None else row[field] == "")
@@ -72,6 +73,8 @@ async def run(city):
     quick = os.environ.get("URBAN_MCP_SUMO_QUICK") == "1"
     prefix = "check-"+uuid4().hex[:8]
     evidence = {"city":city, "quick_protocol_only":quick, "transport":"MCP SDK stdio subprocess", "checks":[], "tools_exercised":[], "failures":[], "runs":{}}
+    evidence["native_batch_budget_s"] = engine.batch_budget_seconds()
+    evidence["scenario_call_budget_s"] = evidence["native_batch_budget_s"] + 120
     out = data.root()/"evidence"/city; out.mkdir(parents=True,exist_ok=True)
     def check(name, condition, detail=None):
         evidence["checks"].append({"name":name,"passed":bool(condition),"detail":detail})
@@ -104,7 +107,23 @@ async def run(city):
             errors,cohort = row_oracle(city,result["run_id"])
             check(scenario+": every trip state and metric matches native tripinfo/teleport log", not errors, {"rows":result["scheduled_vehicles"],"mismatches":errors})
             check(scenario+": all censored states retained in cohort denominator", sum(result["corridor_cohort_states"].values()) == len(cohort) == quality["corridor_cohort_vehicles"])
-            check(scenario+": teleport log reconciles native event counter and no forecast admitted", result["model_quality"]["teleport_log_reconciles_native_events"] and result["model_quality"]["forecast_admitted"] is False)
+            diagnostics = result["model_quality"]
+            check(scenario+": native teleports reconciled without calibration or forecast claims",
+                  diagnostics["teleport_log_reconciles_native_events"] and all(diagnostics[k] is False for k in
+                  ("fresh_field_validation_available", "calibration_revalidated", "forecast_admitted")))
+            folder = data.root()/"results"/city/result["run_id"]
+            report = (folder/"report.md").read_text(encoding="utf-8")
+            stats = ET.parse(folder/"statistics.xml").getroot()
+            signal_count = (folder/"sumo-errors.log").read_text(encoding="utf-8").count("is incompatible with logic at junction")
+            check(scenario+": report preserves native model diagnostics and insertion delay", all(text in report for text in [
+                f"Seed {data.recipe()['seed']}.", f"Incompatible signal-program warnings · {signal_count}",
+                f"Teleport events across the model · {stats.find('teleports').get('total')}",
+                f"Simulated collisions · {stats.find('safety').get('collisions')}",
+                f"Emergency stops · {stats.find('safety').get('emergencyStops')}",
+                f"Emergency braking events · {stats.find('safety').get('emergencyBraking')}",
+                f"Insertion delay · {result['completed_cohort_means']['departDelay']:.6f} s",
+                "No fresh field validation, revalidated calibration or current forecast",
+            ]))
         comparison = engine.compare(city,native[0]["run_id"],native[1]["run_id"])
         pairs = [row_oracle(city,r["run_id"])[1] for r in native]
         expected = {}; censored=0; teleported=0
@@ -116,6 +135,19 @@ async def run(city):
         with (data.root()/"results"/city/native[1]["run_id"]/"comparison.csv").open(newline="") as stream: rows=list(csv.DictReader(stream))
         check("full keyed comparison independently reconciles eligible/censored/teleport pairs", len(rows)==len(pairs[0]) and {r["vehicle_id"]:float(r["scheduled_to_arrival_delta_s"]) for r in rows if r["eligible_paired_comparison"]=="True"}==expected and comparison["excluded_censored_pairs"]==censored and comparison["excluded_teleport_identified_completed_pairs"]==teleported)
         check("every strict threshold flag matches arrival-difference oracle", all((r["increased_over_30s"]==str(expected[r["vehicle_id"]]>30)) if r["vehicle_id"] in expected else r["increased_over_30s"]=="" for r in rows) and comparison["increased_over_30s"]==sum(v>30 for v in expected.values()))
+        check("every eligible delta includes insertion delay and excluded values remain blank", all(
+            math.isclose(float(r["in_network_duration_delta_s"]) + float(r["insertion_delay_delta_s"]),
+                         expected[r["vehicle_id"]], abs_tol=1e-8, rel_tol=0)
+            if r["vehicle_id"] in expected else all(r[k] == "" for k in (
+                "in_network_duration_delta_s", "insertion_delay_delta_s", "scheduled_to_arrival_delta_s"))
+            for r in rows))
+        report = (data.root()/"results"/city/native[1]["run_id"]/"comparison.md").read_text(encoding="utf-8")
+        check("paired report retains exclusion counts and mean change", all(text in report for text in [
+            f"Eligible pairs · {len(expected)}", f"Excluded without two completed trips · {censored}",
+            f"Excluded completed pairs with a teleport warning · {teleported}",
+            f"Scheduled departure to arrival · {sum(expected.values())/len(expected):.6f} s",
+            "No fresh field validation, revalidated calibration or current forecast",
+        ]))
         native_map=engine.render(city,native[1]["run_id"])
         config=ET.parse(data.root()/"results"/city/native[1]["run_id"]/"run.sumocfg").getroot()
         check("native config preserves seed, begin, end, step and publisher processing", all(config.find("time/"+k).attrib["value"]==str(cfg[v]) for k,v in [("begin","begin"),("end","end"),("step-length","step_length")]) and config.find("random_number/seed").attrib["value"]==str(data.recipe()["seed"]) and all(config.find("processing/"+k).attrib["value"]==str(v) for k,v in cfg["processing"].items()) and config.find("random_number/random") is None)
@@ -129,7 +161,8 @@ async def run(city):
                 listed=await session.list_tools()
                 check("exact scoped thirteen-tool discovery", {t.name for t in listed.tools}==TOOLS)
                 async def call(name,arguments=None,error=False):
-                    result=await session.call_tool(name,arguments or {},read_timeout_seconds=__import__("datetime").timedelta(seconds=420))
+                    budget = evidence["scenario_call_budget_s"] if name == "run_sumo_scenario" else 420
+                    result=await session.call_tool(name,arguments or {},read_timeout_seconds=__import__("datetime").timedelta(seconds=budget))
                     check(name+(": expected rejection" if error else ": protocol success"),bool(result.isError)==error)
                     if not error and not result.isError: evidence["tools_exercised"].append(name)
                     return payload(result)
@@ -199,10 +232,14 @@ async def run(city):
                         result=await call("run_sumo_scenario",{"city":city,"run_id":prefix+"-mcp-"+scenario,"scenario":scenario})
                         mcp_runs.append(result);evidence["runs"]["mcp-"+scenario]=result["run_id"]
                         check(scenario+": complete native/MCP summaries identical",semantic(result)==semantic(native[len(mcp_runs)-1]))
+                        await pages("read_sumo_artifact", {"city":city,"run_id":result["run_id"],"name":"report.md"},
+                                    data.root()/"results"/city/native[len(mcp_runs)-1]["run_id"]/"report.md")
                         for name in ["all-vehicles.csv","cohort.csv"]:
                             check(scenario+": native/MCP "+name+" byte identical",data.sha(data.root()/"results"/city/result["run_id"]/name)==data.sha(data.root()/"results"/city/native[len(mcp_runs)-1]["run_id"]/name))
                     compared=await call("compare_sumo_runs",{"city":city,"baseline_id":mcp_runs[0]["run_id"],"scenario_id":mcp_runs[1]["run_id"]})
                     check("complete native/MCP comparison identical",semantic(compared)==semantic(comparison))
+                    await pages("read_sumo_artifact", {"city":city,"run_id":mcp_runs[1]["run_id"],"name":"comparison.md"},
+                                data.root()/"results"/city/native[1]["run_id"]/"comparison.md")
                     await pages("read_sumo_artifact",{"city":city,"run_id":mcp_runs[1]["run_id"],"name":"comparison.csv"},data.root()/"results"/city/mcp_runs[1]["run_id"]/"comparison.csv")
                     rendered=await call("render_sumo_map",{"city":city,"run_id":mcp_runs[1]["run_id"]})
                     check("native/MCP map bytes identical",rendered==native_map)

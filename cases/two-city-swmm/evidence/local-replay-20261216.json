@@ -1,0 +1,132 @@
+{
+  "scope": "Local development replay on 2026-12-16 with read-only sources and current checkout mounted over the local runtime. No network. The two historical networks support numerical reproduction only.",
+  "base_commit": "31e553ebd8b882e5596084126a58716fb3d219d3",
+  "source_sha256": {
+    "checks.py": "5b95285351935522e0bb598794271a4822afdb502f53c64c4e159fed7ced5704",
+    "data.py": "23517e211b32bad9a8cc82cab8488e5d0d4747cbe6dffff6b70f496b6ee5fe2e",
+    "engine.py": "a538dfb24eb502c01a5e28a66cef301e3db337b41264fb016c6618774a84f8a5",
+    "server.py": "cf2c653ad6b74b16bf91884e2fa21ea25e4a8896bb539d73abf1a728847b8f84",
+    "test_contracts.py": "6499634c9d4c10d24b3b52090d389356ae606a85ef7daa1738225decb946cb64",
+    "__init__.py": "fb209eca07bf1beebafc70fb210de278f49b7eb6fee7db2fc85044dc4c48ac83",
+    "__main__.py": "6be26a9b39dcfbce7a2c3d1835ac7117e584c92b616df991d69318f882e9bd1c"
+  },
+  "recipe_sha256": "de5ac0aaf4ac078ef23dd9a750186d5e29bd9a3d5bba19c9ad66a231784c7a69",
+  "image": "sha256:fecc59df24fdcb9239d5815f3b7c1ffa783134955a9e79081bb685e511740014",
+  "python": "3.12.14",
+  "versions": {
+    "pyswmm": "2.2.0",
+    "swmm-toolkit": "0.17.0",
+    "swmm-api": "0.4.74",
+    "mcp": "2.3.0"
+  },
+  "epa_swmm": "5.2.4",
+  "epa_cli_sha256": "42d818b7b9e2dad31003bc6ff2762d09a954feb8212c2b2853540cc6ae9036cd",
+  "max_workers": 2,
+  "synthetic_contracts": 15,
+  "unchanged_original_tests": 22,
+  "isolated_original_method_checks": 7,
+  "new_host_runs": false,
+  "independent_review": false,
+  "cities": {
+    "odense": {
+      "checks_passed": 181,
+      "tools_exercised": [
+        "compare_swmm_runs",
+        "harvest_swmm_data",
+        "inspect_swmm_case",
+        "model_inspect",
+        "model_list_objects",
+        "output_inspect",
+        "output_query_series",
+        "output_query_snapshot",
+        "prepare_swmm_case",
+        "read_swmm_artifact",
+        "read_swmm_resource",
+        "read_swmm_source",
+        "run_cleanup",
+        "run_summary",
+        "run_swmm_scenario",
+        "simulation_close",
+        "simulation_create",
+        "simulation_observe",
+        "simulation_run",
+        "simulation_run_start",
+        "simulation_save_hotstart",
+        "simulation_start",
+        "simulation_step",
+        "simulation_stop",
+        "simulation_task_cancel",
+        "simulation_task_status",
+        "swmm_status"
+      ],
+      "native_mcp_receipt_sha256": "e21788e976d0f1076920f41e2b2181b9eba52cedb64ed4992379a6098764e14d",
+      "input_manifest_sha256": "081c3b98c45a344c6b82f36513f71cfe19faf4ff4d285567ee1b1faa7bba98ad",
+      "implementation_sha256": "a538dfb24eb502c01a5e28a66cef301e3db337b41264fb016c6618774a84f8a5",
+      "matching_csv_sha256": {
+        "rainfall.csv": "7a3beea273e275c7596b38f4219c274ef88b85be540ffff1c21128e530f38de3",
+        "baseline-nodes.csv": "882c4db636ccbd6c5dfa357a6db338b40b7b7122bac4b9b1e59d6f4c4ee79316",
+        "baseline-outfalls.csv": "1e2741cdd7b2f134afe5ba62469056a97e5c0d7b332563ee92c251a01a1ef392",
+        "capacity75-nodes.csv": "8db10fb3559c2f1992849208409638347a081e3936d40abcecd253008856d05c",
+        "capacity75-outfalls.csv": "5710f308c57ba6765bbee97026b893ba0d0d82abe3072ee0c710bf95e63c3d6f",
+        "comparison.csv": "f510fd2292163995a67bcabee19e948d340fa58884e08d253bdd3ca96d6b7b06"
+      },
+      "forecast_admitted": false,
+      "calibration_revalidated": false,
+      "product_qualified": false,
+      "native_output_sha256": {
+        "baseline": "8b01f63778f4b0886c9fb668f3a6386dc634538278c6e540fd1f226b8e7bc5bc",
+        "capacity75": "3f866b522186c519406251ba2e1e5f2276e99b085c41bc2750901910ff9d097c"
+      }
+    },
+    "utrecht": {
+      "checks_passed": 165,
+      "tools_exercised": [
+        "compare_swmm_runs",
+        "harvest_swmm_data",
+        "inspect_swmm_case",
+        "model_inspect",
+        "model_list_objects",
+        "output_inspect",
+        "output_query_series",
+        "output_query_snapshot",
+        "prepare_swmm_case",
+        "read_swmm_artifact",
+        "read_swmm_resource",
+        "read_swmm_source",
+        "run_cleanup",
+        "run_summary",
+        "run_swmm_scenario",
+        "simulation_close",
+        "simulation_create",
+        "simulation_observe",
+        "simulation_run",
+        "simulation_run_start",
+        "simulation_save_hotstart",
+        "simulation_start",
+        "simulation_step",
+        "simulation_stop",
+        "simulation_task_cancel",
+        "simulation_task_status",
+        "swmm_status"
+      ],
+      "native_mcp_receipt_sha256": "1c39dbe46081ba016d07021f0b72f7f91de41bf161efd9ef511f70743a8bd22d",
+      "input_manifest_sha256": "22e7bebb30f23010068a37f47abbb4cfdb8b1bdd5dcd534b4c0191ea8391ae04",
+      "implementation_sha256": "a538dfb24eb502c01a5e28a66cef301e3db337b41264fb016c6618774a84f8a5",
+      "matching_csv_sha256": {
+        "rainfall.csv": "e053f87688cff21bfc35f319aee5d6a415e0779499c87b32cf1ea5668039774d",
+        "baseline-nodes.csv": "d04f3b22bfb6c774eedd8bf990ff537168b90a581bf2c1055fc0287fc096fef3",
+        "baseline-outfalls.csv": "db26470030d9ddfec548b675162e92d88ea8e8609e1530db7dea6af64e5e79b9",
+        "capacity75-nodes.csv": "d04f3b22bfb6c774eedd8bf990ff537168b90a581bf2c1055fc0287fc096fef3",
+        "capacity75-outfalls.csv": "db26470030d9ddfec548b675162e92d88ea8e8609e1530db7dea6af64e5e79b9",
+        "comparison.csv": "7db4337410fbb06d878d6ee6dd20d68321b7c89e57601ee0834355f3fcc767af"
+      },
+      "forecast_admitted": false,
+      "calibration_revalidated": false,
+      "product_qualified": false,
+      "native_output_sha256": {
+        "baseline": "2c308a9e829c3fd0af0350982e6e23cd7287b6e026c19440d4eb74b41f4461a9",
+        "capacity75": "ea3897d08c15701b8a91b81e58c060e5c15b7b7b8901f21b1a757075ed1ab03d"
+      }
+    }
+  }
+}

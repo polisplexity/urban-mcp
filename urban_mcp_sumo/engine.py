@@ -6,6 +6,7 @@ import gzip
 import importlib.metadata
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -211,6 +212,105 @@ def trip_rows(city, output):
     return rows
 
 
+def _seconds(value):
+    return "unavailable" if value is None else f"{value:.6f} s"
+
+
+def _run_report(summary):
+    cfg = data.config(summary["city"])
+    quality = summary["model_quality"]
+    means = summary["completed_cohort_means"]
+    states = summary["corridor_cohort_states"]
+    edge = summary["target_edge"]["id"]
+    scenario = "Baseline" if summary["scenario"] == "baseline" else "Hypothetical works at 30 km/h"
+    lines = [
+        f"# {cfg['name']} · {scenario}",
+        "",
+        f"Historical SUMO experiment. {summary['model_date']}.",
+        f"Seed {summary['seed']}. Simulation from {summary['begin']} to {summary['end']} s "
+        f"with a {cfg['step_length']} s step. Only departures before {cfg['depart_end']} s are loaded.",
+        f"The cohort uses planned routes containing {edge} and scheduled departures from "
+        f"{cfg['cohort_begin']} s up to but excluding {cfg['cohort_end']} s. Actual traversal can differ.",
+        "",
+        "| Scheduled vehicles | Total | Arrived | Unfinished | Undeparted | Removed | Unrecorded |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for label, count, counts in [("All", summary["scheduled_vehicles"], summary["all_scheduled_states"]),
+                                 ("Corridor", summary["corridor_cohort_vehicles"], states)]:
+        numbers = [count] + [counts.get(k, 0) for k in ("arrived", "unfinished", "undeparted", "removed", "not_recorded")]
+        lines.append(f"| {label} | " + " | ".join(map(str, numbers)) + " |")
+    lines.extend([
+        "",
+        f"## Means for {states['arrived']} corridor arrivals",
+        "",
+        f"- Scheduled departure to arrival · {_seconds(means['scheduled_to_arrival_s'])}",
+        f"- In-network duration · {_seconds(means['duration'])}",
+        f"- Insertion delay · {_seconds(means['departDelay'])}",
+        "",
+        "These means include every corridor arrival in this run. Use the eligible pairs in comparison.md "
+        "after comparing both scenarios. Trips without a completed arrival have no completed-trip duration.",
+        "",
+        "## Native diagnostics",
+        "",
+        f"- Incompatible signal-program warnings · {quality['incompatible_signal_program_warning_count']}",
+        f"- Teleport events across the model · {quality['native_teleport_events']}",
+        f"- Teleport starts in the log · {quality['teleport_start_log_events']}",
+        f"- Corridor vehicles with a teleport warning · {quality['corridor_cohort_teleport_warning_vehicles']}",
+        f"- Simulated collisions · {quality['native_collisions']}",
+        f"- Emergency stops · {quality['native_emergency_stops']}",
+        f"- Emergency braking events · {quality['native_emergency_braking']}",
+        "",
+        "No fresh field validation, revalidated calibration or current forecast is available.",
+        "",
+        "## Scope and limits",
+        "",
+        *("- " + item for item in summary["limits"]),
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def _comparison_report(result, before):
+    return "\n".join([
+        f"# {data.config(result['city'])['name']} · hypothetical works minus baseline",
+        "",
+        f"Historical SUMO experiment on {result['target_edge_id']} with a 30 km/h passenger-lane limit. "
+        f"Seed {before['seed']}. Horizon {before['begin']} to {before['end']} s.",
+        "",
+        f"- Scheduled corridor vehicles · {result['scheduled_corridor_cohort']}",
+        f"- Completed in both runs · {result['matched_completed_cohort']}",
+        f"- Excluded without two completed trips · {result['excluded_censored_pairs']}",
+        f"- Excluded completed pairs with a teleport warning · {result['excluded_teleport_identified_completed_pairs']}",
+        f"- Eligible pairs · {result['eligible_paired_comparison']}",
+        "",
+        "## Mean change for eligible pairs",
+        "",
+        f"- Scheduled departure to arrival · {_seconds(result['mean_matched_scheduled_to_arrival_delta_s'])}",
+        f"- In-network duration · {_seconds(result['mean_matched_in_network_duration_delta_s'])}",
+        f"- Insertion delay · {_seconds(result['mean_matched_insertion_delay_delta_s'])}",
+        "",
+        f"An increase strictly over 30 s occurred in {result['increased_over_30s']} pairs. "
+        f"A decrease strictly over 30 s occurred in {result['decreased_over_30s']} pairs. "
+        "Excluded pairs retain blank changes and threshold flags in comparison.csv.",
+        "",
+        "| Native model diagnostics | Baseline | Works |",
+        "|---|---:|---:|",
+        *[f"| {name} | {result['baseline_model_quality'][key]} | {result['works_model_quality'][key]} |"
+          for name, key in [
+              ("Incompatible signal-program warnings", "incompatible_signal_program_warning_count"),
+              ("Teleport events across the model", "native_teleport_events"),
+              ("Corridor vehicles with teleport warnings", "corridor_cohort_teleport_warning_vehicles"),
+              ("Simulated collisions", "native_collisions"),
+              ("Emergency stops", "native_emergency_stops"),
+              ("Emergency braking events", "native_emergency_braking"),
+          ]],
+        "",
+        "Read both run reports for the full state counts and source limitations. "
+        "No fresh field validation, revalidated calibration or current forecast is available.",
+        "",
+        result["limits"],
+    ]) + "\n"
+
+
 def summarize(city, run_id):
     data.token(run_id)
     output=data.root()/"results"/city/run_id
@@ -231,8 +331,13 @@ def summarize(city, run_id):
     write_csv(output/"all-vehicles.csv",rows)
     write_csv(output/"cohort.csv",cohort,fields=list(rows[0]))
     data.dump(output/"summary.json",summary)
-    (output/"report.md").write_text(f"# {data.config(city)['name']}: {spec['scenario']}\n\nHistorical published-model experiment; {len(cohort)} scheduled corridor-cohort vehicles, {len(complete)} completed by the fixed horizon. Completion-only means must retain this denominator. This is not observed current traffic, revalidated calibration, or a city ranking.\n\n"+"\n".join("- "+v for v in quality["limits"])+"\n",encoding="utf-8",newline="\n")
+    (output/"report.md").write_text(_run_report(summary), encoding="utf-8", newline="\n")
     return {k:v for k,v in summary.items() if k!="config"}
+
+
+def batch_budget_seconds():
+    """A bounded operator opt-in for slower local replay, independent of model time."""
+    return 600 if os.environ.get("URBAN_MCP_SUMO_EXTENDED_REPLAY") == "1" else 300
 
 
 def run(city, run_id, scenario="baseline"):
@@ -245,14 +350,15 @@ def run(city, run_id, scenario="baseline"):
                     raise RuntimeError("The server is shutting down; no new native batch is admitted")
                 process=subprocess.Popen(command,stdout=stdout,stderr=stderr,cwd=output)
                 ACTIVE_PROCESSES[process.pid]=process
+            budget = batch_budget_seconds()
             try:
-                code=process.wait(timeout=300)
+                code=process.wait(timeout=budget)
             except subprocess.TimeoutExpired:
                 process.terminate()
                 try:process.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     process.kill();process.wait(timeout=5)
-                raise RuntimeError("Native SUMO exceeded the 300 s process budget")
+                raise RuntimeError(f"Native SUMO exceeded the {budget} s process budget")
             finally:
                 with LOCK:ACTIVE_PROCESSES.pop(process.pid,None)
         if code:
@@ -263,6 +369,43 @@ def run(city, run_id, scenario="baseline"):
         raise
 
 
+def _comparison_cohort(folder, summary):
+    """Validate the scheduled denominator and timing before subtracting arrivals."""
+    rows = {}
+    states = Counter()
+    teleports = 0
+    with (folder/"cohort.csv").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            key = row["vehicle_id"]
+            if not key or key in rows:
+                raise ValueError("Missing or duplicate cohort vehicle ID")
+            if row["teleport_warning_seen"] not in {"True", "False"}:
+                raise ValueError("Unknown cohort teleport flag for " + key)
+            teleports += row["teleport_warning_seen"] == "True"
+            states[row["state"]] += 1
+            scheduled = float(row["scheduled_depart"])
+            if not math.isfinite(scheduled):
+                raise ValueError("Invalid scheduled departure for " + key)
+            if row["state"] == "arrived":
+                depart, arrival, duration, delay, elapsed = (
+                    float(row[k]) for k in ("depart", "arrival", "duration", "departDelay", "scheduled_to_arrival_s")
+                )
+                # The native XML supplies decimal times. Allow only subtraction noise.
+                if (not all(math.isfinite(v) and v >= 0 for v in (depart, arrival, duration, delay, elapsed))
+                        or abs(depart - scheduled - delay) > 1e-8
+                        or abs(arrival - depart - duration) > 1e-8
+                        or abs(arrival - scheduled - elapsed) > 1e-8):
+                    raise ValueError("Inconsistent trip or insertion timing for " + key)
+            elif row["duration"] or row["departDelay"] or row["scheduled_to_arrival_s"]:
+                raise ValueError("Censored trip has completed-trip metrics for " + key)
+            rows[key] = row
+    if len(rows) != summary["corridor_cohort_vehicles"] or states != Counter(summary["corridor_cohort_states"]):
+        raise ValueError("Cohort counts or completion states differ from the run summary")
+    if teleports != summary["model_quality"]["corridor_cohort_teleport_warning_vehicles"]:
+        raise ValueError("Cohort teleport count differs from the run summary")
+    return rows
+
+
 def compare(city, baseline_id, scenario_id):
     data.config(city)
     for key in [baseline_id,scenario_id]:data.token(key)
@@ -270,13 +413,15 @@ def compare(city, baseline_id, scenario_id):
     before,after=[json.loads((p/"summary.json").read_text(encoding="utf-8")) for p in folders]
     if before["scenario"]!="baseline" or after["scenario"]!="works30" or any(before[k]!=after[k] for k in ["city","input_manifest_sha256","implementation_sha256","seed","begin","end","target_edge"]):
         raise ValueError("Compare one baseline and works30 on identical city/input/method/seed/horizon")
-    cohorts=[]
-    for folder in folders:
-        with (folder/"cohort.csv").open(encoding="utf-8",newline="") as stream:cohorts.append({r["vehicle_id"]:r for r in csv.DictReader(stream)})
+    if before["city"] != city or before["run_id"] != baseline_id or after["run_id"] != scenario_id:
+        raise ValueError("Run identity differs from the requested comparison")
+    cohorts = [_comparison_cohort(folder, summary) for folder, summary in zip(folders, (before, after))]
     if set(cohorts[0])!=set(cohorts[1]):raise ValueError("Scheduled comparison cohort changed")
     rows=[]
     for key in sorted(cohorts[0]):
         a,b=[c[key] for c in cohorts]
+        if float(a["scheduled_depart"]) != float(b["scheduled_depart"]):
+            raise ValueError("Scheduled departure changed for " + key)
         matched=a["state"]==b["state"]=="arrived"
         teleported=a["teleport_warning_seen"]=="True" or b["teleport_warning_seen"]=="True"
         eligible=matched and not teleported
@@ -290,12 +435,13 @@ def compare(city, baseline_id, scenario_id):
     deltas=[r["scheduled_to_arrival_delta_s"] for r in eligible_rows]
     result={"city":city,"baseline_id":baseline_id,"scenario_id":scenario_id,"target_edge_id":before["target_edge"]["id"],"scheduled_corridor_cohort":len(rows),"baseline_states":before["corridor_cohort_states"],"works_states":after["corridor_cohort_states"],"matched_completed_cohort":sum(r["matched_arrived"] for r in rows),"eligible_paired_comparison":len(deltas),"excluded_censored_pairs":sum(not r["matched_arrived"] for r in rows),"excluded_teleport_identified_completed_pairs":sum(r["matched_arrived"] and r["teleport_warning_either_run"] for r in rows),"excluded_from_paired_comparison":len(rows)-len(deltas),"mean_matched_scheduled_to_arrival_delta_s":sum(deltas)/len(deltas) if deltas else None,"mean_matched_in_network_duration_delta_s":sum(r["in_network_duration_delta_s"] for r in eligible_rows)/len(eligible_rows) if eligible_rows else None,"mean_matched_insertion_delay_delta_s":sum(r["insertion_delay_delta_s"] for r in eligible_rows)/len(eligible_rows) if eligible_rows else None,"increased_over_30s":sum(r["increased_over_30s"] is True for r in rows),"decreased_over_30s":sum(v < -30 for v in deltas),"baseline_model_quality":before["model_quality"],"works_model_quality":after["model_quality"],"comparison_artifact":"comparison.csv","comparison_sha256":data.sha(path),"limits":"Paired scheduled-to-arrival duration includes insertion delay, unlike in-network duration. Exclude censored or teleport-identified pairs explicitly. Historical same-seed scenario, not an observed causal effect, current calibrated forecast, safety benefit or city ranking."}
     data.dump(folders[1]/"comparison.json",result)
+    (folders[1]/"comparison.md").write_text(_comparison_report(result, before), encoding="utf-8", newline="\n")
     return result
 
 
 def read_artifact(city,run_id,name="summary.json",offset=0,limit=8000):
     data.config(city);data.token(run_id)
-    allowed={"summary.json","cohort.csv","all-vehicles.csv","comparison.csv","comparison.json","report.md","map.png","statistics.xml","simulation-summary.xml"}
+    allowed={"summary.json","cohort.csv","all-vehicles.csv","comparison.csv","comparison.json","comparison.md","report.md","map.png","statistics.xml","simulation-summary.xml"}
     if name not in allowed:raise ValueError("Artifact name is not allowed")
     if type(offset) is not int or type(limit) is not int or offset<0 or not 1<=limit<=MAX_PAGE:raise ValueError("Page limit must be 1..12000 and offset nonnegative")
     path=data.root()/"results"/city/run_id/name

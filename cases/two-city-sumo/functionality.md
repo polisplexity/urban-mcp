@@ -17,8 +17,8 @@ data; it does not claim either host viewed returned PNG receipts.
 | `prepare_sumo_case` | Added deterministic demand-window binding, source definitions/routes/signals and explicit corridor cohort | Every selected original vehicle subtree compared; counts/IDs/units retained |
 | `sumo_network_info` | Added network/target edge/lane/XY inspection | Original network loader, exact edge geometry and lane speed/permission checks |
 | `run_sumo_scenario` | Added fixed-seed preserved-input baseline and VSS works limit; independent owned native processes | Full native/MCP summaries and all-vehicle/cohort CSVs match; XML/state oracle includes censored/teleport cases |
-| `compare_sumo_runs` | Added keyed completed-pair analysis with insertion delay, censoring, teleport exclusions and strict >30 s flags | Independent arrival-difference join for every cohort row; incompatible scenario comparison rejected |
-| `read_sumo_artifact` | Added bounded full CSV/JSON/report paging and PNG receipts | Complete comparison page chains, exact hashes, unsafe paths refused |
+| `compare_sumo_runs` | Checks IDs, scheduled departures, completion counts, insertion times and teleport flags. Produces paired CSV, JSON and [Markdown](README.md#read-the-scenario-and-paired-reports) with explicit exclusions | Independent arrival differences, duration plus insertion delay, blank excluded metrics and strict 30 s flags |
+| `read_sumo_artifact` | Bounded CSV, JSON and report pages plus PNG receipts | Reconstructs both run reports, the paired report and the comparison CSV over stdio. Compares hashes and rejects unsafe paths |
 | `render_sumo_map` | Added source network/corridor and completion-state PNG | Native/MCP/host byte identity; separate human image review |
 
 `sumo://case`, `sumo://{city}/manifest`, `sumo://{city}/quality` and

@@ -1,0 +1,31 @@
+{
+  "id": "local-synthetic-grid",
+  "kind": "synthetic",
+  "source": "Urban MCP synthetic walking fixture",
+  "license": "MIT",
+  "license_url": "https://opensource.org/license/mit",
+  "attribution": "Polisplexity, Urban MCP. Synthetic test data.",
+  "network_type": "walk",
+  "simplify": false,
+  "retain_all": true,
+  "core_radius_m": 2000,
+  "network_buffer_m": 2000,
+  "threshold_m": 1200,
+  "max_snap_m": 150,
+  "walking_speed_kph": 4.8,
+  "feature_tags": {"amenity": ["school", "library"]},
+  "cities": {
+    "synthetic-grid": {
+      "name": "Synthetic grid",
+      "country_code": "XX",
+      "geographic_id": "fixture-01",
+      "center_lon": 3.0,
+      "center_lat": 0.01,
+      "analysis_crs": "EPSG:32631"
+    }
+  },
+  "limits": [
+    "Synthetic graph and service points for software tests only. No real observations or municipal coverage.",
+    "The 1200 m threshold and 4.8 km/h walking speed are test assumptions. Distances use artificial edge lengths."
+  ]
+}

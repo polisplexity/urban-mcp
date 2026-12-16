@@ -29,7 +29,7 @@ This does not turn the original full-task verdicts into passes.
 | prepare_swmm_case | Added | Observed hourly forcing, explicit dates/threads/zero-area normalization, source-based target, baseline/capacity75/separate inspection inputs |
 | inspect_swmm_case | Added | Scope, original IDs/units, transformations, exact paths and quality URI |
 | run_swmm_scenario | Added binding around original batch | Full 72-hour run, native warnings/continuity, every node/outfall row, immutable original run ID and exact resource URIs |
-| compare_swmm_runs | Added | Complete same-source node denominator, report volumes and ≥10 m³ transitions; explicit city/scenario/source checks |
+| compare_swmm_runs | Added | Full paired node IDs, listed zeros and inclusive ≥10 m³ transitions. Checks city, scenario, run, source, SI/CMS units, pre-close balances, table hashes, counts and summed node volumes before comparison. |
 | read_swmm_artifact | Added | Full node/outfall/comparison CSV/JSON paging with original byte hashes; ≤12,000 characters per page |
 | read_swmm_resource | Added bridge | Seven original resource families plus municipal quality, bounded pages, exact URI/expected-error guidance |
 

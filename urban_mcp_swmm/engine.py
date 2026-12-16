@@ -230,18 +230,65 @@ def bind_run(city,scenario,result):
     return {**summary,'run_id':run_id,'original_result':result}
 
 
+def _comparison_rows(city,run_id,scenario):
+    """Reconcile the published node table and pre-close diagnostics before comparing."""
+    if not re.fullmatch(r'[a-f0-9]{32}',run_id):
+        raise ValueError('Use the returned original MCP run ID')
+    folder=data.root()/'municipal'/run_id
+    binding=json.loads((folder/'binding.json').read_text(encoding='utf-8'))
+    summary=json.loads((folder/'summary.json').read_text(encoding='utf-8'))
+    native=binding['original_result']
+    quality=summary['quality']
+    if (binding['run_id']!=run_id or native['run_id']!=run_id or quality['city']!=city
+            or any(r['city']!=city or r['scenario']!=scenario for r in (binding,summary))):
+        raise ValueError('Comparison run, city or scenario mismatch')
+    if (native['system_units']!='SI' or native['flow_units']!='CMS' or quality['flow_units']!='CMS'
+            or quality['node_volume_threshold_m3']!=10 or quality['flood_volume_report_resolution_m3']!=1):
+        raise ValueError('Expected CMS and a 10 m³ threshold on reported 1 m³ volumes')
+    if summary['forecast_admitted'] is not False or any(quality[k] is not False for k in
+            ('forecast_admitted','calibration_revalidated','product_qualified')):
+        raise ValueError('Historical comparison cannot admit forecast, calibration or qualification claims')
+    for key,reported in [('flow_routing_error','routing_continuity_error_percent'),
+                         ('runoff_error','runoff_continuity_error_percent')]:
+        pair=(native.get(key),summary.get(reported))
+        if (not all(type(v) in (int,float) and math.isfinite(v) for v in pair)
+                or not math.isclose(*pair,rel_tol=0,abs_tol=.00051)):
+            raise ValueError('Pre-close mass balance differs from the rounded native report for '+key)
+    if set(summary['artifacts'])!={'nodes.csv','outfalls.csv'}:
+        raise ValueError('Expected both node and outfall table receipts')
+    for name,receipt in summary['artifacts'].items():
+        path=folder/name
+        if path.stat().st_size!=receipt['bytes'] or data.sha(path)!=receipt['sha256']:
+            raise ValueError('Run artifact changed')
+    rows={}
+    listed=above=0
+    total=0.0
+    with (folder/'nodes.csv').open(encoding='utf-8',newline='') as stream:
+        for row in csv.DictReader(stream):
+            node=row['node_id']
+            if not node or node in rows:
+                raise ValueError('Missing or duplicate node ID')
+            flag=row['listed_flooding']
+            volume=float(row['flood_volume_m3'])
+            # A listed row can round to zero. An unlisted row cannot carry overflow.
+            if (flag not in ('True','False') or not math.isfinite(volume) or volume<0
+                    or (flag=='False' and volume!=0)):
+                raise ValueError('Invalid reported flooding status or volume for '+node)
+            rows[node]=row
+            listed+=flag=='True'
+            above+=volume>=10
+            total+=volume
+    if (not rows or len(rows)!=native['counts']['nodes'] or len(rows)!=summary['nodes']
+            or listed!=summary['listed_flooding_nodes'] or above!=summary['nodes_at_or_above_10m3']
+            or round(total,6)!=summary['sum_reported_node_flood_volume_m3']):
+        raise ValueError('Node table disagrees with the run denominator or reported overflow totals')
+    return folder,summary,rows
+
+
 def compare(city,baseline_run_id,scenario_run_id):
-    def load(run_id,scenario):
-        if not re.fullmatch(r'[a-f0-9]{32}',run_id):raise ValueError('Use the returned original MCP run ID')
-        p=data.root()/'municipal'/run_id;binding=json.loads((p/'binding.json').read_text());summary=json.loads((p/'summary.json').read_text())
-        if binding['city']!=city or binding['scenario']!=scenario:raise ValueError('Comparison city/scenario mismatch')
-        for name,receipt in summary['artifacts'].items():
-            if data.sha(p/name)!=receipt['sha256']:raise ValueError('Run artifact changed')
-        return p,summary
-    a,sa=load(baseline_run_id,'baseline');b,sb=load(scenario_run_id,'capacity75')
+    _,sa,ar=_comparison_rows(city,baseline_run_id,'baseline')
+    b,sb,br=_comparison_rows(city,scenario_run_id,'capacity75')
     if sa['quality']!=sb['quality']:raise ValueError('Source/method binding differs')
-    def read(p):return {r['node_id']:r for r in csv.DictReader((p/'nodes.csv').open())}
-    ar,br=read(a),read(b)
     if set(ar)!=set(br):raise ValueError('Node denominator mismatch')
     out=b/'comparison.csv';rows=[]
     for node in sorted(ar):

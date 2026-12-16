@@ -4,9 +4,31 @@ This case tests a real data-to-engine-to-MCP-to-agent workflow in **two central 
 
 Start with the project [master test record](../../MASTER_TEST_RECORD.md). See the [municipal findings and maps](findings.md), [upstream audit and implementation decisions](upstream-audit.md), [function coverage](functionality.md), [data recipe](recipe.json), [snapshot locks](snapshot.lock.json) and [blind agent task](agent-task.md). Results and host admission are recorded only after execution, in `evidence/`.
 
+For a separate study, follow the [local walking package guide](local-case.md). Use `verify-local` for identity and integrity, then `preflight-local` or the isolated `serve-local` MCP interface for geographic, network and service checks. To create runs, follow the [offline study walkthrough and agent guide](local-study.md). The bundled synthetic grid is a software test. New municipal candidates require their own input, execution and review evidence.
+
 The [issue-39 revision](issue-39.md) adds explicit per-school threshold transitions and closed-link route membership, preserves the original numerical results, and repeats the two-city Codex/Hermes tests with a [versioned task](agent-task-issue-39.md). Its evidence is stored separately under `evidence/issue-39/`; the original v1 observations and verdicts remain historical evidence.
 
 ## Scope and inputs
+
+When comparing a baseline with a closure, `walking_compare` checks the city and run ID on each saved summary. It reconciles counts and coverage shares with the full accessibility rows, including rejected snaps and disconnected origins. A mismatch stops the comparison and identifies the affected field. This checks internal consistency. It cannot authenticate a coordinated replacement of all outputs or validate a route on the ground.
+
+### Reading a change in coverage
+
+For a closure at a fixed distance limit, count an origin as losing coverage if it was within the limit and now either has a longer route beyond the limit or has no route. The first group appears in `crossed_threshold_origin_ids`. The second group is the subset of `newly_unreachable_origin_ids` that was previously covered. The union must match `left_threshold_coverage_origin_ids` exactly. An origin that already exceeded the limit can lose its route without changing the coverage total.
+
+For example, in a synthetic test one route increases from 1,200 m to 1,200.01 m and two others disappear. One of the disconnected origins was already beyond 1,200 m. Coverage falls by two. A closure can also leave coverage unchanged when all tested origins retain routes. The [runtime tests](../../urban_mcp_walking/test_runtime.py) exercise these cases separately from the November city IDs and CSV hashes.
+
+### Auditing reports and maps
+
+Read the complete `report.md` for each run. In a closure report the model recomputes the open network from the same graph, service objects, distance limit and speed. It does not select a baseline by file date. Use `walking_compare` to reconcile a particular pair of saved runs. The report lists affected records first, followed by all other origin IDs. A change to a different reachable library counts as a switch. Losing the only route leaves the destination and detour blank, shown as a dash. Effects overlap, so their counts need not add up to the number of affected objects.
+
+Trace a school ID to `origin_id` in `accessibility.csv` and to its keyed path in `routes.geojson`. For example, closing the reference link in Helsinki increases `node/8862204483` from 961.73 m to 1,241.22 m. Its modeled library changes from `way/20010806` to `node/7784183480`. The 279.50 m detour is computed before rounding. The threshold test also uses full precision. A question mark beside a library ID means its access is unknown. A recorded access tag still needs verification on site.
+
+Repeated names are a review list only. The report compares nonempty names after Unicode normalization, case folding and whitespace normalization, excluding the fallback name for unnamed objects. All mapped objects keep their own IDs. Check school and campus records locally before combining them.
+
+The historical maps use separate symbols for schools within and beyond the limit, unreachable origins, rejected connectors and eligible libraries. Only categories present are shown. Counts include overlapping points. The ring identifies a hypothetical closed link. The legend is below the network. Distances include straight connectors even though route lines follow graph nodes. The access count, model limits and attribution appear below the legend. No independent field checks are implied.
+
+### November study areas
 
 | Item | Helsinki | Amsterdam |
 | --- | --- | --- |
@@ -42,7 +64,7 @@ docker compose --profile walking run --rm walking analyze --city helsinki
 docker compose --profile walking run --rm walking analyze --city amsterdam
 docker compose --profile walking run --rm walking test --city helsinki
 docker compose --profile walking run --rm walking test --city amsterdam
-docker compose --profile walking run --rm --entrypoint python walking -m unittest urban_mcp_walking.test_contracts urban_mcp_walking.test_runtime -v
+docker compose --profile walking run --rm --entrypoint python walking -m unittest urban_mcp_walking.test_contracts urban_mcp_walking.test_runtime urban_mcp_walking.test_transfer -v
 ```
 
 For an existing clean checkout, use `git switch main` and `git pull --ff-only` instead of cloning. Save the exact source commit with the new evidence. Use a new workspace path for another independent reproduction; the pinned snapshots reproduce the historical observation, while live acquisition produces new data.

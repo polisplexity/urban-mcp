@@ -37,13 +37,46 @@ class SumoEvidenceTests(unittest.TestCase):
             self.assertTrue(record["prepared_files_identical_to_locked_snapshot"])
 
     def test_native_contracts_and_all_published_artifact_bytes(self):
+        # The archived runs must stay bound to their own executing revision.
+        archive = load(CASE/"evidence/reproduction.json")
+        integrated = load(ROOT/"docs/integration/2026-11-10-sumo-main.json")["source_sha256"]
         for city,count in [("bologna",80),("ingolstadt",73)]:
             folder=CASE/"evidence"/city;record=load(folder/"native-mcp.json")
             self.assertTrue(record["passed"]);self.assertFalse(record["quick_protocol_only"])
             self.assertEqual(len(record["checks"]),count);self.assertTrue(all(c["passed"] for c in record["checks"]))
             self.assertEqual(set(record["tools_exercised"]),TOOLS)
             for name,digest in record["artifact_sha256"].items():self.assertEqual(sha(folder/name),digest)
-            for name,digest in record["source_sha256"].items():self.assertEqual(sha(ROOT/"urban_mcp_sumo"/name),digest)
+            source = next(r for r in archive["cities"] if r["city"] == city)
+            self.assertEqual(record["runtime_source_commit"], archive["runtime_source_commit"][:7])
+            self.assertEqual(record["source_sha256"], source["source_sha256"])
+            for name,digest in record["source_sha256"].items():
+                self.assertEqual(integrated["urban_mcp_sumo/"+name], digest)
+            for scenario in ["baseline", "works"]:
+                self.assertEqual(load(folder/(scenario+"-summary.json"))["implementation_sha256"], record["source_sha256"]["engine.py"])
+
+    def test_current_sumo_source_and_replay_match_both_published_studies(self):
+        replay = load(CASE/"evidence/local-replay-20261216.json")
+        current = {path.name:sha(path) for path in (ROOT/"urban_mcp_sumo").glob("*.py")}
+        self.assertEqual(current, replay["source_sha256"])
+        self.assertEqual(replay["recipe_sha256"], sha(CASE/"recipe.json"))
+        self.assertFalse(replay["new_host_runs"])
+        self.assertFalse(replay["independent_review"])
+        for city, count in [("bologna",90),("ingolstadt",83)]:
+            folder = CASE/"evidence"/city
+            run = replay["cities"][city]
+            self.assertEqual(run["checks_passed"], count)
+            self.assertEqual(run["native_batch_budget_s"], 600 if city == "ingolstadt" else 300)
+            self.assertEqual(run["scenario_call_budget_s"], run["native_batch_budget_s"] + 120)
+            self.assertEqual(set(run["tools_exercised"]), TOOLS)
+            self.assertEqual(run["input_manifest_sha256"], load(CASE/"snapshot.lock.json")[city]["manifest_sha256"])
+            self.assertEqual(run["implementation_sha256"], current["engine.py"])
+            self.assertFalse(run["forecast_admitted"])
+            self.assertFalse(run["calibration_revalidated"])
+            old = load(folder/"native-mcp.json")["artifact_sha256"]
+            expected = {k:v for k,v in old.items() if k.endswith((".csv", ".png", "-sumo-errors.log"))}
+            self.assertEqual(run["matching_artifact_sha256"], expected)
+            self.assertEqual(run["report_sha256"], run["mcp_report_sha256"])
+            self.assertEqual(set(run["report_sha256"]), {"baseline", "works30", "comparison"})
 
     def test_every_scheduled_trip_and_paired_threshold_is_accounted(self):
         for city in ["bologna","ingolstadt"]:
