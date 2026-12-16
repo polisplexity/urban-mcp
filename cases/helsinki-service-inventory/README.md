@@ -2,6 +2,12 @@
 
 This executable case follows public harvesting → preparation → original geospatial tools → MCP → independent agent hosts. The municipal question is how registered public-library and health-station locations are distributed against 2025 district population. A zero in the selected registry supports an inventory review; it does not by itself justify building a facility. Start with the [master test record](../../MASTER_TEST_RECORD.md).
 
+**Choose the category before counting.** An omitted, null or empty filter selects
+all 12,423 geolocated records in this snapshot. The [operation guide](../../docs/rfcs/0001-inventory-operation.md)
+shows how to preview a call for one category from the workspace status.
+The [operation record](operations/inventory_by_district.json) separates
+the two optional arguments from the required source and prepared data.
+
 ## Reproduce from main in Docker
 
 Requirements: Git, Docker Engine with Compose, and HTTPS access during image construction and snapshot restoration. Native analysis and protocol checks run offline after restoration, with no data key or LLM account. Linux amd64 through WSL2 was tested; other platforms need their own evidence. Use a new workspace for each independent reproduction.

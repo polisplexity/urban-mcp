@@ -1,0 +1,118 @@
+{
+  "observed_on": "2026-12-16",
+  "base_commit": "cf1b38b2f5425ee71d3171e5ee5883bc463c3bdb",
+  "snapshot": "20261110T112344Z-500b5c",
+  "license": "CC-BY-4.0",
+  "attribution": "City of Helsinki Service Map and City of Helsinki Urban Research and Statistics / Statistics Finland. District assignments, counts and rates by Urban MCP contributors. No endorsement implied.",
+  "environment": "Linux amd64 Docker, offline, two CPUs, 1 GiB RAM",
+  "runtime": {
+    "python": "3.12.14",
+    "fastmcp": "2.12.3",
+    "mcp": "1.14.0",
+    "rasterio": "1.4.3",
+    "geopandas": "1.1.1",
+    "shapely": "2.1.2",
+    "numpy": "2.3.3",
+    "pandas": "2.3.3",
+    "pyproj": "3.7.2"
+  },
+  "sha256": {
+    "contract": "e1073f4743b4987512e71f3647acdfdbea00297ff50a39a2d9b175e23a6e56ff",
+    "mcp_check.py": "15cc1cce326e46ed48f9a790277d35c3760c4d4d273b37976a9a1239a13e5e1a",
+    "plan_inventory.py": "46d03bcfdb43b6e1608dfee9cbfa97bdb80681037b40fc59787156f39022deeb",
+    "analysis.py": "92397251b1cd1408e00aa2f31948a7c045af71c2bb0b8708f2114cd5ea4265db",
+    "sources.py": "3f235c38973d83e4e85f2e506adc09f886a8037ca72110f055880f2167e2b245"
+  },
+  "native_mcp_checks": 100,
+  "tools_exercised": 19,
+  "original_server_tests": 69,
+  "observed_states": [
+    {
+      "inputs": "missing",
+      "prepared": false,
+      "next": "restore_locked_snapshot"
+    },
+    {
+      "inputs": "verified",
+      "prepared": false,
+      "next": "check_blocker_and_prepare"
+    },
+    {
+      "inputs": "verified",
+      "prepared": true,
+      "next": "confirm_category_and_run_id"
+    }
+  ],
+  "service_id_tests": [
+    {
+      "label": "library",
+      "service_ids_sent": [
+        813
+      ],
+      "service_ids": [
+        813
+      ],
+      "selected": 46,
+      "unmatched": 0,
+      "csv_sha256": "aaa8d0c97184e9515bc959bea5c9cf3d4890f6368a215b26fe175ccfc57a3b94"
+    },
+    {
+      "label": "health",
+      "service_ids_sent": [
+        703
+      ],
+      "service_ids": [
+        703
+      ],
+      "selected": 23,
+      "unmatched": 0,
+      "csv_sha256": "08ed8219a4879e34834017a7b8a2e7d974316ddc42e77ecac7bf09580a438273"
+    },
+    {
+      "label": "all",
+      "service_ids_sent": [],
+      "service_ids": [],
+      "selected": 12423,
+      "unmatched": 26,
+      "csv_sha256": "ece9b1421cf1f7ddff08f9b91202f85ce62efef57867e803d4f276173cee6569"
+    },
+    {
+      "label": "omitted",
+      "service_ids_sent": "omitted",
+      "service_ids": [],
+      "selected": 12423,
+      "unmatched": 26,
+      "csv_sha256": "ece9b1421cf1f7ddff08f9b91202f85ce62efef57867e803d4f276173cee6569"
+    },
+    {
+      "label": "null",
+      "service_ids_sent": null,
+      "service_ids": [],
+      "selected": 12423,
+      "unmatched": 26,
+      "csv_sha256": "ece9b1421cf1f7ddff08f9b91202f85ce62efef57867e803d4f276173cee6569"
+    },
+    {
+      "label": "union",
+      "service_ids_sent": [
+        813,
+        703,
+        813
+      ],
+      "service_ids": [
+        703,
+        813
+      ],
+      "selected": 69,
+      "unmatched": 0,
+      "csv_sha256": "11c6188ccb2132d3231a7c1362ba625fadb0b4916297d24237b318e30ec2da74"
+    }
+  ],
+  "distinct_id_limit": {
+    "accepted": 100,
+    "submitted_with_duplicate": 101,
+    "rejected_distinct": 101
+  },
+  "new_model_sessions": 0,
+  "product_qualified": false
+}

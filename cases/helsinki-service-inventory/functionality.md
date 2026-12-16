@@ -26,6 +26,13 @@ El perfil municipal añade validación de CRS proyectado en metros para buffers/
 | `inventory_by_district` | Urban MCP + GeoPandas | Agregar registros distintos por distrito, adjuntar población/tasas, emitir CSV/GeoJSON/HTML; comparación nativa/MCP y servicio desconocido rechazado. |
 | `read_case_artifact` | Urban MCP | Recuperar tabla/resumen con huella; rechazar rutas fuera del caso. |
 
+The [operation review](../../docs/rfcs/0001-inventory-operation.md)
+checks the live inventory schema against the declared defaults, reads the
+prepared fields and compares results for omitted, null, empty and repeated
+service IDs. The limit of 100 applies to distinct IDs. The
+[operation receipt](evidence/operation-20261216.json) records 100 checks
+across the full suite. Earlier observations retain their original totals.
+
 The [December review](review-20261216.md) adds checks to existing operations.
 Harvest verifies the full source list and page chain before activation.
 Preparation checks the all-ages population count for the specified year.

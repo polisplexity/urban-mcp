@@ -4,7 +4,11 @@ Estado: **propuesta abierta**. Fecha: 2026-11-10. No hay elección global de len
 
 Actualización: la [construcción guiada por casos municipales](../cases/municipal-first.md) fija el caso municipal y su cosecha como aceptación final. El orden pasa a inventario territorial, accesibilidad y cobertura vegetal. SUMO Hello es una fixture técnica auxiliar, sin reemplazar esa aceptación.
 
-Implementación de referencia: [Helsinki](../../cases/helsinki-service-inventory/README.md). Reutiliza el MCP GDAL fijado, agrega la cosecha/preparación/análisis municipal y ejecuta pruebas nativas, MCP y dos agentes. No convierte las otras 228 entradas ni todos los perfiles de datos en capacidades operativas, ni fija un framework para otras familias.
+**Operation review · 16 December 2026.** The [Helsinki inventory example](0001-inventory-operation.md)
+records which inputs a client must supply, which ones are already embedded
+in the prepared data and how to check the current workspace. It reuses
+the pinned GDAL MCP server and the [municipal case](../../cases/helsinki-service-inventory/README.md).
+The decision applies to one operation. The RFC remains open.
 
 ## Problema
 
@@ -54,9 +58,15 @@ Ejemplos: calles OSM no son demanda SUMO; Copernicus DEM es un producto de super
 
 ## Contratos y estados
 
-`registry/tools.json` relaciona 229 entradas con perfiles iniciales y decisiones de investigación. `registry/sources.json` registra canales; `registry/data-profiles.json` propone requisitos generales. **Los perfiles genéricos no son bindings por operación.** El alcance admitido de Helsinki se referencia desde `admitted_scope` y su `case.json`, con fuentes, operaciones y evidencia específicas; no se extiende al resto del catálogo.
+The [tool registry](../../registry/tools.json) links research decisions to
+[candidate data profiles](../../registry/data-profiles.json). The
+[source registry](../../registry/sources.json) lists acquisition channels.
+For Helsinki, follow `admitted_scope` to the
+[case](../../cases/helsinki-service-inventory/case.json) and the specific
+[operation record](../../cases/helsinki-service-inventory/operations/inventory_by_district.json).
+Only the declared case, environment and parameters inherit the evidence.
 
-La siguiente contribución desagrega cada operación en un manifiesto de capacidad. Estados separados:
+The proposed evidence states below can be evaluated separately for each operation.
 
 | Estado | Evidencia necesaria |
 |---|---|
