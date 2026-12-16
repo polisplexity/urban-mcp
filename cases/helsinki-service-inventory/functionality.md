@@ -34,8 +34,10 @@ service IDs. The limit of 100 applies to distinct IDs. The
 across the full suite. Earlier observations retain their original totals.
 
 The [December review](review-20261216.md) adds checks to existing operations.
-Harvest verifies the full source list and page chain before activation.
-Preparation checks the all-ages population count for the specified year.
+Before activation, harvest verifies the source list, page chain and credits.
+It reconstructs the [population request](../../docs/data/acquisition-review.md)
+and checks the response areas, all-ages counts, year and measure. A locked
+snapshot must also match the archived receipt digest.
 Status, catalog and district inventory verify the active receipt, recipe,
 preparation code, dataset paths and seven file hashes. Artifact reads
 retrieve previous results and do not establish current preparation status.

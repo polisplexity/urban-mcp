@@ -2,6 +2,7 @@
   "snapshot": "20261110T112344Z-500b5c",
   "url": "https://github.com/polisplexity/urban-mcp/releases/download/data-helsinki-20261110/helsinki-inventory-20261110.zip",
   "sha256": "e6f96c4d4f40e345861e97702c61078702b318b5780f468a31c5cf73854ab150",
+  "manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
   "bytes": 762389,
   "data_license": "CC-BY-4.0",
   "acquired_at": "2026-11-10T11:23:44.384904+00:00"

@@ -89,6 +89,44 @@ def collect_pages(name, url, folder):
     return rows, {"expected": expected, "obtained": len(rows), "duplicates": 0, "complete_pagination": True, "pages": pages}
 
 
+def _population_query(metadata, year):
+    """Derive the exact PxWeb request for both acquisition and offline replay."""
+    variables = metadata.get("variables") if isinstance(metadata, dict) else None
+    if not isinstance(variables, list) or len(variables) != 4:
+        raise ValueError("Expected four population metadata variables")
+    axes = {}
+    for axis in variables:
+        code = axis.get("code") if isinstance(axis, dict) else None
+        if code not in ("Osa-alue", "Ikä", "Vuosi", "Tiedot") or code in axes:
+            raise ValueError("Unexpected or duplicate population metadata variable")
+        values = axis.get("values")
+        if (not isinstance(values, list) or not all(isinstance(v, str) for v in values)
+                or len(set(values)) != len(values)):
+            raise ValueError(f"Invalid population metadata values for {code}")
+        axes[code] = axis
+    codes = axes["Osa-alue"]["values"]
+    labels = axes["Osa-alue"].get("valueTexts")
+    if (not isinstance(labels, list) or len(labels) != len(codes)
+            or not all(isinstance(label, str) for label in labels)):
+        raise ValueError("Population metadata must pair each area with its label")
+    areas = [code for code, label in zip(codes, labels, strict=True)
+             if code == "0910000000" or (code.startswith("091") and "peruspiiri" in label)]
+    districts = [code for code in areas if code != "0910000000"]
+    if (len(areas) != 35 or len(districts) != 34
+            or any(not re.fullmatch(r"091[0-9]{4}000", code) for code in districts)
+            or len({code[4:7] for code in districts}) != 34):
+        raise ValueError("Population metadata must identify Helsinki and 34 distinct district keys")
+    selection = {"Osa-alue": areas, "Ikä": ["ALL"], "Vuosi": [year], "Tiedot": ["lkm"]}
+    for code, requested in selection.items():
+        if not set(requested).issubset(axes[code]["values"]):
+            raise ValueError(f"Population metadata does not support the requested {code}")
+    return {
+        "query": [{"code": code, "selection": {"filter": "item", "values": values}}
+                  for code, values in selection.items()],
+        "response": {"format": "json-stat2"},
+    }
+
+
 def harvest_live():
     spec = recipe()
     root = data_root()
@@ -102,11 +140,7 @@ def harvest_live():
         url = spec["sources"]["population_metadata"]
         content, metadata, retries = get_json(url)
         (folder / "population-metadata.json").write_bytes(content)
-        variables = {v["code"]: v for v in metadata["variables"]}
-        areas = [code for code, label in zip(variables["Osa-alue"]["values"], variables["Osa-alue"]["valueTexts"]) if code == "0910000000" or code.startswith("091") and "peruspiiri" in label]
-        if len(areas) != 35 or spec["population_year"] not in variables["Vuosi"]["values"]:
-            raise ValueError("Population metadata no longer matches the admitted 34-district/year contract")
-        query = {"query": [{"code": k, "selection": {"filter": "item", "values": v}} for k, v in [("Osa-alue", areas), ("Ikä", ["ALL"]), ("Vuosi", [spec["population_year"]]), ("Tiedot", ["lkm"])]], "response": {"format": "json-stat2"}}
+        query = _population_query(metadata, spec["population_year"])
         write_json(folder / "population-query.json", query)
         content, _, pop_retries = get_json(url, query)
         (folder / "population.json").write_bytes(content)
@@ -178,12 +212,22 @@ def _verify_collection(folder, name, collection, first_url):
 
 
 def verify_folder(folder):
-    receipt = json.loads((folder / "harvest.json").read_text(encoding="utf-8"))
+    manifest = (folder / "harvest.json").read_bytes()
+    receipt = json.loads(manifest)
     if not isinstance(receipt, dict) or receipt.get("complete") is not True or receipt.get("failed") != []:
         raise ValueError("Snapshot contains acquisition failures")
     spec = recipe()
     if receipt.get("snapshot") != folder.name or receipt.get("case") != spec["id"]:
         raise ValueError("Harvest receipt does not match the requested snapshot and case")
+    # The original population receipt links to the API guide. Preserve its
+    # historical URL while verifying each named source, licence and credit.
+    licenses = receipt.get("licenses")
+    if not isinstance(licenses, list) or len(licenses) != len(spec["licenses"]):
+        raise ValueError("Harvest receipt must preserve source licenses and attribution")
+    for expected in spec["licenses"]:
+        credit = {key: expected[key] for key in ("source", "license", "attribution")}
+        if not any(isinstance(entry, dict) and credit.items() <= entry.items() for entry in licenses):
+            raise ValueError("Harvest receipt must preserve source licenses and attribution")
     sources = receipt.get("sources")
     if (not isinstance(sources, dict) or set(sources) != {"units", "districts", "services", "population"}
             or not all(isinstance(source, dict) for source in sources.values())):
@@ -197,8 +241,22 @@ def verify_folder(folder):
             or population.get("query_file") != "population-query.json"
             or not isinstance(pages, list) or len(pages) != len(files)):
         raise ValueError("Incomplete population metadata, query or response")
-    for page, filename in zip(pages, files, strict=True):
-        _verified_bytes(folder, page, filename)
+    metadata, query, response = [
+        json.loads(_verified_bytes(folder, page, filename))
+        for page, filename in zip(pages, files, strict=True)
+    ]
+    year = spec["population_year"]
+    if query != _population_query(metadata, year):
+        raise ValueError("Saved population query differs from the metadata and recipe")
+    population_counts(response, year)
+    requested = query["query"][0]["selection"]["values"]
+    if set(response["dimension"]["Osa-alue"]["category"]["index"]) != set(requested):
+        raise ValueError("Population response areas differ from the saved query")
+    lock_path = CASE / "snapshot.lock.json"
+    if lock_path.is_file():
+        lock = json.loads(lock_path.read_bytes())
+        if folder.name == lock["snapshot"] and hashlib.sha256(manifest).hexdigest() != lock.get("manifest_sha256"):
+            raise ValueError("Harvest receipt differs from the locked snapshot manifest")
     return receipt
 
 
@@ -211,7 +269,8 @@ def rows_for(folder, receipt, name):
 
 def population_counts(population, year):
     """Read Helsinki's JSON-stat municipal total and 34 district counts."""
-    if population["id"] != ["Osa-alue", "Ikä", "Vuosi", "Tiedot"] or population["size"] != [35, 1, 1, 1]:
+    if (not isinstance(population, dict) or population.get("id") != ["Osa-alue", "Ikä", "Vuosi", "Tiedot"]
+            or population.get("size") != [35, 1, 1, 1] or any(type(n) is not int for n in population["size"])):
         raise ValueError("Population dimensions/year changed")
     # A single age group or another measure can have exactly the same shape.
     for field, code in (("Ikä", "ALL"), ("Vuosi", year), ("Tiedot", "lkm")):
@@ -221,8 +280,11 @@ def population_counts(population, year):
             raise ValueError(f"Missing population category index for {field}") from exc
         if axis != {code: 0} or type(axis[code]) is not int:
             raise ValueError(f"Population dimensions/year changed: expected {field}={code} at position zero")
-    index = population["dimension"]["Osa-alue"]["category"]["index"]
-    values = population["value"]
+    try:
+        index = population["dimension"]["Osa-alue"]["category"]["index"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Missing population category index for Osa-alue") from exc
+    values = population.get("value")
     if (not isinstance(index, dict) or "0910000000" not in index or len(index) != 35
             or not isinstance(values, list) or len(values) != 35
             or any(type(i) is not int for i in index.values()) or set(index.values()) != set(range(35))):

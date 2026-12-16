@@ -12,21 +12,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from urban_mcp_case import sources
 
 
+def population_response():
+    # Synthetic values in a different order from the area codes.
+    index = {f"0911{i:03d}000": 34 - i for i in range(1, 35)}
+    index["0910000000"] = 34
+    return {
+        "id": ["Osa-alue", "Ikä", "Vuosi", "Tiedot"], "size": [35, 1, 1, 1],
+        "dimension": {
+            "Osa-alue": {"category": {"index": index}},
+            "Ikä": {"category": {"index": {"ALL": 0}}},
+            "Vuosi": {"category": {"index": {"2025": 0}}},
+            "Tiedot": {"category": {"index": {"lkm": 0}}},
+        },
+        "value": list(range(34)) + [600],
+    }
+
+
+def population_metadata():
+    return {"variables": [
+        {"code": "Osa-alue", "values": ["0910000000"] + [f"0911{i:03d}000" for i in range(1, 35)],
+         "valueTexts": ["Helsinki"] + ["peruspiiri"] * 34},
+        {"code": "Ikä", "values": ["ALL", "0-6"]},
+        {"code": "Vuosi", "values": ["2024", "2025"]},
+        {"code": "Tiedot", "values": ["lkm"]},
+    ]}
+
+
 class PopulationTests(unittest.TestCase):
     def setUp(self):
-        # Synthetic values in a different order from the area codes.
-        self.index = {f"0911{i:03d}000": 34 - i for i in range(1, 35)}
-        self.index["0910000000"] = 34
-        self.population = {
-            "id": ["Osa-alue", "Ikä", "Vuosi", "Tiedot"], "size": [35, 1, 1, 1],
-            "dimension": {
-                "Osa-alue": {"category": {"index": self.index}},
-                "Ikä": {"category": {"index": {"ALL": 0}}},
-                "Vuosi": {"category": {"index": {"2025": 0}}},
-                "Tiedot": {"category": {"index": {"lkm": 0}}},
-            },
-            "value": list(range(34)) + [600],
-        }
+        self.population = population_response()
+        self.index = self.population["dimension"]["Osa-alue"]["category"]["index"]
 
     def test_published_zero_and_residual_are_preserved(self):
         total, districts = sources.population_counts(self.population, "2025")
@@ -75,7 +90,7 @@ class ReceiptTests(unittest.TestCase):
         spec = sources.recipe()
         self.receipt = {
             "case": spec["id"], "snapshot": "test-snapshot",
-            "complete": True, "failed": [], "sources": {},
+            "complete": True, "failed": [], "sources": {}, "licenses": spec["licenses"],
         }
         for name in ("units", "districts", "services"):
             count = 2 if name == "units" else 1
@@ -92,10 +107,12 @@ class ReceiptTests(unittest.TestCase):
                 "obtained": count, "expected": count, "duplicates": 0,
                 "complete_pagination": True, "pages": pages,
             }
+        metadata = population_metadata()
         self.receipt["sources"]["population"] = {
             "url": spec["sources"]["population_metadata"], "query_file": "population-query.json",
-            "pages": [self.write_page(name, {}) for name in (
-                "population-metadata.json", "population-query.json", "population.json")],
+            "pages": [self.write_page("population-metadata.json", metadata),
+                      self.write_page("population-query.json", sources._population_query(metadata, "2025")),
+                      self.write_page("population.json", population_response())],
         }
         sources.write_json(Path(tmp.name) / "active.json", {"snapshot": "test-snapshot"})
         self.units = self.receipt["sources"]["units"]
@@ -108,6 +125,85 @@ class ReceiptTests(unittest.TestCase):
     def verify(self):
         sources.write_json(self.folder / "harvest.json", self.receipt)
         return sources.active_folder()
+
+    def rehash_population_file(self, index, data):
+        page = self.receipt["sources"]["population"]["pages"][index]
+        page.update(self.write_page(page["file"], data))
+
+    def test_reject_rehashed_query_that_does_not_follow_recipe(self):
+        for position, wrong in enumerate((["0910000000"], ["0-6"], ["2024"], ["other"])):
+            query = sources._population_query(population_metadata(), "2025")
+            query["query"][position]["selection"]["values"] = wrong
+            self.rehash_population_file(1, query)
+            with self.subTest(position=position), self.assertRaisesRegex(ValueError, "Saved population query"):
+                self.verify()
+
+    def test_reject_rehashed_inconsistent_metadata(self):
+        for change in ("labels", "district collision", "age", "duplicate", "measure", "missing"):
+            metadata = population_metadata()
+            axes = metadata["variables"]
+            if change == "labels":
+                axes[0]["valueTexts"].pop()
+            elif change == "district collision":
+                axes[0]["values"][1] = "0912002000"
+            elif change == "age":
+                axes[1]["values"].remove("ALL")
+            elif change == "duplicate":
+                axes[1]["code"] = "Vuosi"
+            elif change == "measure":
+                axes[3]["values"] = ["other"]
+            else:
+                axes.pop()
+            self.rehash_population_file(0, metadata)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "metadata"):
+                self.verify()
+
+    def test_reject_rehashed_response_with_same_district_key_but_different_area(self):
+        response = population_response()
+        index = response["dimension"]["Osa-alue"]["category"]["index"]
+        index["0912001000"] = index.pop("0911001000")
+        self.rehash_population_file(2, response)
+        with self.assertRaisesRegex(ValueError, "response areas"):
+            self.verify()
+
+    def test_validate_rehashed_population_response_before_preparation(self):
+        response = population_response()
+        response["dimension"]["Vuosi"]["category"]["index"] = {"2024": 0}
+        self.rehash_population_file(2, response)
+        with self.assertRaisesRegex(ValueError, "Vuosi"):
+            self.verify()
+        response = population_response()
+        del response["dimension"]["Osa-alue"]
+        self.rehash_population_file(2, response)
+        with self.assertRaisesRegex(ValueError, "Osa-alue"):
+            self.verify()
+
+    def test_preserve_license_and_attribution_across_terms_link_changes(self):
+        licenses = self.receipt["licenses"]
+        licenses[1]["terms"] = "https://stat.hel.fi/Resources/Images/PxWebAPI_Help_Helsinki_en.pdf"
+        licenses.reverse()
+        self.assertEqual(self.verify()[1], self.receipt)
+        for field in ("source", "license", "attribution"):
+            original = licenses[0].pop(field)
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "licenses"):
+                self.verify()
+            licenses[0][field] = original
+        licenses.pop()
+        with self.assertRaisesRegex(ValueError, "licenses"):
+            self.verify()
+
+    def test_locked_receipt_digest_rejects_a_rewritten_manifest(self):
+        self.verify()
+        case = self.folder.parent.parent / "case"
+        sources.write_json(case / "recipe.json", sources.recipe())
+        sources.write_json(case / "snapshot.lock.json", {
+            "snapshot": self.folder.name, "manifest_sha256": sources.digest(self.folder / "harvest.json"),
+        })
+        with patch.object(sources, "CASE", case):
+            self.assertEqual(self.verify()[1], self.receipt)
+            self.receipt["acquired_at"] = "2025-01-01T00:00:00Z"
+            with self.assertRaisesRegex(ValueError, "locked snapshot manifest"):
+                self.verify()
 
     def test_snapshot_tampering_is_detected(self):
         self.assertEqual(self.verify(), (self.folder, self.receipt))
@@ -210,11 +306,7 @@ class HarvestTests(unittest.TestCase):
             self.assertFalse(json.loads(receipt.read_text())["complete"])
 
     def test_failed_final_receipt_check_preserves_active_snapshot(self):
-        metadata = {"variables": [
-            {"code": "Osa-alue", "values": ["0910000000"] + [f"0911{i:03d}000" for i in range(1, 35)],
-             "valueTexts": ["Helsinki"] + ["peruspiiri"] * 34},
-            {"code": "Vuosi", "values": ["2025"]},
-        ]}
+        metadata = population_metadata()
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"URBAN_MCP_DATA": tmp}):
             pointer = Path(tmp) / "active.json"
             sources.write_json(pointer, {"snapshot": "previous-good"})

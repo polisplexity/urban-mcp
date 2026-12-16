@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Municipal source checks · 16 December 2026
+
+The [acquisition review](docs/data/acquisition-review.md) traces the population behind Helsinki's district rates. On revision `7859fcc`, changing the saved year to 2024 and recomputing its file digest in a temporary copy left the 2025 response eligible for activation. The revised [checks](tests/test_harvesting.py) rejected that copy and accepted the original archive. The archive and the historical evidence retain their original bytes.
+
+An offline replay of snapshot `20261110T112344Z-500b5c` used Python 3.12.14, FastMCP 2.12.3 and MCP 1.14.0. All 100 native and MCP checks across 19 tools and 69 original GDAL-MCP tests passed. The Windows [Node.js client](cases/helsinki-service-inventory/client-reproduction.md) on v24.13.0 matched both native tables across 34 districts, with 46 library and 23 health-station points. The [registry tests](tests/test_admission.py) checked the nine municipal package references and receipt digests. No live refresh, new agent session or independent qualification took place.
+
 ## Helsinki inventory selection rules · 16 December 2026
 
 The [RFC 0001 review](docs/rfcs/0001-inventory-operation.md) traces one operation from the locked sources through preparation, native execution, MCP and the archived hosts. With no service filter, the inventory selected 12,423 points. A library query needs an explicit category to obtain the 46 relevant records. The [preview](tools/plan_inventory.py) uses status from the selected workspace and never executes the proposed call.
