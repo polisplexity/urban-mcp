@@ -102,6 +102,13 @@
     "evidence": "evidence/trip-20261216.json",
     "scope": "One synthetic trip through the original SUMO MCP control and state operations"
   },
+  "agent_handoff": {
+    "task": "agent-task.md",
+    "tool": "check_sumo_hello_inputs",
+    "guide": "handoff.md",
+    "evidence": "evidence/handoff-20261216.json",
+    "scope": "Four stdio protocol exercises. Independent host use and answer review pending."
+  },
   "engine_status": "verified",
   "mcp_binding_status": "verified",
   "expected_result_status": "native_baseline_verified",

@@ -23,7 +23,7 @@ The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pu
 
 ## Try a synthetic route over MCP
 
-Use [`inspect_sumo_hello_route`](cases/sumo-reference-hello/binding.md) to examine the synthetic network. Call [`run_sumo_hello_trip`](cases/sumo-reference-hello/trip.md) to simulate the trip through the original SUMO MCP server and compare the result with [native SUMO](cases/sumo-reference-hello/README.md#run-the-native-trip). The car travelled 496 m in 49 simulated seconds. This tutorial runs separately from the municipal traffic experiments.
+Start with [`check_sumo_hello_inputs`](cases/sumo-reference-hello/trip.md#check-the-inputs) to verify the synthetic files and their required units. Use [`inspect_sumo_hello_route`](cases/sumo-reference-hello/binding.md) to examine the network and [`run_sumo_hello_trip`](cases/sumo-reference-hello/trip.md) to compare the original server with [native SUMO](cases/sumo-reference-hello/README.md#run-the-native-trip). The car travelled 496 m in 49 simulated seconds. The [four host exercises](cases/sumo-reference-hello/handoff.md) cover a valid trip and three failures. This tutorial runs separately from the municipal traffic experiments.
 
 ## Reproduce and contribute
 

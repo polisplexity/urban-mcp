@@ -47,8 +47,13 @@ async def verify():
     cancelled_actions = await cancel_after_connect()
     name = "run_sumo_hello_trip"
     async with session(HERE / "trip.py", "serve", timeout=180) as (client, info, tools):
-        if set(tools) != {name} or tools[name].annotations.openWorldHint:
-            raise ValueError("Expected only the fixed local trip")
+        check = "check_sumo_hello_inputs"
+        if (set(tools) != {check, name} or tools[name].annotations.openWorldHint
+                or not tools[check].annotations.readOnlyHint):
+            raise ValueError("Expected the input check and fixed local trip")
+        inputs = await client.call_tool(check, {})
+        if inputs.isError or inputs.structuredContent != trip.check_sumo_hello_inputs():
+            raise ValueError("The input check differs from direct review")
         first = await client.call_tool(name, {})
         invalid = await client.call_tool(name, {"vehicle_id": "absent"})
         if not invalid.isError or "Unknown vehicle" not in invalid.content[0].text:

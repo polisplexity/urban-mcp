@@ -14,6 +14,10 @@ The acceptance goal is that an independently configured agent can complete an ad
 
 Select a capability and read its requirements progressively rather than loading the entire 230-entry catalog into every session. The repository skill supports an existing host; it does not require a new proprietary agent, framework or provider.
 
+## Exercise a synthetic SUMO trip
+
+Follow the [Hello operator guide](../../cases/sumo-reference-hello/handoff.md) to generate four separate client configurations, empty workspaces and copies of the same [blind task](../../cases/sumo-reference-hello/agent-task.md). Use the supplied skill when the host supports it. Record the instruction path actually used. Hello uses its own Docker service. The municipal `--capability sumo` configuration below targets different inputs. The [four protocol checks](../../cases/sumo-reference-hello/evidence/handoff-20261216.json) leave the independent host and factual answer review pending.
+
 ## Reproduce the implemented cases
 
 Clone `main` and record `git rev-parse HEAD`. Follow the complete data/Docker/MCP instructions in the [Helsinki inventory guide](../../cases/helsinki-service-inventory/README.md), [Helsinki/Amsterdam walking guide](../../cases/two-city-walking/README.md), [two-city historical vegetation guide](../../cases/two-city-vegetation/README.md), [historical SUMO guide](../../cases/two-city-sumo/README.md) or [historical SWMM guide](../../cases/two-city-swmm/README.md). For walking use the [issue-39 task and procedure](../../cases/two-city-walking/issue-39.md); for vegetation use [agent-task-v2.md](../../cases/two-city-vegetation/agent-task-v2.md); for SUMO use [agent-task.md](../../cases/two-city-sumo/agent-task.md); for SWMM use [agent-task-v3.md](../../cases/two-city-swmm/agent-task-v3.md). Earlier tasks remain historical observations. Deterministic suites require no model account. Host maintenance scripts need Python 3.11+ and `requirements-dev.txt`; native engines run in Docker.

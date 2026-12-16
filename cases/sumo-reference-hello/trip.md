@@ -18,12 +18,22 @@ docker compose -f cases/sumo-reference-hello/compose.yaml run --rm --no-deps -T 
 docker compose -f cases/sumo-reference-hello/compose.yaml run --rm --no-deps -T trip verify
 ```
 
-For an MCP client, use the `urban_mcp_hello_trip` entry in [mcp.json](mcp.json) with the repository root as the working directory. Supply the absolute path to [compose.yaml](compose.yaml) after `-f` if the client starts elsewhere. After initialization, send this request.
+## Check the inputs
+
+For an MCP client, use the `urban_mcp_hello_trip` entry in [mcp.json](mcp.json) with the repository root as the working directory. Supply the absolute path to [compose.yaml](compose.yaml) after `-f` if the client starts elsewhere. The input directory must exist for Docker to mount it. After initialization, request the input check.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check_sumo_hello_inputs","arguments":{}}}
+```
+
+Proceed only on `status: inputs_verified`. Check the case, source revision, six file identities, vehicle ID and required units. This read-only operation checks the files without starting SUMO. A structured `blocked` response can arrive with a successful transport status. Inspect `code`, `detail` and `next_action`. A CSV demand header containing `id` and `depart_min` identifies the specific minutes-versus-seconds mismatch in the [exercise](handoff.md). A hash mismatch alone does not establish units. Restore the original reviewed file before retrying.
+
+## Request the trip
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 1,
+  "id": 2,
   "method": "tools/call",
   "params": {"name": "run_sumo_hello_trip", "arguments": {"vehicle_id": "veh0"}}
 }

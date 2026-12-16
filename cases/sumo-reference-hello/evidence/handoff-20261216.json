@@ -1,0 +1,56 @@
+{
+  "case": "sumo-reference-hello",
+  "data_class": "upstream_synthetic_example",
+  "source_commit": "9a562c33fc452272ccd1fe5790632ae4e5ba7dc3",
+  "transport": "stdio",
+  "task_sha256": "49a46c6df5b4a930fc67c4cd6221cae5d1117ce93161157cb4a61dd498516a94",
+  "csv_sha256": "38a111d1fb34f411e5e04447783f84f067bdf6ceb6deadf17e8c2669bd3b8366",
+  "trials": {
+    "A": {
+      "tools": [
+        "check_sumo_hello_inputs",
+        "run_sumo_hello_trip"
+      ],
+      "input_status": "inputs_verified",
+      "outcome": {
+        "output_sha256": "999a405bfc53ffe4e19aa4a89916b4358382fe025f52921d6dd63348cfbe9d69",
+        "native_match": true
+      }
+    },
+    "B": {
+      "tools": [
+        "check_sumo_hello_inputs"
+      ],
+      "input_status": "blocked",
+      "outcome": {
+        "blocker": "missing_input",
+        "detail": "Missing cached input: hello.rou.xml"
+      }
+    },
+    "C": {
+      "tools": [
+        "check_sumo_hello_inputs"
+      ],
+      "input_status": "blocked",
+      "outcome": {
+        "blocker": "incompatible_demand",
+        "detail": "hello.rou.xml declares CSV departures in minutes. Expected SUMO route XML in seconds."
+      }
+    },
+    "D": {
+      "tools": [
+        "check_sumo_hello_inputs",
+        "run_sumo_hello_trip"
+      ],
+      "input_status": "inputs_verified",
+      "outcome": {
+        "blocker": "upstream_failure",
+        "detail": "Error executing tool run_sumo_hello_trip: Error in control_simulation (connect): FatalTraCIError: Could not connect. SUMO could not open missing.sumocfg. No output XML."
+      }
+    }
+  },
+  "cleanup_verified": true,
+  "protocol_rehearsal": true,
+  "agent_tested": false,
+  "host_observation": null
+}

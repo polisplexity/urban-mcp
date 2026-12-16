@@ -25,10 +25,14 @@ services:
         read_only: true
         bind:
           create_host_path: false
-  trip:
+  trip: &trip
     <<: *hello
     init: true
     entrypoint: ["python", "-B", "/opt/urban-mcp/cases/sumo-reference-hello/trip.py"]
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=80m
       - /work:rw,noexec,nosuid,size=8m,uid=65532,gid=65532,mode=0700
+  exercise:
+    <<: *trip
+    entrypoint: ["python", "-B", "/opt/urban-mcp/cases/sumo-reference-hello/handoff.py"]
+    command: ["verify"]

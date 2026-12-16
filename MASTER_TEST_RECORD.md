@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Hello SUMO input check and four host exercises · 16 December 2026
+
+Before a transport analyst runs a simulation, [`check_sumo_hello_inputs`](cases/sumo-reference-hello/trip.md#check-the-inputs) checks the six synthetic files and reports the required units. The [stdio rehearsal](cases/sumo-reference-hello/evidence/handoff-20261216.json) exercised the same blind task setup with MCP SDK 1.25.0 and SUMO 1.28.0. One trip reproduced the original model results. Missing demand and a CSV with departures in minutes stopped before simulation. A separate real connection attempt reached the original solver with a missing configuration. Its error text became an explicit MCP error with no output XML. All four sessions released their processes and scratch files.
+
+A Windows protocol client also used the four generated configurations. Deliberate attempts to run despite the two input blockers failed before simulation. The input status remained unchanged on retry. The original Pydantic warning about the lifespan annotation persists.
+
+The [operator guide](cases/sumo-reference-hello/handoff.md) separates task, skill, local client and observation records. No model or independent host participated in these protocol checks. Host version, skill loading, artifact recovery and factual answer review remain open under [#7](https://github.com/polisplexity/urban-mcp/issues/7). The synthetic example cannot qualify a municipality or establish calibration.
+
 ## Hello SUMO trip through MCP · 16 December 2026
 
 The [trip tool](cases/sumo-reference-hello/trip.md) lets a transport analyst test the path from MCP to SUMO and back before supplying municipal data. The [result](cases/sumo-reference-hello/evidence/trip-20261216.json) matches the full normalized native record. The synthetic vehicle departed at 1 s, arrived at 50 s and travelled 496 m. XRDS SUMO-MCP-Server 0.1.0 at `6b62a25` ran the original control and query operations over stdio with MCP SDK 1.25.0, TraCI and Eclipse SUMO 1.28.0. The client reads the completed XML for trip measurements missing from those responses.
