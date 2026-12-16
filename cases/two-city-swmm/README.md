@@ -53,6 +53,11 @@ hourly volume forcing and one-thread setting are explicit transformations.
 
 ## Read a paired result
 
+Before interpreting a change in overflow, [compare the two prepared inputs](../../docs/tasks/swmm-third-city.md#compare-the-original-gauge-assignments-and-the-hourly-rain-before-a-run)
+with the source gauge assignments and the retained hourly rain. The
+[two-city check](evidence/rain-binding-20261216.json) caught a swapped
+pair of hourly depths even though the event total stayed the same.
+
 Start with `quality.json` and `rainfall.csv` for the model, event, units,
 transformations and source hashes. Use the two returned run IDs in baseline
 and capacity75 order. Keep each run's `binding.json`, `summary.json`,
