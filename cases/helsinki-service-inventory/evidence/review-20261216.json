@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-16",
+  "issue": 33,
+  "base_commit": "ae40431b032b4e15bf335d258c5183dcb374808c",
+  "implementation_pr": 37,
+  "implementation_merge": "0a9043d6b0f4f69c4155ad62495d68fcad90178f",
+  "snapshot": "20261110T112344Z-500b5c",
+  "archive_sha256": "e6f96c4d4f40e345861e97702c61078702b318b5780f468a31c5cf73854ab150",
+  "recipe_sha256": "c027d24a0c27abfe83522297a1e0c9b19438472eafaa6a70bd100268ee17008d",
+  "license": "CC-BY-4.0",
+  "attribution": "City of Helsinki Service Map and City of Helsinki Urban Research and Statistics / Statistics Finland. District assignments, counts and rates by Urban MCP contributors. No endorsement implied.",
+  "runtime": {
+    "python": "3.12.14",
+    "code": {
+      "analysis.py": "92397251b1cd1408e00aa2f31948a7c045af71c2bb0b8708f2114cd5ea4265db",
+      "cli.py": "7eabe40535f815236813734aa71eb1d820465ba1619fd9bb1059e13c92f38e99",
+      "mcp_check.py": "6e75174e372ce0c1a109538f80dcab7aaa454fa362ca69572590c354514c19ad",
+      "server.py": "339c2c1271c76077b78903a6731b62bb6fc9d5d7eeb8db6edad42b2809d91620",
+      "sources.py": "3f235c38973d83e4e85f2e506adc09f886a8037ca72110f055880f2167e2b245",
+      "__init__.py": "91d2c793362a4edad9382b4de7a605ebc43bcf6f4bcfe11968d2fe167aac46ef",
+      "__main__.py": "2ff86d8662519e754f837c92fd4c054eca5f0a23fedb004bcbf967158adc27e1"
+    },
+    "fastmcp": "2.12.3",
+    "mcp": "1.14.0",
+    "rasterio": "1.4.3",
+    "geopandas": "1.1.1",
+    "shapely": "2.1.2",
+    "numpy": "2.3.3",
+    "pandas": "2.3.3",
+    "pyproj": "3.7.2"
+  },
+  "offline_replay": {
+    "native_mcp_checks": 86,
+    "tools": 19,
+    "original_server_tests": 69,
+    "unchanged_tool_schemas": true,
+    "protocol_version": "2025-06-18"
+  },
+  "local_copy_tests": {
+    "changed_prepared_file": {
+      "before": {
+        "inputs": "verified",
+        "prepared": true,
+        "catalog_accepted": false
+      },
+      "after": {
+        "inputs": "verified",
+        "prepared": false,
+        "catalog_accepted": false
+      }
+    },
+    "missing_asset_entry_and_changed_file": {
+      "before": {
+        "inputs": "verified",
+        "prepared": true,
+        "catalog_accepted": true
+      },
+      "after": {
+        "inputs": "verified",
+        "prepared": false,
+        "catalog_accepted": false
+      }
+    },
+    "changed_dataset_mapping": {
+      "before": {
+        "inputs": "verified",
+        "prepared": true,
+        "catalog_accepted": true
+      },
+      "after": {
+        "inputs": "verified",
+        "prepared": false,
+        "catalog_accepted": false
+      }
+    },
+    "omitted_last_units_page": {
+      "before": {
+        "inputs": "verified",
+        "prepared": true,
+        "catalog_accepted": true
+      },
+      "after": {
+        "inputs": "invalid",
+        "prepared": false,
+        "catalog_accepted": false
+      }
+    },
+    "missing_population_response_entry": {
+      "before": {
+        "inputs": "verified",
+        "prepared": true,
+        "catalog_accepted": true
+      },
+      "after": {
+        "inputs": "invalid",
+        "prepared": false,
+        "catalog_accepted": false
+      }
+    },
+    "changed_receipt_same_snapshot_id": {
+      "before": {
+        "inputs": "verified",
+        "prepared": true,
+        "catalog_accepted": true
+      },
+      "after": {
+        "inputs": "verified",
+        "prepared": false,
+        "catalog_accepted": false
+      }
+    }
+  },
+  "restored_control_passed": true,
+  "reconciliation": {
+    "registry": 12455,
+    "catalog": 1113,
+    "population_municipal": 694392,
+    "population_districts": 680710,
+    "difference": 13682,
+    "districts": 34,
+    "no_location": 32,
+    "multiple_districts": 0,
+    "valid_points_compared": 12423,
+    "selections": {
+      "library": {
+        "service_id": 813,
+        "rows": 34,
+        "selected": 46,
+        "assigned": 46,
+        "unmatched": 0,
+        "zero_districts": [
+          "302",
+          "402",
+          "405",
+          "601"
+        ],
+        "native_and_mcp_csv_sha256": "aaa8d0c97184e9515bc959bea5c9cf3d4890f6368a215b26fe175ccfc57a3b94",
+        "three_lowest_positive_ids": [
+          "103",
+          "704",
+          "105"
+        ]
+      },
+      "health": {
+        "service_id": 703,
+        "rows": 34,
+        "selected": 23,
+        "assigned": 23,
+        "unmatched": 0,
+        "zero_districts": [
+          "101",
+          "201",
+          "302",
+          "303",
+          "304",
+          "305",
+          "402",
+          "405",
+          "502",
+          "601",
+          "602",
+          "701",
+          "801"
+        ],
+        "native_and_mcp_csv_sha256": "08ed8219a4879e34834017a7b8a2e7d974316ddc42e77ecac7bf09580a438273",
+        "three_lowest_positive_ids": [
+          "103",
+          "704",
+          "301"
+        ]
+      },
+      "all": {
+        "service_id": null,
+        "rows": 34,
+        "selected": 12423,
+        "assigned": 12397,
+        "unmatched": 26,
+        "zero_districts": [],
+        "native_and_mcp_csv_sha256": "ece9b1421cf1f7ddff08f9b91202f85ce62efef57867e803d4f276173cee6569"
+      }
+    },
+    "categorical_raster": {
+      "width": 268,
+      "height": 414,
+      "valid": 71496,
+      "nodata": 39456
+    }
+  },
+  "archived_answers": {
+    "new_host_runs": false,
+    "scope": "District CSV hashes, zero counts and order of positive rates per 10,000 residents for services 813 and 703.",
+    "task_sha256": "c3bc12a5372cfafcb138ae94f281d0103bbb5c16acbc7d9662ea1938d4f7f7bf",
+    "agents_json_sha256": "6b9a7e76fb727c317974c47bb15d42bd9984404a4e680bb8a18284dab29e4c46",
+    "codex": {
+      "answer_sha256": "1d16f5c5d6fc24eed07a61a9b7fec42e91491f9ab1fceac09055cc5b5c0725d6",
+      "both_csv_hashes_match": true,
+      "library_positive_order_matches": true,
+      "health_positive_order_matches": true
+    },
+    "hermes": {
+      "answer_sha256": "c919d08ea0a8e938114e573ea3a1d2b3d0a32d8d441ec172b6fa05d27b2001eb",
+      "both_csv_hashes_match": true,
+      "library_positive_order_matches": false,
+      "health_positive_order_matches": true,
+      "reported_third_positive_library_district": "703",
+      "actual_positive_position": 7,
+      "actual_third_positive_library_district": "105"
+    }
+  },
+  "product_qualified": false
+}

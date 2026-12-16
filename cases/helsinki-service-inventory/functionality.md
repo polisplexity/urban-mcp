@@ -26,6 +26,13 @@ El perfil municipal añade validación de CRS proyectado en metros para buffers/
 | `inventory_by_district` | Urban MCP + GeoPandas | Agregar registros distintos por distrito, adjuntar población/tasas, emitir CSV/GeoJSON/HTML; comparación nativa/MCP y servicio desconocido rechazado. |
 | `read_case_artifact` | Urban MCP | Recuperar tabla/resumen con huella; rechazar rutas fuera del caso. |
 
+The [December review](review-20261216.md) adds checks to existing operations.
+Harvest verifies the full source list and page chain before activation.
+Preparation checks the all-ages population count for the specified year.
+Status, catalog and district inventory verify the active receipt, recipe,
+preparation code, dataset paths and seven file hashes. Artifact reads
+retrieve previous results and do not establish current preparation status.
+
 Además: 2 recursos concretos del caso, 16 familias de recursos upstream y 4 prompts. La suite lee metadatos vectoriales/ráster, bandas/estadísticas, catálogo/CRS/referencias y un resultado de consulta; renderiza las cuatro familias de prompts. Los hosts pueden exponer estos elementos de forma diferente: el ensayo registró que Codex no ofrecía el selector de prompts de GDAL y sí pudo registrar la justificación mediante la herramienta tipada. Hermes ofreció acceso a prompts/recursos.
 
 Las pruebas con agentes usan la tarea municipal de bibliotecas y salud. No se les atribuye cada llamada de la suite determinista: la evidencia distingue funciones llamadas por cada agente de las probadas por el cliente de protocolo.
