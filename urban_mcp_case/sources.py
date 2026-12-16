@@ -154,6 +154,26 @@ def rows_for(folder, receipt, name):
     return rows
 
 
+def population_counts(population, year):
+    """Read Helsinki's JSON-stat municipal total and 34 district counts."""
+    if (population["id"] != ["Osa-alue", "Ikä", "Vuosi", "Tiedot"] or population["size"] != [35, 1, 1, 1]
+            or list(population["dimension"]["Vuosi"]["category"]["index"]) != [year]):
+        raise ValueError("Population dimensions/year changed")
+    index = population["dimension"]["Osa-alue"]["category"]["index"]
+    values = population["value"]
+    if (not isinstance(index, dict) or "0910000000" not in index or len(index) != 35
+            or not isinstance(values, list) or len(values) != 35
+            or any(type(i) is not int for i in index.values()) or set(index.values()) != set(range(35))):
+        raise ValueError("Expected one population value per Helsinki area including the municipal total")
+    counts = {}
+    for code, i in index.items():
+        if type(values[i]) is not int or values[i] < 0:
+            raise ValueError(f"Missing or invalid {year} population for area {code}. Expected a nonnegative integer.")
+        counts[code] = values[i]
+    total = counts.pop("0910000000")
+    return total, {code[4:7]: count for code, count in counts.items()}
+
+
 def harvest_snapshot():
     lock_path = CASE / "snapshot.lock.json"
     if not lock_path.is_file():

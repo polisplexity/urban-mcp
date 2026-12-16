@@ -43,6 +43,14 @@ A live harvest creates a new source version and changes the active pointer only 
 
 The [recipe](recipe.json) records URLs, filters, CRS, period, rights and limitations. Receipts preserve original responses and the PxWeb query, pages, public URLs, sizes, SHA-256 hashes, counts, retries and pagination completion. Duplicate IDs, changing pagination totals and incomplete responses are rejected. Preparation verifies hashes, schemas, geometries, keys and year; prepared assets receive hashes too.
 
+## Reconcile the district rows
+
+Prepare the locked snapshot in a fresh workspace after a preparation code change. The [population reader](../../urban_mcp_case/sources.py) requires a distinct position and a nonnegative integer for each of the 34 districts and the municipal total. A published zero is valid and leaves the rate per 10,000 blank. An unknown count or a Boolean stops preparation before any geospatial files are written. See the [synthetic input tests](../../tests/test_harvesting.py).
+
+Sum the CSV's `registered_units` column and compare it with `assigned_point_units`. Add `unmatched_point_units` from the same selection to recover `selected_point_units`. Counts inside `quality` describe the entire registry. All 46 library and 23 health-station points in the locked snapshot have a unique district. With an empty category selection, 12,397 of 12,423 valid points have a unique district. Keep the 26 unmatched points separate from the 32 excluded records and the 13,682-person statistical difference.
+
+The [stdio suite](../../urban_mcp_case/mcp_check.py) checks all three selections, every district count and rate, and the zero-count district IDs. The local revision passed 80 checks across 19 tools. The [original receipt](evidence/reproduction.json) records 72 checks on its own revision. For another municipality, document the registry taxonomy, boundary and population keys, observation dates, treatment of incomplete counts and ambiguous locations, metric CRS and redistribution rights before preparing a separate reference dataset.
+
 ## Connect an MCP-capable host
 
 ```sh

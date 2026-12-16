@@ -12,6 +12,51 @@ two-host artifacts, task coverage and prose require separate evidence. The
 original Hermes omissions and failed prose remain visible; numerical matches
 do not admit them. This task does not replace walking #41 or SUMO #44.
 
+## Review order for the 36 open issues on 16 December 2026
+
+Start with the first item that has an actionable step. Check its live issue and linked work first. If it needs an outside contributor, missing data or a prerequisite, record the exact gap and continue with the next available item. Order indicates where to look next. It does not certify completion. The [live issue list](https://github.com/polisplexity/urban-mcp/issues?q=is%3Aissue%20is%3Aopen) determines whether an item is still open.
+
+The first three tasks require an independent person for acceptance. The next three already have implementation evidence to review. [SUMO Hello](../cases/sumo-reference-hello/README.md) is a separate synthetic example. For the 23 research topics, each suggested operation is a starting point. Compare alternatives and existing bindings, identify permitted inputs and missing operator data, and document preparation, a reproducible example and limits. Retain the full scope of each linked issue.
+
+| Order | Issue | Group | Next evidence to review |
+| ---: | --- | --- | --- |
+| 1 | [#41 · Walking in a third city](https://github.com/polisplexity/urban-mcp/issues/41) | Reproduction | Check the public handoff against the full historical interface. An independent operator must supply a new city and both host runs. |
+| 2 | [#44 · Historical traffic in a third city](https://github.com/polisplexity/urban-mcp/issues/44) | Reproduction | Review the SUMO checklist for demand, signal programs and exclusions. Reserve the external run and verdict for the contributor. |
+| 3 | [#46 · Drainage in a third city](https://github.com/polisplexity/urban-mcp/issues/46) | Reproduction | Check the SWMM handoff for model rights, rain intervals and diagnostics. A separate operator must run the third model. |
+| 4 | [#33 · Helsinki inventory](https://github.com/polisplexity/urban-mcp/issues/33) | Case review | Reconcile the original checklist with PR #37 and current district evidence. Identify any remaining review decision. |
+| 5 | [#34 · Walking in two cities](https://github.com/polisplexity/urban-mcp/issues/34) | Case review | Match PRs #38 and #40 to the original task and record the remaining source or access gaps. |
+| 6 | [#36 · First municipal reproduction](https://github.com/polisplexity/urban-mcp/issues/36) | Case review | Separate the two archived host runs from community reproduction on another platform. Preserve the outstanding external review. |
+| 7 | [#2 · Operation contracts](https://github.com/polisplexity/urban-mcp/issues/2) | Foundations | Trace required, optional and embedded inputs and evidence states from RFC 0001 to one implemented operation. |
+| 8 | [#9 · Data acquisition](https://github.com/polisplexity/urban-mcp/issues/9) | Foundations | Check source versions, licence, access, quotas, fallback and missing inputs against a real asset. Flag unverified service availability. |
+| 9 | [#3 · Reference assets](https://github.com/polisplexity/urban-mcp/issues/3) | SUMO Hello | Check all six pinned assets, hashes, relative paths and rights. Keep the synthetic example separate from municipal demand. |
+| 10 | [#4 · Native input binding](https://github.com/polisplexity/urban-mcp/issues/4) | SUMO Hello | After #3, map the network, routes and configuration to the actual server schema, including seed and clock. |
+| 11 | [#5 · Native baseline](https://github.com/polisplexity/urban-mcp/issues/5) | SUMO Hello | After #4, run the pinned example in isolation. Record repeatability, resource limits, failure and cleanup. |
+| 12 | [#6 · MCP comparison](https://github.com/polisplexity/urban-mcp/issues/6) | SUMO Hello | After #5, compare the same inputs, errors and shutdown behavior through the upstream server. |
+| 13 | [#7 · Independent agent exercise](https://github.com/polisplexity/urban-mcp/issues/7) | SUMO Hello | After #6, prepare complete and invalid cases. A separate host must demonstrate recovery or a precise blocker. |
+| 14 | [#29 · GIS and geoprocessing](https://github.com/polisplexity/urban-mcp/issues/29) | Existing cases | Compare a district point count with an independent spatial predicate and account for ambiguous boundary points. |
+| 15 | [#25 · Pedestrians and crowds](https://github.com/polisplexity/urban-mcp/issues/25) | Existing cases | Compare walking-network reachability and pedestrian-flow requirements. Identify observations needed for a flow claim. |
+| 16 | [#23 · Mobility and transport](https://github.com/polisplexity/urban-mcp/issues/23) | Existing cases | Map one corridor comparison to existing SUMO evidence, preserving demand, missing arrivals and teleport exclusions. |
+| 17 | [#10 · Drainage and flooding](https://github.com/polisplexity/urban-mcp/issues/10) | Existing cases | Compare one overflow operation with the two SWMM reports and identify what a flood-extent study would require. |
+| 18 | [#17 · Urban ecology](https://github.com/polisplexity/urban-mcp/issues/17) | Existing cases | Review a vegetation-share operation with a valid-land denominator, water, missing data and dates. |
+| 19 | [#20 · Existing urban MCP servers](https://github.com/polisplexity/urban-mcp/issues/20) | Spatial data | Compare native bindings and available servers for one existing operation, including reuse rights and tool coverage. |
+| 20 | [#12 · Discovery catalogues](https://github.com/polisplexity/urban-mcp/issues/12) | Spatial data | Trace a catalogue record to one versioned, licensed asset and a useful failure when the record is insufficient. |
+| 21 | [#30 · Geospatial services](https://github.com/polisplexity/urban-mcp/issues/30) | Spatial data | Check one service query for CRS, paging, completeness, versioning and a reproducible local snapshot. |
+| 22 | [#24 · Earth observation](https://github.com/polisplexity/urban-mcp/issues/24) | Spatial data | Compare two approaches to extracting one land-cover class, documenting grid, resolution, resampling and NoData. |
+| 23 | [#22 · Urban morphology](https://github.com/polisplexity/urban-mcp/issues/22) | Spatial data | Specify a block-level metric with geometry repair, metric units, denominator and an edge case. |
+| 24 | [#15 · Land use and development](https://github.com/polisplexity/urban-mcp/issues/15) | Spatial data | Trace one land-use classification to dated observations, class mapping and a bounded comparison. |
+| 25 | [#32 · Mapping and 3D visualisation](https://github.com/polisplexity/urban-mcp/issues/32) | Spatial data | Compare two map export paths for a municipal result, with units, attribution and an auditable legend. |
+| 26 | [#13 · Urban climate](https://github.com/polisplexity/urban-mcp/issues/13) | Further studies | Define one temperature comparison with observation time, station or raster coverage and uncertainty. |
+| 27 | [#27 · Risk and resilience](https://github.com/polisplexity/urban-mcp/issues/27) | Further studies | Specify one exposure overlay with hazard date, denominator and unobserved areas. |
+| 28 | [#18 · Buildings and energy](https://github.com/polisplexity/urban-mcp/issues/18) | Further studies | Identify geometry, weather, schedules and missing building inputs for one energy operation. |
+| 29 | [#26 · Electric networks](https://github.com/polisplexity/urban-mcp/issues/26) | Further studies | Compare two bindings for one load summary and document required operator data and units. |
+| 30 | [#28 · Environmental noise](https://github.com/polisplexity/urban-mcp/issues/28) | Further studies | Separate monitored levels and model inputs for one time-bounded noise metric. |
+| 31 | [#14 · Urban context and IoT](https://github.com/polisplexity/urban-mcp/issues/14) | Further studies | Check one observation series for unit, sensor identity, clock alignment and gaps. |
+| 32 | [#31 · Social simulation](https://github.com/polisplexity/urban-mcp/issues/31) | Further studies | Compare two approaches to one aggregate behavior experiment and state which assumptions need observation. |
+| 33 | [#16 · Participatory design](https://github.com/polisplexity/urban-mcp/issues/16) | Further studies | Define one aggregate consultation measure with consent, coverage and representativeness limits. |
+| 34 | [#19 · LiDAR and point clouds](https://github.com/polisplexity/urban-mcp/issues/19) | Further studies | Check a height statistic against point classes, vertical datum, coverage and a small reference sample. |
+| 35 | [#21 · 3D city models](https://github.com/polisplexity/urban-mcp/issues/21) | Further studies | Compare one building conversion using explicit source rights, level of detail, CRS and geometry checks. |
+| 36 | [#11 · BIM and CAD](https://github.com/polisplexity/urban-mcp/issues/11) | Further studies | Trace one publicly reusable building element to an urban geometry operation with explicit scale, identity and conversion loss. |
+
 ## Historical planning backlog
 
 Current implementation is on `main`: [Helsinki inventory](../cases/helsinki-service-inventory/README.md), [two-city walking diagnostics](../cases/two-city-walking/issue-39.md), [Helsinki/Amsterdam historical vegetation](../cases/two-city-vegetation/README.md), [Bologna/Ingolstadt historical SUMO](../cases/two-city-sumo/README.md) and [Odense/Utrecht historical SWMM](../cases/two-city-swmm/README.md). Vegetation [issue #35](https://github.com/polisplexity/urban-mcp/issues/35) was closed by merged [PR #42](https://github.com/polisplexity/urban-mcp/pull/42). The original planning text below is historical; use the [master](../MASTER_TEST_RECORD.md) and exact case evidence for current readiness. Independent-person qualification remains pending.

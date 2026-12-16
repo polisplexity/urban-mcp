@@ -51,6 +51,32 @@ normalize line endings to LF; original source bytes remain hash-preserved.
 The time window,
 hourly volume forcing and one-thread setting are explicit transformations.
 
+## Read a paired result
+
+Start with `quality.json` and `rainfall.csv` for the model, event, units,
+transformations and source hashes. Use the two returned run IDs in baseline
+and capacity75 order. Keep each run's `binding.json`, `summary.json`,
+`nodes.csv` and `outfalls.csv` together. The comparison is stored with the
+capacity75 run. Its rows preserve every source node ID.
+
+Read `listed_flooding` and `flood_volume_m3` together. A listed zero records
+overflow below the printed precision. An unlisted zero means that the node
+has no row in the flooding table. The EPA table prints million litres to
+three decimal places, equivalent to 1 m³ increments (±0.5 m³ per displayed
+volume). A change from 9 to 10 m³ counts as a new crossing. A node at
+10 m³ in both runs already met the threshold. Compare the sum of displayed
+node volumes and the system loss separately because ponding, re-entry and
+rounding can affect them differently.
+
+The [comparison](../../urban_mcp_swmm/engine.py) checks run and scenario
+identities, matching quality records, SI/CMS units, the threshold, both CSV
+receipts, node IDs, counts and reported node totals before writing a pair.
+Runoff and routing balances captured after simulation end and before close
+must agree with the printed percentages within 0.00051 percentage points.
+This tolerance accounts for displayed precision. It provides no criterion
+for accepting the hydraulic model. If a check fails, retain the failed
+material and reproduce the affected run in a fresh workspace.
+
 ## Docker reproduction
 
 Use Linux Docker Engine/Compose or Docker Desktop with a Linux environment.
@@ -84,10 +110,13 @@ versioned receipts remain in the data mount. `evidence/<city>/latest.json`
 points to the latest test without erasing failed attempts. Odense can take
 several minutes; each native batch has a 300 s budget and MCP calls 360 s.
 
-Expected deterministic coverage is 12 synthetic regressions, 22 unchanged
-original tests, seven isolated original-method probes, and 176/160 city checks
-for Odense/Utrecht. Probe scope is explained in the [code audit](upstream-audit.md);
-these are not executions of complete alternative MCP servers.
+The [December local replay](evidence/local-replay-20261216.json) covers 15
+synthetic regressions, 22 unchanged original tests, seven isolated original
+methods and 181/165 city checks for Odense/Utrecht. The [November integration
+record](../../docs/integration/2026-11-11-swmm-main.json) preserves the earlier
+176/160 checks and source hashes. The [code audit](upstream-audit.md) describes
+the limits of the isolated probes. Full alternative servers were outside
+their scope.
 
 For individual native runs use new immutable run IDs:
 

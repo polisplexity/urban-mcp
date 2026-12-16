@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
+import csv
+import io
 import json
 import math
 import os
@@ -84,7 +87,48 @@ async def run():
                 result["quality"].pop("prepared_assets", None)
                 return result
             record("municipal native/MCP results identical", semantic(summary) == semantic(native))
-            await invoke("read_case_artifact", {"run_id": "protocol-library", "name": "district_inventory.csv"})
+            # Count prepared point IDs independently of the inventory groupby. A
+            # point without a unique district belongs only to the selected total.
+            prepared = root / "prepared"
+            points = [f["properties"] for f in json.loads((prepared / "units.geojson").read_text(encoding="utf-8"))["features"]]
+            districts = gpd.read_file(prepared / "districts.geojson")
+            population = dict(zip(districts.district_id, districts.population_2025))
+            rejected = json.loads((prepared / "rejected.json").read_text(encoding="utf-8"))
+            record("registry and 2025 population reconciliation", (
+                len(points) == quality["valid_point_units"]
+                and len(rejected) == quality["rejected_units"]
+                and len(points) + len(rejected) == quality["registry_units"]
+                and sum(not p.get("district_id") for p in points) == quality["unmatched_point_units"]
+                and len(population) == quality["districts"]
+                and sum(population.values()) == quality["district_population_sum"]
+                and sum(population.values()) + quality["population_not_in_district_rows"] == quality["municipality_population_2025"]
+            ))
+            for label, ids in [("library", exact), ("health", [703]), ("all", [])]:
+                run_id = "protocol-" + label
+                result = summary if label == "library" else await invoke("inventory_by_district", {"service_ids": ids, "run_id": run_id})
+                artifact = await invoke("read_case_artifact", {"run_id": run_id, "name": "district_inventory.csv"})
+                rows = list(csv.DictReader(io.StringIO(artifact["content"])))
+                categories = set(map(str, ids))
+                selected = {p["unit_id"]: p.get("district_id") or "" for p in points
+                            if not categories or categories.intersection((p.get("service_ids") or "").split(","))}
+                counts = Counter(selected.values())
+                unassigned = counts.pop("", 0)
+                expected_rows = {
+                    key: (residents, counts[key], f"{counts[key] / residents * 10000:.6f}" if residents else "")
+                    for key, residents in population.items()
+                }
+                observed_rows = {
+                    r["district_id"]: (int(r["population_2025"]), int(r["registered_units"]), r["units_per_10000_residents"])
+                    for r in rows
+                }
+                expected = {"selected_point_units": len(selected), "assigned_point_units": sum(counts.values()),
+                            "unmatched_point_units": unassigned, "districts_with_zero_registered_units": sorted(population.keys() - counts.keys())}
+                record(label + " / district rows, rates and unmatched points", (
+                    result["selected_service_ids"] == ids and result["population_year"] == 2025
+                    and all(result[key] == value for key, value in expected.items())
+                    and counts.keys() <= population.keys() and len(rows) == len(population)
+                    and observed_rows == expected_rows
+                ), expected)
             await invoke("inventory_by_district", {"service_ids": [999999999], "run_id": "invalid"}, expected_error=True, expected_message="unknown IDs")
             await invoke("read_case_artifact", {"run_id": "../outside"}, expected_error=True, expected_message="run_id")
             await invoke("service_catalog", {"limit": 1000}, expected_error=True, expected_message="limit")

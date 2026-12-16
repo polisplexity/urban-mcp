@@ -7,7 +7,9 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import sys
+from tempfile import TemporaryDirectory
 import time
 from uuid import uuid4
 
@@ -26,6 +28,94 @@ def payload(result):
     if value is None:
         value = json.loads(next(c.text for c in result.content if hasattr(c, "text")))
     return value["result"] if isinstance(value, dict) and set(value) == {"result"} else value
+
+
+def check_report(check, text, before, after, destinations):
+    """Reconstruct the displayed OSM school rows directly from the two CSV exports."""
+    unknown = {d["feature_id"] for d in destinations if d["access"] == "unknown"}
+
+    def library(row):
+        key = row["destination_id"]
+        return (key or "—") + (" ?" if key in unknown else "")
+
+    def distance(row):
+        return f"{float(row['total_m']):.2f}" if row["total_m"] else "—"
+
+    def state(row):
+        if row["status"] != "routed":
+            return row["status"].replace("_", " ")
+        return "within" if row["within_threshold"] == "True" else "outside"
+
+    expected = []
+    for key, a in before.items():
+        if after is None:
+            expected.append([key, library(a), distance(a), state(a)])
+        else:
+            b = after[key]
+            delta = float(b["total_m"]) - float(a["total_m"]) if a["total_m"] and b["total_m"] else None
+            extra = "—" if delta is None else f"{max(0, delta):.2f}"
+            expected.append([key, distance(a), distance(b), extra, library(a), library(b), state(a) + " → " + state(b)])
+    ledger = text.partition("## School records")[2].split("## Scope and sources")[0]
+    actual = [line[2:-2].split(" | ") for line in ledger.splitlines() if line.startswith("| ")][2:]
+    check("report school IDs, states, distances and library access agree with CSV and input tags",
+          sorted(actual) == sorted(expected) and "no independent field verification" in text
+          and f"{len(unknown)} of {len(destinations)} eligible library objects" in text,
+          {"school_rows": len(actual), "closure": after is not None, "unknown_access": len(unknown)})
+
+
+def check_closure_coverage(check, before, after, comparison):
+    """Use CSV origin sets as the oracle, including when a closure disconnects a route."""
+    schools = comparison["schools"]
+    same_origins = before.keys() == after.keys() and sorted(r["origin_id"] for r in schools) == sorted(before)
+    check("comparison preserves each origin exactly once", same_origins)
+    if not same_origins:
+        return
+    covered_before = {k for k, r in before.items() if r["within_threshold"] == "True"}
+    covered_after = {k for k, r in after.items() if r["within_threshold"] == "True"}
+    isolated_before = {k for k, r in before.items() if r["status"] == "unreachable"}
+    isolated_after = {k for k, r in after.items() if r["status"] == "unreachable"}
+    crossed = {k for k, r in before.items() if r["status"] == after[k]["status"] == "routed"
+               and r["within_threshold"] != after[k]["within_threshold"]}
+    disconnected = isolated_after - isolated_before
+    lost = covered_before - covered_after
+    check("closure cannot increase threshold coverage", covered_after <= covered_before)
+    still_isolated = [r["origin_id"] for r in schools if r["threshold_transition"] == "unreachable_to_unreachable"]
+    check("unchanged unreachable objects remain explicit",
+          isolated_before <= isolated_after and sorted(isolated_before) == sorted(still_isolated))
+    check("finite threshold crossings match CSV IDs", comparison["crossed_threshold_origin_ids"] == sorted(crossed))
+    check("newly unreachable origins match CSV IDs", comparison["newly_unreachable_origin_ids"] == sorted(disconnected))
+    # An origin outside the threshold can lose its route without losing coverage.
+    check("coverage losses equal finite crossings plus previously covered disconnections",
+          comparison["left_threshold_coverage_origin_ids"] == sorted(lost)
+          and lost == crossed | (covered_before & disconnected)
+          and comparison["within_before"] == len(covered_before)
+          and comparison["within_after"] == len(covered_after)
+          and comparison["within_before"] - comparison["within_after"] == len(lost))
+
+
+# These exact IDs and effects are observations of the November snapshots only.
+REFERENCE_CASES = {
+    "helsinki": {"crossings": ["node/8862204483", "node/8862204485", "way/1038696462",
+                                "way/38192458", "way/592362656"],
+                 "affected": 11, "route_origin": "node/1017984829"},
+    "amsterdam": {"crossings": [], "affected": 5, "route_origin": "node/2741066971"},
+}
+
+
+def check_reference_closure(check, city, comparison, result_dir):
+    reference = REFERENCE_CASES[city]
+    check("pinned two-city threshold-identity regression",
+          comparison["crossed_threshold_origin_ids"] == reference["crossings"], reference["crossings"])
+    check("pinned affected and disconnected counts", comparison["affected_count"] == reference["affected"]
+          and comparison["transition_counts"].get("unreachable_to_unreachable") == 2
+          and not comparison["newly_unreachable_origin_ids"])
+    if city == "helsinki":
+        indexed = {r["origin_id"]: r for r in comparison["schools"]}
+        check("large detour remains within while smaller detour crosses", not indexed["way/37295003"]["crossed_threshold"] and indexed["way/592362656"]["crossed_threshold"] and indexed["way/37295003"]["extra_distance_m"] > indexed["way/592362656"]["extra_distance_m"])
+    for label, run_key in [("baseline", "baseline_id"), ("closure", "scenario_id")]:
+        check(f"{label} CSV is unchanged from the first admitted experiment",
+              data.sha(result_dir / comparison[run_key] / "accessibility.csv") ==
+              data.sha(data.CASE / "evidence" / city / f"{label}.csv"))
 
 
 async def run(city):
@@ -93,24 +183,18 @@ async def run(city):
                     "total_m_before": float(a["total_m"]) if a["total_m"] else None, "total_m_after": float(b["total_m"]) if b["total_m"] else None,
                     "within_before": a["within_threshold"] == "True", "within_after": b["within_threshold"] == "True",
                     "crossed_threshold": a["status"] == b["status"] == "routed" and a["within_threshold"] != b["within_threshold"],
+                    "left_threshold_coverage": a["within_threshold"] == "True" and b["within_threshold"] == "False",
+                    "gained_threshold_coverage": a["within_threshold"] == "False" and b["within_threshold"] == "True",
+                    "lost_reachability": a["status"] == "routed" and b["status"] == "unreachable",
                     "threshold_transition": state(a) + "_to_" + state(b), "baseline_route_uses_closed_link": uses_before,
                     "scenario_route_uses_closed_link": uses_after, "destination_changed": a["destination_id"] != b["destination_id"]}
         if any(school[k] != v for k, v in expected.items()):
             row_errors.append(key)
     check("every explicit school state and membership matches independent CSV/keyed-route join", not row_errors and len(native_comparison["schools"]) == len(rows), row_errors)
-    expected_crossings = sorted(k for k, r in baseline_rows.items() if r["status"] == scenario_rows[k]["status"] == "routed" and r["within_threshold"] != scenario_rows[k]["within_threshold"])
-    check("crossing IDs and count match actual row booleans", expected_crossings == native_comparison["crossed_threshold_origin_ids"] and len(expected_crossings) == native["within_threshold"] - native_scenario["within_threshold"])
-    check("unchanged unreachable objects remain explicit", sum(r["threshold_transition"] == "unreachable_to_unreachable" for r in native_comparison["schools"]) == native["unreachable"] > 0)
+    check_closure_coverage(check, baseline_rows, scenario_rows, native_comparison)
     check("every scenario path avoids the declared closure", not native_comparison["scenario_routes_using_closed_link_origin_ids"])
-    expected_ids = ["node/8862204483", "node/8862204485", "way/1038696462", "way/38192458", "way/592362656"] if city == "helsinki" else []
-    check("pinned two-city threshold-identity regression", native_comparison["crossed_threshold_origin_ids"] == expected_ids, expected_ids)
-    if city == "helsinki":
-        indexed = {r["origin_id"]: r for r in native_comparison["schools"]}
-        check("large detour remains within while smaller detour crosses", not indexed["way/37295003"]["crossed_threshold"] and indexed["way/592362656"]["crossed_threshold"] and indexed["way/37295003"]["extra_distance_m"] > indexed["way/592362656"]["extra_distance_m"])
-    check("baseline CSV is unchanged from the first admitted experiment", data.sha(result_dir / native["run_id"] / "accessibility.csv") == data.sha(data.CASE / "evidence" / city / "baseline.csv"))
-    check("closure CSV is unchanged from the first admitted experiment", data.sha(result_dir / native_scenario["run_id"] / "accessibility.csv") == data.sha(data.CASE / "evidence" / city / "closure.csv"))
-    check("real-city closure produces a measurable detour or reachability loss", native_comparison["affected_count"] > 0, native_comparison)
-    check("closure cannot increase threshold coverage", native_scenario["within_threshold"] <= native["within_threshold"])
+    if city in REFERENCE_CASES:
+        check_reference_closure(check, city, native_comparison, result_dir)
 
     # A deliberately synthetic regression separates keyed-edge accounting from
     # the city evidence: key 0 is longer and key 7 is the shortest parallel edge.
@@ -175,14 +259,52 @@ async def run(city):
             check("route export pagination is bounded and agrees with native bytes", len(routes_remote["text"]) == 100 and routes_remote["next_offset"] == 100 and routes_remote["sha256"] == data.sha(data.root() / "results" / city / native["run_id"] / "routes.geojson"))
             scenario = await invoke("walking_accessibility", {"city": city, "run_id": prefix + "-mcp-scenario", "closures": [link]})
             check("native/MCP closure summaries identical", semantic(scenario) == semantic(native_scenario))
+            for source, observed in [(native, baseline), (native_scenario, scenario)]:
+                report = await invoke("walking_read_artifact", {"city": city, "run_id": observed["run_id"], "name": "report.md"})
+                original = (result_dir / source["run_id"] / "report.md").read_text(encoding="utf-8")
+                pages = [report["text"]]
+                while report["next_offset"] is not None:
+                    report = await invoke("walking_read_artifact", {"city": city, "run_id": observed["run_id"],
+                                          "name": "report.md", "offset": report["next_offset"]})
+                    pages.append(report["text"])
+                complete = "".join(pages)
+                check("native/MCP reports identify the scenario", complete == original
+                      and engine.scenario_label(source) in original
+                      and all(label in original for label in engine.link_labels(source)))
+                check_report(check, complete, baseline_rows, scenario_rows if source["closures"] else None, destinations)
+            custom = await invoke("walking_accessibility", {"city": city, "run_id": prefix + "-custom",
+                                                             "threshold_m": 800, "speed_kph": 3})
+            report = await invoke("walking_read_artifact", {"city": city, "run_id": custom["run_id"], "name": "report.md"})
+            check("custom distance and speed replace defaults", "800 m" in report["text"] and "3 km/h" in report["text"]
+                  and "1200 m" not in report["text"] and "4.8 km/h" not in report["text"])
+            await invoke("walking_render_map", {"city": city, "run_id": scenario["run_id"]})
             comparison = await invoke("walking_compare", {"city": city, "baseline_id": baseline["run_id"], "scenario_id": scenario["run_id"]})
             check("native/MCP detour lists identical", comparison["affected_origins"] == native_comparison["affected_origins"])
             check("native/MCP complete school/route diagnostics identical", {k: v for k, v in comparison.items() if k not in {"baseline_id", "scenario_id"}} == {k: v for k, v in native_comparison.items() if k not in {"baseline_id", "scenario_id"}})
+            # A consistent-looking aggregate can still disagree with every source file.
+            # Keep the real run intact and test the protocol against a disposable copy.
+            with TemporaryDirectory(dir=result_dir, prefix="bad-summary-") as temporary:
+                altered = Path(temporary)
+                for name in ("accessibility.csv", "routes.geojson"):
+                    shutil.copyfile(result_dir / scenario["run_id"] / name, altered / name)
+                false_count = 0 if scenario["within_threshold"] else 1
+                data.dump(altered / "summary.json", dict(scenario, run_id=altered.name,
+                          within_threshold=false_count, outside_threshold=scenario["routed_count"] - false_count,
+                          within_share_of_all_origins=false_count / scenario["origin_count"]))
+                await invoke("walking_compare", {"city": city, "baseline_id": baseline["run_id"],
+                             "scenario_id": altered.name}, error="after summary: within_threshold")
+                await invoke("walking_render_map", {"city": city, "run_id": altered.name}, error="after summary: within_threshold")
+                check("contradictory summary produces no map", not (altered / "map.png").exists())
             routed_row = next(r for r in rows if r["status"] == "routed" and float(r["network_m"]) > 0)
             alternatives = await invoke("walking_route", {"city": city, "origin_id": routed_row["origin_id"], "destination_id": routed_row["destination_id"], "k": 2})
-            check("alternative paths have nondecreasing correct keyed costs", len(alternatives["paths"]) == 2 and alternatives["paths"][0]["network_m"] <= alternatives["paths"][1]["network_m"] and all(math.isclose(p["network_m"], sum(e["length_m"] for e in p["edges"]), abs_tol=1e-6, rel_tol=0) for p in alternatives["paths"]))
+            costs = [p["network_m"] for p in alternatives["paths"]]
+            check("alternative paths have nondecreasing correct keyed costs",
+                  (len(costs) == 2 if city in REFERENCE_CASES else 1 <= len(costs) <= 2)
+                  and costs == sorted(costs)
+                  and all(math.isclose(p["network_m"], sum(e["length_m"] for e in p["edges"]), abs_tol=1e-6, rel_tol=0)
+                          for p in alternatives["paths"]))
             check("single-route total matches municipal CSV", math.isclose(alternatives["paths"][0]["total_m"], float(routed_row["total_m"]), abs_tol=1e-6, rel_tol=0))
-            diagnostic_origin = "node/1017984829" if city == "helsinki" else "node/2741066971"
+            diagnostic_origin = REFERENCE_CASES.get(city, {}).get("route_origin", routed_row["origin_id"])
             diagnostic_args = {"city": city, "origin_id": diagnostic_origin, "destination_id": baseline_rows[diagnostic_origin]["destination_id"], "k": 2, "closed_links": [link]}
             diagnostic_routes = await invoke("walking_route", diagnostic_args)
             native_routes = engine.route(**diagnostic_args)
@@ -192,10 +314,11 @@ async def run(city):
                 used = [e for e in path["edges"] if {e["u"], e["v"]} == {link["u"], link["v"]}]
                 membership_ok = membership_ok and path["uses_closed_link"] == bool(used) and path["closed_edges_used"] == used and path["avoids_all_declared_closed_links"] == (not used)
             check("closed-link annotations agree with exact keyed edges", membership_ok)
-            check("both regression alternatives use the closed link", len(diagnostic_routes["paths"]) == 2 and all(p["uses_closed_link"] for p in diagnostic_routes["paths"]) and diagnostic_routes["path_ranks_avoiding_declared_closed_links"] == [])
-            p, q = diagnostic_routes["paths"]
-            shared = {(e["u"], e["v"], e["key"]) for e in p["edges"]} & {(e["u"], e["v"], e["key"]) for e in q["edges"]}
-            check("overlap counts are backed by independently intersected keyed edges", diagnostic_routes["path_overlap"][0]["shared_directed_keyed_edge_count"] == len(shared) > 0 and not diagnostic_routes["path_overlap"][0]["physical_link_disjoint"])
+            if city in REFERENCE_CASES:
+                check("both regression alternatives use the closed link", len(diagnostic_routes["paths"]) == 2 and all(p["uses_closed_link"] for p in diagnostic_routes["paths"]) and diagnostic_routes["path_ranks_avoiding_declared_closed_links"] == [])
+                p, q = diagnostic_routes["paths"]
+                shared = {(e["u"], e["v"], e["key"]) for e in p["edges"]} & {(e["u"], e["v"], e["key"]) for e in q["edges"]}
+                check("overlap counts are backed by independently intersected keyed edges", diagnostic_routes["path_overlap"][0]["shared_directed_keyed_edge_count"] == len(shared) > 0 and not diagnostic_routes["path_overlap"][0]["physical_link_disjoint"])
             reversed_links = await invoke("walking_route", {**diagnostic_args, "closed_links": [{"u": link["v"], "v": link["u"]}]})
             check("reversing closure-pair orientation preserves diagnostics", reversed_links == diagnostic_routes)
             iso = await invoke("walking_isochrone", position)

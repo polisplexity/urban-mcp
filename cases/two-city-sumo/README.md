@@ -73,9 +73,29 @@ compares native/MCP summaries, CSVs and PNG bytes. It exercises all 13 tools,
 all resource/prompt families, deliberate rejection boundaries and owned
 process cleanup. Logs and immutable per-run artifacts remain under the data
 mount; `evidence/<city>/latest.json` points to the latest suite. Full Ingolstadt
-checks can take approximately 15 minutes. Each native batch has a 300 s
-process budget; each MCP call a 420 s test budget. Slow hosts can fail honestly;
-do not replace a timeout with success or remove problematic vehicles.
+checks can take 15 minutes or longer. By default each native batch has a
+300 s process budget and each MCP call a 420 s test budget. A timeout is a
+failed attempt. Preserve the failure receipt and exclude all partial outputs.
+
+On a slower machine, prepare a **fresh** workspace with the same locked
+inputs. This command opts in to a longer wait for that test process.
+
+```sh
+docker compose --profile sumo run --rm -e URBAN_MCP_SUMO_EXTENDED_REPLAY=1 sumo test --city ingolstadt
+```
+
+This setting raises the native batch limit to 600 s and the suite's
+`run_sumo_scenario` call limit to 720 s. Other tool calls retain 420 s.
+The receipt records both scenario limits. Only the literal value `1` selects
+the extended limits. The model clock, demand, step, seed and exclusion rules
+stay fixed. External host timeouts are unchanged. Report completion under
+the extended budget separately from the default result.
+
+The [December local replay](evidence/local-replay-20261216.json) records the
+executing code, process limits and hashes for each city. It keeps the
+[November native and host evidence](evidence/README.md) tied to the earlier
+revision. Two standard-budget Ingolstadt attempts timed out before the
+extended replay completed. Bologna completed under the default limits.
 
 Native services have no network; the acquisition and MCP services have a
 bridge for the exact public source fetches. No host port is published. The
@@ -92,6 +112,37 @@ docker compose --profile sumo run --rm sumo run --city bologna --run-id my-works
 
 The same operations are available through MCP, including comparison, map and
 full artifact paging. Run IDs are immutable; a repeat must use a new ID.
+
+## Read the scenario and paired reports
+
+Each completed simulation writes `report.md` in its own results directory.
+Check the seed, departure window, horizon and scheduled counts before reading
+the means. The first row covers all scheduled vehicles. The corridor row covers
+vehicles whose published route includes the target edge in the evaluation
+window. Vehicles still on the network and vehicles awaiting insertion occupy
+different columns. The means use only that scenario's corridor arrivals.
+
+After `compare_sumo_runs`, read `comparison.md` in the **works** directory
+alongside `comparison.json` and `comparison.csv`. For example, call
+`read_sumo_artifact` with the city, the works run ID and `name="comparison.md"`.
+Follow `next_offset` until it is null. Each row in the CSV represents one
+scheduled corridor vehicle. Exclude pairs lacking two completed trips first.
+Among completed pairs, exclude any with a teleport warning in either run.
+The remaining pairs supply the same denominator for each mean change.
+Scheduled departure to arrival includes insertion delay plus time on the
+network. An increase of exactly 30 seconds stays outside the strict count.
+An excluded pair has blank changes and a blank threshold result.
+
+The [comparison code](../../urban_mcp_sumo/engine.py) rejects duplicate IDs,
+changed scheduled departures, inconsistent arrival or insertion times,
+unrecognized teleport flags and discrepancies with the summary counts.
+The [synthetic regressions](../../urban_mcp_sumo/test_contracts.py) exercise
+invalid rows separately from the [published model results](findings.md).
+The reports distinguish model-wide events from individual corridor vehicles.
+In Ingolstadt each run reports 577 signal-program warnings, 20 teleport events
+and two simulated collisions. One completed corridor pair is excluded for a
+teleport. These diagnostics require model review. Neither scenario provides
+fresh calibration or a current forecast.
 
 ## Reharvest original publishers
 

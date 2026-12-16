@@ -1,10 +1,12 @@
 """Synthetic boundary regressions, separate from municipal/solver evidence."""
+import csv
 import datetime as dt
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 import multiprocessing as mp
 import os
@@ -54,10 +56,73 @@ class Contracts(unittest.TestCase):
 
     def test_dmi_invalid_missing_negative_and_nonfinite_rejected(self):
         start=dt.datetime(2018,8,1,tzinfo=dt.timezone.utc)
-        for value,valid in [(None,True),(-1,True),(1,False)]:
+        for value,valid in [(None,True),(-1,True),(1,False),(True,True)]:
             with self.subTest(value=value,valid=valid):
                 self.write_dmi([dmi(start,value,valid)])
                 with self.assertRaises(ValueError):engine.observations('odense',self.folder)
+        for value in (float('inf'),float('nan')):
+            with self.subTest(value=value):
+                (self.folder/'rainfall.json').write_text(json.dumps({'features':[dmi(start,value)]}))
+                with self.assertRaisesRegex(ValueError,'invalid DMI'):engine.observations('odense',self.folder)
+
+    def synthetic_run(self,scenario,rows):
+        rid=('a' if scenario=='baseline' else 'b')*32
+        path=self.folder/'municipal'/rid
+        path.mkdir(parents=True,exist_ok=True)
+        with (path/'nodes.csv').open('w',newline='') as stream:
+            writer=csv.writer(stream)
+            writer.writerow(['node_id','listed_flooding','flood_volume_m3'])
+            writer.writerows(rows)
+        (path/'outfalls.csv').write_text('outfall_id,maximum_flow_m3_s,total_volume_m3\n')
+        native=dict(run_id=rid,system_units='SI',flow_units='CMS',counts={'nodes':len(rows)},
+                    flow_routing_error=.32294,runoff_error=-.00267)
+        data.dump(path/'binding.json',dict(city='odense',scenario=scenario,run_id=rid,original_result=native))
+        quality=dict(city='odense',target={'conduit_id':'synthetic'},flow_units='CMS',
+                     node_volume_threshold_m3=10,flood_volume_report_resolution_m3=1,
+                     forecast_admitted=False,calibration_revalidated=False,product_qualified=False)
+        receipts={f:{'bytes':(path/f).stat().st_size,'sha256':data.sha(path/f)} for f in ['nodes.csv','outfalls.csv']}
+        summary=dict(city='odense',scenario=scenario,nodes=len(rows),quality=quality,artifacts=receipts,
+                     listed_flooding_nodes=sum(flag is True for _,flag,_ in rows),
+                     nodes_at_or_above_10m3=sum(v>=10 for _,_,v in rows),
+                     sum_reported_node_flood_volume_m3=sum(v for _,_,v in rows),system_flooding_loss_m3=37,
+                     routing_continuity_error_percent=.323,runoff_continuity_error_percent=-.003,forecast_admitted=False)
+        data.dump(path/'summary.json',summary)
+        return rid,path
+
+    def test_inclusive_threshold_and_listed_zero_survive_comparison(self):
+        base,_=self.synthetic_run('baseline',[('a',True,9),('b',True,10),('c',True,0)])
+        changed,path=self.synthetic_run('capacity75',[('a',True,10),('b',True,9),('c',False,0)])
+        with patch.object(data,'root',return_value=self.folder):
+            result=engine.compare('odense',base,changed)
+        self.assertEqual(result['newly_at_or_above_10m3'],1)
+        self.assertEqual(result['baseline_sum_reported_node_flood_volume_m3'],19)
+        self.assertEqual(result['scenario_sum_reported_node_flood_volume_m3'],19)
+        with (path/'comparison.csv').open(newline='') as stream:
+            a,b,c=csv.DictReader(stream)
+        self.assertEqual(a['newly_at_or_above_10m3'],'True')
+        self.assertEqual(b['baseline_at_or_above_10m3'],'True')
+        self.assertEqual((c['baseline_listed_flooding'],c['scenario_listed_flooding']),('True','False'))
+
+    def test_duplicate_node_and_invalid_reported_values_are_rejected(self):
+        for rows in [[('x',True,10),('x',True,10)],[('x',True,-1)],[('x',False,5)],[('x','unknown',0)]]:
+            rid,_=self.synthetic_run('baseline',rows)
+            with self.subTest(rows=rows),patch.object(data,'root',return_value=self.folder):
+                with self.assertRaisesRegex(ValueError,'duplicate node|Invalid reported'):
+                    engine._comparison_rows('odense',rid,'baseline')
+
+    def test_contradictory_receipts_fail_before_comparison_is_written(self):
+        base,_=self.synthetic_run('baseline',[('x',True,9)])
+        for name,field,value in [('binding','flow_routing_error',0),('binding','run_id',base),
+                                 ('summary','nodes_at_or_above_10m3',0),('summary','sum_reported_node_flood_volume_m3',0),
+                                 ('summary','listed_flooding_nodes',0),('summary','forecast_admitted',True)]:
+            changed,path=self.synthetic_run('capacity75',[('x',True,10)])
+            file=path/(name+'.json')
+            doc=json.loads(file.read_text())
+            doc.get('original_result',doc)[field]=value
+            data.dump(file,doc)
+            with self.subTest(field=field),patch.object(data,'root',return_value=self.folder):
+                with self.assertRaises(ValueError):engine.compare('odense',base,changed)
+                self.assertFalse((path/'comparison.csv').exists())
 
     def test_duplicate_observations_rejected(self):
         row=dmi(dt.datetime(2018,8,1,tzinfo=dt.timezone.utc));self.write_dmi([row,row])

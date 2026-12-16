@@ -1,0 +1,10 @@
+{
+  "type": "FeatureCollection",
+  "name": "synthetic-grid",
+  "features": [
+    {"type":"Feature","properties":{"element":"fixture","id":1,"amenity":"school","name":"Synthetic school A"},"geometry":{"type":"Point","coordinates":[2.992,0.01]}},
+    {"type":"Feature","properties":{"element":"fixture","id":2,"amenity":"school","name":"Synthetic school B"},"geometry":{"type":"Point","coordinates":[2.996,0.01]}},
+    {"type":"Feature","properties":{"element":"fixture","id":5,"amenity":"school","name":"Synthetic school C"},"geometry":{"type":"Point","coordinates":[3.0,0.014]}},
+    {"type":"Feature","properties":{"element":"fixture","id":3,"amenity":"library","name":"Synthetic library"},"geometry":{"type":"Point","coordinates":[3.0,0.01]}}
+  ]
+}

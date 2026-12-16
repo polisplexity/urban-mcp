@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from decimal import Decimal
 import importlib.metadata
 import json
 import math
@@ -110,9 +111,43 @@ def counts_to_metrics(counts, vegetation_classes):
     return {"total_pixels": total, "valid_pixels": valid, "nodata_pixels": counts.get(0, 0), "water_pixels": counts.get(80, 0), "valid_land_pixels": land, "vegetation_pixels": vegetation, "tree_class_pixels": counts.get(10, 0), "vegetation_share_of_valid_land": vegetation / land if land else None, "vegetation_share_of_valid_all": vegetation / valid if valid else None, "tree_class_share_of_valid_land": counts.get(10, 0) / land if land else None, "valid_fraction_of_zone_pixels": valid / total if total else None, "class_counts": {str(k): counts.get(k, 0) for k in [0, *map(int, data.recipe()["classes"])]}}
 
 
+def report_text(summary):
+    """Keep the applied threshold and the population coverage of this run visible."""
+    city = data.city_config(summary["city"])
+    spec = data.recipe()
+    # Render the same decimal fraction a reader can recover from summary.json.
+    threshold = Decimal(str(summary["threshold"]))
+    low = summary["low_vegetation_zone_count"]
+    unknown = summary["low_zones_with_unknown_population"]
+    known = low - len(unknown)
+    paragraphs = [
+        f"# {city['name']} · mapped vegetation experiment",
+        f"The vegetation share is strictly below {threshold:%} in {low} of {summary['eligible_zone_count']} "
+        f"zones with valid non-water pixels. A share equal to the threshold is excluded. "
+        f"Land cover represents {summary['landcover_year']}. The population reference date is {summary['population_date']}.",
+    ]
+    if known:
+        coverage = "the one zone" if low == 1 else f"{known} of the {low} zones"
+        paragraphs.append(f"Published population for {coverage} below the threshold "
+                          f"totals {summary['population_in_low_vegetation_zones']:,} residents.")
+    elif low:
+        paragraphs.append("No published population total is available for the zones below the threshold.")
+    if unknown:
+        paragraphs.append(f"Population is unknown for {', '.join(unknown)}. "
+                          "The zone count includes areas with missing population. The sum uses published values only.")
+    paragraphs.append("Zone totals cannot establish individual access to green space or exposure to heat.")
+    if city.get("population_note"):
+        paragraphs.append(city["population_note"])
+    default = Decimal(str(spec["exploratory_threshold"]))
+    paragraphs.append(f"## Method and limits (default threshold {default:%})")
+    paragraphs.append("\n".join("- " + limit for limit in summary["limits"]))
+    paragraphs.append(spec["landcover"]["attribution"] + ". CC-BY-4.0.")
+    return "\n\n".join(paragraphs) + "\n"
+
+
 def analyze(city, run_id, threshold=0.2):
     token(run_id)
-    if not math.isfinite(threshold) or not 0 <= threshold <= 1:
+    if isinstance(threshold, bool) or not math.isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError("threshold must be a finite fraction in 0..1")
     folder, quality, manifest = prepared(city)
     out = data.root() / "results" / city / run_id
@@ -150,8 +185,7 @@ def analyze(city, run_id, threshold=0.2):
     for name in ["vegetation_share_of_valid_land", "vegetation_share_of_valid_all", "low_vegetation"]:
         features[name] = features.zone_id.map(lambda key: rows_by_id[key][name])
     features.to_file(out / "zones.geojson", driver="GeoJSON")
-    report = f"# {data.city_config(city)['name']}: mapped vegetation experiment\n\n{len(low_rows)} of {len(eligible)} zones with valid non-water pixels are below the declared {threshold:.0%} vegetation land-share threshold. {summary['population_in_low_vegetation_zones']:,} published 2025 residents are attached to those zones; this is not population without green access or exposed to heat. Land cover represents 2021.\n\n" + "\n".join("- " + limit for limit in summary["limits"]) + "\n\n" + data.recipe()["landcover"]["attribution"] + ". CC-BY-4.0.\n"
-    (out / "report.md").write_text(report, encoding="utf-8", newline="\n")
+    (out / "report.md").write_text(report_text(summary), encoding="utf-8", newline="\n")
     return summary
 
 

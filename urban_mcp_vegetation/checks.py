@@ -80,6 +80,28 @@ async def run(city):
     for summary in [baseline, sensitivity]:
         expected_ids = sorted(r["zone_id"] for r in summary["zones"] if r["vegetation_share_of_valid_land"] is not None and r["vegetation_share_of_valid_land"] < summary["threshold"])
         check("strict threshold IDs agree with all actual row fractions / " + str(summary["threshold"]), summary["low_vegetation_zone_ids"] == expected_ids and sum(r["population"] for r in summary["zones"] if r["zone_id"] in expected_ids and r["population"] is not None) == summary["population_in_low_vegetation_zones"])
+        unknown = sorted(set(expected_ids) & set(manifest["population"]["unknown_population_zone_ids"]))
+        report = (data.root()/"results"/city/summary["run_id"]/"report.md").read_text(encoding="utf-8")
+        date = {"helsinki": "2025-12-31", "amsterdam": "2025-01-01"}[city]
+        check("report dates and population coverage / " + str(summary["threshold"]), (
+            summary["landcover_year"] == 2021 and summary["population_date"] == date
+            and "Land cover represents 2021." in report and date in report
+            and f"{len(expected_ids) - len(unknown)} of the {len(expected_ids)} zones below the threshold" in report
+            and f"totals {summary['population_in_low_vegetation_zones']:,} residents." in report
+            and summary["low_zones_with_unknown_population"] == unknown
+            and (("Population is unknown for " + ", ".join(unknown) + ".") in report if unknown
+                 else "Population is unknown for " not in report)
+        ))
+    # Prefer a zone with missing population, so eligibility cannot depend on
+    # the population column or a water-zone label.
+    probe = min((r for r in baseline["zones"] if r["valid_land_pixels"] and r["vegetation_pixels"] < r["valid_land_pixels"]),
+                key=lambda r: (r["population"] is not None, r["zone_id"]))
+    boundary = probe["vegetation_pixels"] / probe["valid_land_pixels"]
+    equal = engine.analyze(city, prefix+"-equal", boundary)
+    above = engine.analyze(city, prefix+"-above", math.nextafter(boundary, 1))
+    check("equality excluded and next higher threshold includes the same land share",
+          probe["zone_id"] not in equal["low_vegetation_zone_ids"] and probe["zone_id"] in above["low_vegetation_zone_ids"],
+          {"zone_id": probe["zone_id"], "equal": equal["threshold"], "above": above["threshold"]})
     check("water and NoData are excluded only from declared land denominator", all(r["valid_land_pixels"] + r["water_pixels"] == r["valid_pixels"] and r["valid_pixels"] + r["nodata_pixels"] == r["total_pixels"] for r in baseline["zones"]))
     check("all-water and empty classes remain unknown rather than low", all(r["low_vegetation"] is None for r in baseline["zones"] if r["valid_land_pixels"] == 0))
     check("threshold sensitivity preserves class-count bytes", data.sha(data.root()/"results"/city/baseline["run_id"]/"class_counts.csv") == data.sha(data.root()/"results"/city/sensitivity["run_id"]/"class_counts.csv"))
@@ -122,25 +144,36 @@ async def run(city):
             check("complete bounded native/MCP baseline projection identical", semantic(remote) == semantic(public_summary(baseline)))
             check("complete bounded native/MCP sensitivity projection identical", semantic(remote_sensitivity) == semantic(public_summary(sensitivity)))
             check("primary diagnostic responses fit the tested host budget without dropping ID sets", all(len(json.dumps(value,ensure_ascii=True))<12000 and "zones" not in value and value["zone_details"]["complete_zone_count"]==baseline["zone_count"] for value in [remote,remote_sensitivity]))
-            summary_chunks, summary_offset = [], 0
-            while True:
-                page = await invoke("read_vegetation_artifact", {"city":city,"run_id":remote["run_id"],"name":"summary.json","offset":summary_offset,"limit":12000})
-                summary_chunks.append(page["text"])
-                if page["next_offset"] is None:break
-                summary_offset = page["next_offset"]
-            check("full paged MCP summary reconstructs every native zone/class record", semantic(json.loads("".join(summary_chunks))) == semantic(baseline))
+            async def read_pages(run_id, filename, limit):
+                path = data.root()/"results"/city/run_id/filename
+                digest = data.sha(path)
+                chunks, offset = [], 0
+                while True:
+                    page = await invoke("read_vegetation_artifact", {"city":city,"run_id":run_id,"name":filename,"offset":offset,"limit":limit})
+                    if page["sha256"] != digest or page["bytes"] != path.stat().st_size or not 0 < len(page["text"]) <= limit:
+                        raise AssertionError("Unexpected page for " + filename)
+                    chunks.append(page["text"])
+                    offset += len(page["text"])
+                    if page["next_offset"] is None:
+                        if offset != page["characters"]:
+                            raise AssertionError("Incomplete final page for " + filename)
+                        return "".join(chunks), digest
+                    if page["next_offset"] != offset or offset >= page["characters"]:
+                        raise AssertionError("Discontinuous pagination for " + filename)
+
+            for native, observed in [(baseline, remote), (sensitivity, remote_sensitivity)]:
+                label = str(native["threshold"])
+                text, _ = await read_pages(observed["run_id"], "summary.json", 12000)
+                check("full paged MCP summary reconstructs every native zone/class record / " + label,
+                      semantic(json.loads(text)) == semantic(native))
+                for filename in ["zone_metrics.csv", "class_counts.csv", "report.md"]:
+                    text, digest = await read_pages(observed["run_id"], filename, 2000)
+                    native_path = data.root()/"results"/city/native["run_id"]/filename
+                    check(filename + " exact native/MCP bytes and complete pagination / " + label,
+                          digest == data.sha(native_path) and text == native_path.read_text(encoding="utf-8"))
             remote_compare = await invoke("vegetation_compare", {"city":city,"baseline_id":remote["run_id"],"scenario_id":remote_sensitivity["run_id"]})
             normalize = lambda value: {k:v for k,v in value.items() if k not in {"baseline_id","scenario_id"}}
             check("native/MCP threshold comparison identical", normalize(remote_compare) == normalize(comparison))
-            for filename in ["zone_metrics.csv","class_counts.csv"]:
-                chunks, offset = [], 0
-                while True:
-                    artifact = await invoke("read_vegetation_artifact", {"city":city,"run_id":remote["run_id"],"name":filename,"offset":offset,"limit":2000})
-                    chunks.append(artifact["text"])
-                    if artifact["next_offset"] is None: break
-                    offset = artifact["next_offset"]
-                native_path = data.root()/"results"/city/baseline["run_id"]/filename
-                check(filename + " exact native/MCP bytes and complete pagination", artifact["sha256"] == data.sha(native_path) and "".join(chunks) == native_path.read_text(encoding="utf-8"))
             native_map = engine.render(city, baseline["run_id"])
             remote_map = await invoke("render_vegetation_map", {"city":city,"run_id":remote["run_id"]})
             check("native/MCP rendered map bytes identical", native_map["sha256"] == remote_map["sha256"] and remote_map["bytes"] > 10000)

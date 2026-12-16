@@ -6,6 +6,10 @@ Open infrastructure that lets any MCP-capable agent operate urban open-source to
 
 **Final-product qualification is pending.** Promotion requires a [person outside the original implementation/test team to harvest and reproduce a third city](docs/product-qualification.md), after the first two, with reviewed native/MCP and two-host evidence. Integration into `main` preserves development work; the [qualification register](registry/product-qualification.json) records final-product eligibility separately.
 
+## Review the 16 December 2026 local candidate
+
+The [review guide](docs/local-candidate-review.md) identifies the changes over `31e553e`, the clean-workspace checks and the remaining evidence gaps. The base commit alone lacks the local changes. Start a new walking study with the [input checklist](cases/two-city-walking/local-case.md) and [offline example](cases/two-city-walking/local-study.md). The example uses invented data.
+
 ## Executable cases on main
 
 - [Helsinki service inventory](cases/helsinki-service-inventory/README.md): registered public-library and health-station locations against 2025 district population; original GDAL MCP plus municipal preparation/inventory operations, with Codex/Hermes evidence.
@@ -23,9 +27,11 @@ The [Odense/Utrecht SWMM drainage-capacity case](cases/two-city-swmm/README.md)
 is available on `main` after [PR #45](https://github.com/polisplexity/urban-mcp/pull/45).
 It joins published hydraulic models with observed DMI/KNMI rain and reuses the
 original PySWMM MCP. Both cities exercise all 27 tools, eight resource families
-and the prompt, with 176/160 native/stdio checks. All four recorded hosts
-reproduce numerical artifacts; Hermes' full tasks omit live runoff and their
-prose fails review. Separate live-field probes retain those original verdicts.
+and the prompt. The November suites passed 176/160 checks. The [December
+replay](cases/two-city-swmm/evidence/local-replay-20261216.json) passed 181/165.
+All four recorded November host runs reproduce numerical artifacts. Both
+full Hermes tasks omit live runoff and their prose fails review. Separate
+live-field probes retain those original verdicts.
 Read the [findings](cases/two-city-swmm/findings.md) and master for exact scope.
 The [integration receipt](docs/integration/2026-11-11-swmm-main.json) binds
 reviewed source/evidence identities and verified `main` CI.
@@ -35,7 +41,7 @@ independent person's third-city reproduction.
 
 The [Bologna/Ingolstadt SUMO experiment](cases/two-city-sumo/README.md) is available on `main` after [PR #43](https://github.com/polisplexity/urban-mcp/pull/43). It harvests licensed historical city models, reuses original SUMO MCP functions, and compares a 30 km/h corridor works scenario with full trip/censor/teleport accounting through Docker, MCP, Codex and Hermes. See [source review](cases/two-city-sumo/upstream-audit.md), [findings](cases/two-city-sumo/findings.md) and the master for actual evidence and limits. The [integration receipt](docs/integration/2026-11-10-sumo-main.json) records source/evidence equality and CI. Native model problems and host prose verdicts remain explicit; no current forecast or final-product qualification is implied.
 
-The [two-city historical vegetation case merged in PR #42](https://github.com/polisplexity/urban-mcp/pull/42) is available on `main`. Its [guide](cases/two-city-vegetation/README.md) reuses the audited original GDAL MCP and adds eight municipal operations. Native/stdio suites pass 110/131 checks across 21 tools, 12 synthetic regressions and 69 original-server tests. All four recorded Codex/Hermes observations reproduce artifacts, full CSV pages and answer JSON. Codex Helsinki's brief passes; Codex Amsterdam exceeds the length limit; both broader Hermes briefs fail factual review. [Findings](cases/two-city-vegetation/findings.md), [verdicts](cases/two-city-vegetation/evidence/narrative-review.json), [integration receipt](docs/integration/2026-11-10-vegetation-main.json).
+The [two-city historical vegetation case merged in PR #42](https://github.com/polisplexity/urban-mcp/pull/42) is available on `main`. Its [guide](cases/two-city-vegetation/README.md) reuses the audited original GDAL MCP and adds eight municipal operations. The November suites passed 110/131 checks. In December the local suites passed 131/173 checks across 21 tools, 14 synthetic regressions and 69 original-server tests. All four recorded Codex/Hermes observations reproduce artifacts, full CSV pages and answer JSON. The Codex brief passed in Helsinki and exceeded the length limit in Amsterdam. Both broader Hermes briefs failed factual review. [Findings](cases/two-city-vegetation/findings.md), [verdicts](cases/two-city-vegetation/evidence/narrative-review.json), [integration receipt](docs/integration/2026-11-10-vegetation-main.json).
 
 Vegetation is modeled **2021** data with aggregate **2025** population, not current canopy, park access or heat exposure. The [data prerelease](https://github.com/polisplexity/urban-mcp/releases/tag/data-vegetation-20261110) preserves rights/hashes. Independent-person third-city qualification is pending; issue #41 remains the separate walking task.
 
@@ -50,7 +56,7 @@ python -m unittest discover -s tests
 
 Then follow the selected case's Docker guide above. Metadata CI is a separate stage; each executable case has real native/MCP checks. Deterministic reproduction needs no LLM account. Host tests use an existing privately authenticated agent and an independent data mount. [Client configuration](tools/client_config.py), [blind host runner](tools/run_agent_check.py), [agent runbook](docs/agents/day-zero.md).
 
-The current walking suite passes 84 checks in Helsinki and 83 in Amsterdam across all 15 tools, resource families and prompt, plus seven Docker integrity/cache regressions. All four final Codex/Hermes observations reproduce native artifacts and pass checked threshold/membership JSON fields. Codex briefs pass review; broader Hermes commentary remains qualified. See the master for exact versions, CI and useful failures. These results cover bounded study disks and mapped objects, not entire cities, pupils, wheelchair access, verified entrances, public admission or observed travel times.
+The November walking suites passed 84 checks in Helsinki and 83 in Amsterdam. The December candidate passed 100 and 99 across all 15 historical tools, resource families and prompt, plus 52 package, runtime and transfer tests. All four [archived Codex/Hermes observations](cases/two-city-walking/issue-39.md) reproduced native artifacts and passed the targeted threshold and path checks. The Codex briefs passed review. The broader Hermes commentary remains qualified. The results describe mapped objects in bounded study areas. They cannot establish pupil access, wheelchair access, verified entrances, public admission or observed travel times.
 
 A contribution joins original software/API, a justified interface delta, exact sources and rights, preparation, a municipal question, reproducible startup, native/MCP comparison and reviewed host evidence. A portal link or successful container startup is insufficient. [Contribution guide](CONTRIBUTING.md), [roadmap](docs/roadmap.md), [public tasks](docs/tasks.md), [research registry](registry/tools.json), [data matrix](docs/data/tool-data-matrix.md).
 

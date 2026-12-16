@@ -13,6 +13,39 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from urban_mcp_case import sources
 
 
+class PopulationTests(unittest.TestCase):
+    def setUp(self):
+        # Synthetic values in a different order from the area codes.
+        self.index = {f"0911{i:03d}000": 34 - i for i in range(1, 35)}
+        self.index["0910000000"] = 34
+        self.population = {
+            "id": ["Osa-alue", "Ikä", "Vuosi", "Tiedot"], "size": [35, 1, 1, 1],
+            "dimension": {"Osa-alue": {"category": {"index": self.index}}, "Vuosi": {"category": {"index": {"2025": 0}}}},
+            "value": list(range(34)) + [600],
+        }
+
+    def test_published_zero_and_residual_are_preserved(self):
+        total, districts = sources.population_counts(self.population, "2025")
+        self.assertEqual((len(districts), districts["034"], districts["001"]), (34, 0, 33))
+        self.assertEqual(total - sum(districts.values()), 39)
+
+    def test_reject_invalid_municipal_and_district_counts(self):
+        for code in ["0910000000", "0911001000"]:
+            for invalid in [None, True, False, -1, 3.5, "0"]:
+                with self.subTest(code=code, invalid=invalid):
+                    values = self.population["value"].copy()
+                    values[self.index[code]] = invalid
+                    with self.assertRaisesRegex(ValueError, "2025 population for area " + code):
+                        sources.population_counts({**self.population, "value": values}, "2025")
+
+    def test_reject_wrong_year_and_repeated_position(self):
+        with self.assertRaisesRegex(ValueError, "dimensions/year"):
+            sources.population_counts(self.population, "2024")
+        self.index["0910000000"] = 0
+        with self.assertRaisesRegex(ValueError, "one population value"):
+            sources.population_counts(self.population, "2025")
+
+
 class HarvestTests(unittest.TestCase):
     def test_duplicate_between_pages_is_rejected(self):
         pages = [(b"one", {"count": 2, "next": "https://api.hel.fi/page2", "results": [{"id": 1}]}, []), (b"two", {"count": 2, "next": None, "results": [{"id": 1}]}, [])]

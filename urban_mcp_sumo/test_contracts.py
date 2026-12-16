@@ -1,5 +1,6 @@
 """Synthetic edge-case and lifecycle regressions; not municipal observations."""
 import builtins
+import csv
 from contextlib import redirect_stdout, redirect_stderr
 import hashlib
 import io
@@ -22,11 +23,22 @@ from .compat import install_traci_stderr
 
 
 class SumoContracts(unittest.TestCase):
+    def test_extended_replay_is_explicit_and_bounded(self):
+        with patch.dict(os.environ):
+            key = "URBAN_MCP_SUMO_EXTENDED_REPLAY"
+            os.environ.pop(key, None)
+            self.assertEqual(engine.batch_budget_seconds(), 300)
+            for value in ("0", "true", "600", "99999"):
+                os.environ[key] = value
+                self.assertEqual(engine.batch_budget_seconds(), 300)
+            os.environ[key] = "1"
+            self.assertEqual(engine.batch_budget_seconds(), 600)
+
     def test_strict_scheduled_arrival_threshold_censor_and_teleport_denominators(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ,{"URBAN_MCP_DATA":temp}):
             rows=[]
             for key,state,teleported in [("equal","arrived",False),("above","arrived",False),("censored","unfinished",False),("teleported","arrived",True)]:
-                rows.append({"vehicle_id":key,"state":state,"arrival":100 if state=="arrived" else -1,"duration":80 if state=="arrived" else None,"departDelay":20 if state=="arrived" else None,"scheduled_to_arrival_s":100 if state=="arrived" else None,"teleport_warning_seen":teleported})
+                rows.append({"vehicle_id":key,"state":state,"scheduled_depart":0,"depart":20,"arrival":100 if state=="arrived" else -1,"duration":80 if state=="arrived" else None,"departDelay":20 if state=="arrived" else None,"scheduled_to_arrival_s":100 if state=="arrived" else None,"teleport_warning_seen":teleported})
             for run,scenario in [("base","baseline"),("works","works30")]:
                 folder=Path(temp)/"results/bologna"/run;folder.mkdir(parents=True)
                 output=[dict(r) for r in rows]
@@ -37,8 +49,12 @@ class SumoContracts(unittest.TestCase):
                             row["scheduled_to_arrival_s"]=row["arrival"]
                             row["duration"]+=10
                             row["departDelay"]+=20.01 if row["vehicle_id"]=="above" else 20
+                            row["depart"]=row["departDelay"]
                 engine.write_csv(folder/"cohort.csv",output)
-                data.dump(folder/"summary.json",{"city":"bologna","scenario":scenario,"input_manifest_sha256":"synthetic","implementation_sha256":"synthetic","seed":37,"begin":0,"end":200,"target_edge":{"id":"synthetic"},"corridor_cohort_states":{"arrived":3,"unfinished":1,"undeparted":0,"removed":0,"not_recorded":0},"model_quality":{"native_teleport_events":1}})
+                quality = {"native_teleport_events":1, "corridor_cohort_teleport_warning_vehicles":1,
+                           "native_collisions":0, "native_emergency_stops":0, "native_emergency_braking":0,
+                           "incompatible_signal_program_warning_count":0}
+                data.dump(folder/"summary.json",{"city":"bologna","run_id":run,"scenario":scenario,"input_manifest_sha256":"synthetic","implementation_sha256":"synthetic","seed":37,"begin":0,"end":200,"target_edge":{"id":"synthetic"},"corridor_cohort_vehicles":4,"corridor_cohort_states":{"arrived":3,"unfinished":1,"undeparted":0,"removed":0,"not_recorded":0},"model_quality":quality})
             result=engine.compare("bologna","base","works")
             self.assertEqual(result["eligible_paired_comparison"],2)
             self.assertEqual(result["excluded_censored_pairs"],1)
@@ -46,6 +62,36 @@ class SumoContracts(unittest.TestCase):
             self.assertEqual(result["increased_over_30s"],1)
             self.assertAlmostEqual(result["mean_matched_scheduled_to_arrival_delta_s"],30.005)
             self.assertEqual(result["mean_matched_in_network_duration_delta_s"],10)
+            self.assertAlmostEqual(result["mean_matched_insertion_delay_delta_s"],20.005)
+            report = (folder/"comparison.md").read_text(encoding="utf-8")
+            self.assertIn("Eligible pairs · 2", report)
+            self.assertIn("Insertion delay · 20.005000 s", report)
+            with (folder/"comparison.csv").open(newline="") as f:
+                excluded = [r for r in csv.DictReader(f) if r["eligible_paired_comparison"] == "False"]
+            self.assertEqual({r["vehicle_id"] for r in excluded}, {"censored", "teleported"})
+            for row in excluded:
+                for field in ("in_network_duration_delta_s", "insertion_delay_delta_s", "scheduled_to_arrival_delta_s", "increased_over_30s"):
+                    self.assertEqual(row[field], "")
+
+    def test_invalid_cohort_cannot_change_the_denominator_or_insertion_delay(self):
+        row = dict(vehicle_id="one", state="arrived", scheduled_depart=100, depart=105, arrival=125,
+                   duration=20, departDelay=5, scheduled_to_arrival_s=25, teleport_warning_seen=False)
+        summary = {"corridor_cohort_vehicles":1, "corridor_cohort_states":{"arrived":1},
+                   "model_quality":{"corridor_cohort_teleport_warning_vehicles":0}}
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            for changes, error in [({"departDelay":15}, "timing"), ({"scheduled_depart":0}, "timing"),
+                                   ({"arrival":"nan"}, "timing"), ({"state":"unfinished"}, "Censored"),
+                                   ({"teleport_warning_seen":"unknown"}, "flag"), ({"teleport_warning_seen":True}, "count")]:
+                with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, error):
+                    engine.write_csv(folder/"cohort.csv", [{**row, **changes}])
+                    engine._comparison_cohort(folder, summary)
+            engine.write_csv(folder/"cohort.csv", [row, row])
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                engine._comparison_cohort(folder, summary)
+            engine.write_csv(folder/"cohort.csv", [row])
+            with self.assertRaisesRegex(ValueError, "completion states"):
+                engine._comparison_cohort(folder, {**summary,"corridor_cohort_states":{"unfinished":1}})
 
     def test_native_end_vaporization_is_not_confused_with_completed_arrival(self):
         with tempfile.TemporaryDirectory() as temp:

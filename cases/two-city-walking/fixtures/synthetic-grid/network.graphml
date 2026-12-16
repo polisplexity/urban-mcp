@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="crs" for="graph" attr.name="crs" attr.type="string"/>
+  <key id="city" for="graph" attr.name="city" attr.type="string"/>
+  <key id="model" for="graph" attr.name="snapshot_model" attr.type="string"/>
+  <key id="x" for="node" attr.name="x" attr.type="string"/>
+  <key id="y" for="node" attr.name="y" attr.type="string"/>
+  <key id="length" for="edge" attr.name="length" attr.type="string"/>
+  <graph edgedefault="directed">
+    <data key="crs">EPSG:4326</data>
+    <data key="city">synthetic-grid</data>
+    <data key="model">Synthetic walking graph with artificial lengths</data>
+    <node id="1"><data key="x">2.992</data><data key="y">0.010</data></node>
+    <node id="2"><data key="x">2.996</data><data key="y">0.010</data></node>
+    <node id="3"><data key="x">3.000</data><data key="y">0.010</data></node>
+    <node id="4"><data key="x">2.996</data><data key="y">0.014</data></node>
+    <node id="5"><data key="x">3.000</data><data key="y">0.014</data></node>
+    <edge source="1" target="2"><data key="length">445</data></edge>
+    <edge source="2" target="1"><data key="length">445</data></edge>
+    <edge source="2" target="3"><data key="length">445</data></edge>
+    <edge source="3" target="2"><data key="length">445</data></edge>
+    <edge source="2" target="4"><data key="length">445</data></edge>
+    <edge source="4" target="2"><data key="length">445</data></edge>
+    <edge source="4" target="5"><data key="length">445</data></edge>
+    <edge source="5" target="4"><data key="length">445</data></edge>
+    <edge source="5" target="3"><data key="length">445</data></edge>
+    <edge source="3" target="5"><data key="length">445</data></edge>
+  </graph>
+</graphml>

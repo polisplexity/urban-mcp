@@ -1,0 +1,23 @@
+{
+  "case": "local-synthetic-grid",
+  "city": "synthetic-grid",
+  "kind": "synthetic",
+  "recipe_sha256": "101fe89dda2da96f68e33f54b107f36fcf410f423822196f3ddc09cf3806dddd",
+  "retrieved_at": "2026-12-16T08:14:38Z",
+  "license": "MIT",
+  "license_url": "https://opensource.org/license/mit",
+  "attribution": "Polisplexity, Urban MCP. Synthetic test data.",
+  "nodes": 5,
+  "edges": 10,
+  "features": 4,
+  "files": {
+    "network.graphml": {
+      "sha256": "c1211009c19a2b3c26ac27359ce135adc6f362c39c8cad21ddfc0e8b5fe856ee",
+      "bytes": 1782
+    },
+    "features.geojson": {
+      "sha256": "75390e3e18855bcba1036439d9030c477b31c2a489fe4d021403edf33cf111f9",
+      "bytes": 751
+    }
+  }
+}

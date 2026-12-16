@@ -14,7 +14,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from shapely.geometry import shape
 
-from urban_mcp_case.sources import active_folder, data_root, digest, recipe, rows_for, write_json
+from urban_mcp_case.sources import active_folder, data_root, digest, population_counts, recipe, rows_for, write_json
 
 
 def slug(value):
@@ -51,15 +51,10 @@ def prepare():
     if not districts.geometry.is_valid.all() or districts.district_id.duplicated().any():
         raise ValueError("Invalid or duplicate district geometry/identity; review source instead of silently repairing")
     population = json.loads((folder / "population.json").read_text(encoding="utf-8"))
-    if population["id"] != ["Osa-alue", "Ikä", "Vuosi", "Tiedot"] or population["size"] != [35, 1, 1, 1] or list(population["dimension"]["Vuosi"]["category"]["index"]) != [spec["population_year"]]:
-        raise ValueError("Population dimensions/year changed")
-    area_index = population["dimension"]["Osa-alue"]["category"]["index"]
-    values = population["value"]
-    pop_by_id = {code[4:7]: values[index] for code, index in area_index.items() if code != "0910000000"}
-    if set(pop_by_id) != set(districts.district_id) or any(not isinstance(n, int) or n < 0 for n in pop_by_id.values()):
+    municipality_population, pop_by_id = population_counts(population, spec["population_year"])
+    if set(pop_by_id) != set(districts.district_id):
         raise ValueError("Population and geometry district identifiers do not match")
     districts["population_2025"] = districts.district_id.map(pop_by_id)
-    municipality_population = values[area_index["0910000000"]]
     accepted, rejected = [], []
     for u in units_raw:
         loc = u.get("location")

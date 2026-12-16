@@ -33,18 +33,52 @@ class SwmmEvidence(unittest.TestCase):
             self.assertTrue(review['task_ordering']['session_status_read_before_close'])
             self.assertTrue(load(folder/'query-oracle.json')['passed'])
 
-    def test_source_and_public_task_fingerprints_are_current(self):
+    def test_archived_source_and_public_task_match_the_recorded_observations(self):
+        integration=load(ROOT/'docs/integration/2026-11-11-swmm-main.json')
         for city in ['odense','utrecht']:
             native=load(CASE/'evidence'/city/'native-mcp.json')
             self.assertTrue(native['passed']);self.assertTrue(all(c['passed'] for c in native['checks']))
-            for name in ['data.py','engine.py','server.py','checks.py']:
-                self.assertEqual(sha(ROOT/'urban_mcp_swmm'/name),native['source_sha256'][name])
-            self.assertEqual(load(CASE/'evidence'/city/'quality.json')['source_binding']['recipe_sha256'],sha(CASE/'recipe.json'))
+            frozen=integration['fresh_local_review']['native_mcp'][city]
+            self.assertEqual(native['source_sha256'],frozen['source_sha256'])
+            binding=load(CASE/'evidence'/city/'quality.json')['source_binding']
+            self.assertEqual(binding['recipe_sha256'],sha(CASE/'recipe.json'))
+            self.assertEqual(binding['method_source_sha256'],native['source_sha256']['engine.py'])
+            for scenario in ['baseline','capacity75']:
+                self.assertEqual(load(CASE/'evidence'/city/(scenario+'-summary.json'))['quality']['source_binding'],binding)
             for host in ['codex','hermes']:
                 process=load(CASE/'evidence'/city/host/(host+'-process.json'))
+                self.assertEqual(process['code_commit'],integration['host_observations']['full_task_source_commit'])
                 self.assertEqual(sha(ROOT/process['task_path']),process['task_template_sha256'])
                 prompt=(ROOT/process['task_path']).read_text(encoding='utf-8').replace('{{city}}',city)+'\nYour host name is '+host+'.\n'
                 self.assertEqual(hashlib.sha256(prompt.encode()).hexdigest(),process['submitted_prompt_sha256'])
+
+    def test_current_swmm_source_and_replay_match_both_historical_networks(self):
+        replay=load(CASE/'evidence/local-replay-20261216.json')
+        current={p.name:sha(p) for p in (ROOT/'urban_mcp_swmm').glob('*.py')}
+        self.assertEqual(replay['source_sha256'],current)
+        self.assertEqual(replay['recipe_sha256'],sha(CASE/'recipe.json'))
+        self.assertEqual(replay['max_workers'],2)
+        self.assertIs(replay['new_host_runs'],False)
+        self.assertIs(replay['independent_review'],False)
+        lock=load(CASE/'snapshot.lock.json')['cities']
+        for city,count in [('odense',181),('utrecht',165)]:
+            folder=CASE/'evidence'/city
+            run=replay['cities'][city]
+            self.assertEqual(run['checks_passed'],count)
+            self.assertEqual(run['implementation_sha256'],current['engine.py'])
+            self.assertEqual(run['input_manifest_sha256'],lock[city]['manifest_sha256'])
+            old=load(folder/'native-mcp.json')
+            tools={c['tool'] for c in old['calls'] if not c['is_error']}
+            self.assertEqual(len(tools),27)
+            self.assertEqual(run['tools_exercised'],sorted(tools))
+            files=['rainfall.csv','comparison.csv']
+            for scenario in ['baseline','capacity75']:
+                files.extend(scenario+'-'+name for name in ['nodes.csv','outfalls.csv'])
+                summary=load(folder/(scenario+'-summary.json'))
+                self.assertEqual(run['native_output_sha256'][scenario],summary['output_sha256'])
+            self.assertEqual(run['matching_csv_sha256'],{name:sha(folder/name) for name in files})
+            for key in ['product_qualified','calibration_revalidated','forecast_admitted']:
+                self.assertIs(run[key],False)
 
     def test_negative_prose_verdicts_cannot_be_replaced_with_numeric_success(self):
         rows=load(CASE/'evidence/narrative-review.json')['runs']
