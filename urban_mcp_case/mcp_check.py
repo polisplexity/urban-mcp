@@ -54,6 +54,19 @@ async def run():
             evidence["protocol_version"] = initial.protocolVersion
             tools = (await client.list_tools()).tools
             sources.write_json(out / "mcp-tools.json", [t.model_dump(mode="json") for t in tools])
+            contract = json.loads((sources.CASE / "operations/inventory_by_district.json").read_bytes())
+            schema = next(t.inputSchema for t in tools if t.name == contract["operation"])
+            properties = schema["properties"]
+            selection_types = properties["service_ids"].get("anyOf", [])
+            record("inventory arguments and defaults agree with the operation contract", (
+                set(properties) == set(contract["arguments"])
+                and properties["run_id"].get("type") == contract["arguments"]["run_id"]["type"]
+                and {"type": "null"} in selection_types
+                and {"type": "array", "items": {"type": contract["arguments"]["service_ids"]["items"]}} in selection_types
+                and all((key in schema.get("required", [])) == arg["required"]
+                        and "default" in properties[key] and properties[key]["default"] == arg["default"]
+                        for key, arg in contract["arguments"].items())
+            ))
             async def invoke(name, args=None, expected_error=False, expected_message=None):
                 started = time.monotonic()
                 result = await client.call_tool(name, args or {})
@@ -122,9 +135,26 @@ async def run():
                 and sum(population.values()) == quality["district_population_sum"]
                 and sum(population.values()) + quality["population_not_in_district_rows"] == quality["municipality_population_2025"]
             ))
-            for label, ids in [("library", exact), ("health", [703]), ("all", [])]:
+            inputs = contract["prepared"]
+            catalog_rows = json.loads((prepared / "services.json").read_bytes())
+            fields = inputs["direct"]
+            record("direct inputs, embedded fields and integrity prerequisites", (
+                set(quality["datasets"]) == set(fields) | set(inputs["integrity_only"])
+                and all(set(fields["units.geojson"]) <= row.keys() for row in points)
+                and set(fields["districts.geojson"]) <= set(districts.columns)
+                and all(set(fields["services.json"]) <= row.keys() for row in catalog_rows)
+            ))
+            # Keep explicit run names so checking defaults never overwrites a host's "agent" results.
+            for label, ids, selection in [
+                ("library", exact, {"service_ids": exact}),
+                ("health", [703], {"service_ids": [703]}),
+                ("all", [], {"service_ids": []}),
+                ("omitted", [], {}),
+                ("null", [], {"service_ids": None}),
+                ("union", sorted(exact + [703]), {"service_ids": exact + [703] + exact}),
+            ]:
                 run_id = "protocol-" + label
-                result = summary if label == "library" else await invoke("inventory_by_district", {"service_ids": ids, "run_id": run_id})
+                result = summary if label == "library" else await invoke("inventory_by_district", {**selection, "run_id": run_id})
                 artifact = await invoke("read_case_artifact", {"run_id": run_id, "name": "district_inventory.csv"})
                 rows = list(csv.DictReader(io.StringIO(artifact["content"])))
                 categories = set(map(str, ids))
@@ -148,6 +178,17 @@ async def run():
                     and counts.keys() <= population.keys() and len(rows) == len(population)
                     and observed_rows == expected_rows
                 ), expected)
+            # Boundary exercise on known IDs only. These groups have no municipal interpretation.
+            limit = contract["arguments"]["service_ids"]["max_distinct"]
+            known = sorted({row["id"] for row in catalog_rows})[:limit + 1]
+            bounded = await invoke("inventory_by_district", {
+                "service_ids": known[:limit] + known[:1], "run_id": "protocol-distinct",
+            })
+            record("limit applies to distinct service IDs", (
+                len(known) == limit + 1 and bounded is not None and bounded["selected_service_ids"] == known[:limit]
+            ))
+            await invoke("inventory_by_district", {"service_ids": known, "run_id": "too-many"},
+                         expected_error=True, expected_message=f"at most {limit} existing numeric IDs")
             await invoke("inventory_by_district", {"service_ids": [999999999], "run_id": "invalid"}, expected_error=True, expected_message="unknown IDs")
             await invoke("read_case_artifact", {"run_id": "../outside"}, expected_error=True, expected_message="run_id")
             await invoke("service_catalog", {"limit": 1000}, expected_error=True, expected_message="limit")

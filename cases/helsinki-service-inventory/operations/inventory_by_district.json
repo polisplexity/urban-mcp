@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "tool_id": "jordangunn--gdal-mcp",
+  "case_id": "helsinki-service-inventory",
+  "operation": "inventory_by_district",
+  "territory": {
+    "country_code": "FI",
+    "geographic_id": "091",
+    "name": "Helsinki"
+  },
+  "unit": "registered service points per 10,000 residents by district",
+  "archive": {
+    "source_id": "urban-mcp-snapshots",
+    "snapshot": "20261110T112344Z-500b5c",
+    "sha256": "e6f96c4d4f40e345861e97702c61078702b318b5780f468a31c5cf73854ab150",
+    "license": "CC-BY-4.0"
+  },
+  "required_sources": {
+    "units": "helsinki-servicemap",
+    "districts": "helsinki-servicemap",
+    "services": "helsinki-servicemap",
+    "population": "helsinki-statistics"
+  },
+  "prepared": {
+    "direct": {
+      "units.geojson": ["unit_id", "service_ids", "district_id"],
+      "districts.geojson": ["district_id", "name", "population_2025"],
+      "services.json": ["id", "name"]
+    },
+    "integrity_only": ["units_metric.gpkg", "districts_metric.gpkg", "district_ids.tif", "rejected.json"],
+    "receipt": "quality.json"
+  },
+  "embedded": {
+    "population": {
+      "file": "districts.geojson",
+      "field": "population_2025",
+      "year": 2025,
+      "age": "ALL"
+    },
+    "district_assignment": {
+      "file": "units.geojson",
+      "field": "district_id",
+      "predicate": "within"
+    }
+  },
+  "arguments": {
+    "service_ids": {
+      "required": false,
+      "default": null,
+      "items": "integer",
+      "max_distinct": 100,
+      "match": "any exact ID",
+      "nonempty_required_for": "a category-specific result",
+      "empty_or_null": "all registry points"
+    },
+    "run_id": {
+      "required": false,
+      "default": "agent",
+      "type": "string",
+      "pattern": "[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}"
+    }
+  },
+  "native": {
+    "entry": "urban_mcp_case.analysis.inventory",
+    "service_option": "--service-id",
+    "run_option": "--run-id",
+    "default_run_id": "native"
+  },
+  "reviewed_selections": {
+    "library": {
+      "service_id": 813,
+      "name": "public libraries"
+    },
+    "health": {
+      "service_id": 703,
+      "name": "health stations"
+    }
+  },
+  "artifacts": ["summary.json", "district_inventory.csv", "district_inventory.geojson", "selected_units.geojson", "report.html"],
+  "environments": {
+    "harvest": "Network acquisition or restoration of a cached archive",
+    "inventory": "Offline native analysis and MCP tests with admitted inputs",
+    "municipal-mcp": "Network-enabled stdio server with a separate data mount per host"
+  },
+  "evidence": {
+    "source-admitted": "evidence/harvest.json",
+    "data-prepared": "evidence/review-20261216.json",
+    "native-verified": "evidence/native.json",
+    "mcp-verified": "evidence/mcp.json",
+    "windows-client": "evidence/node-client-20261216.json",
+    "operation-replay": "evidence/operation-20261216.json",
+    "agent-observations": "evidence/agents.json",
+    "municipal-case-verified": "review-20261216.md"
+  },
+  "limits": {
+    "agent_claims": "review_required",
+    "community_review": "pending",
+    "calibrated_demand": false,
+    "product_qualified": false
+  }
+}

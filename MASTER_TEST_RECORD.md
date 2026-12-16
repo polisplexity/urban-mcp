@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Helsinki inventory selection rules · 16 December 2026
+
+The [RFC 0001 review](docs/rfcs/0001-inventory-operation.md) traces one operation from the locked sources through preparation, native execution, MCP and the archived hosts. With no service filter, the inventory selected 12,423 points. A library query needs an explicit category to obtain the 46 relevant records. The [preview](tools/plan_inventory.py) uses status from the selected workspace and never executes the proposed call.
+
+The [replay](cases/helsinki-service-inventory/evidence/operation-20261216.json) passed 100 native and protocol checks and 69 original-server tests. Omitting the filter, sending null and sending an empty array produced identical district CSVs. The server accepted 100 distinct IDs with one repeated entry and rejected 101 distinct IDs. The control groups have no new municipal interpretation. The earlier host verdicts and independent review remain unchanged.
+
 ## Helsinki inventory from a Windows client · 16 December 2026
 
 The [review of issue #36](cases/helsinki-service-inventory/client-reproduction.md) found that all four archived host CSV excerpts end before the last district. The [new Node.js client](tools/check_inventory_client.mjs) outside Docker received both complete tables from a Linux server. Each contained 34 districts and 1,143 bytes. They matched their native and published counterparts, including 46 library records and 23 health-station records.
