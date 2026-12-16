@@ -22,18 +22,31 @@ UPSTREAM = Path("/opt/sumo-mcp")
 
 
 @asynccontextmanager
-async def session(script, *args):
+async def session(script, *args, timeout=35, errlog=sys.stderr):
     keys = {"PATH", "PYTHONPATH", "SUMO_HOME", "MPLCONFIGDIR", "PROJ_LIB", "PROJ_DATA"}
     server = StdioServerParameters(command=sys.executable, args=["-B", str(script), *args],
                                    env={k: v for k, v in os.environ.items() if k in keys})
-    with anyio.fail_after(35):
-        async with stdio_client(server) as streams:
-            async with ClientSession(*streams) as client:
-                info = await client.initialize()
-                listing = await client.list_tools()
-                if listing.nextCursor:
-                    raise ValueError("Unexpected pagination in pinned server")
-                yield client, info, {t.name: t for t in listing.tools}
+    errors = []
+
+    async def observe(message):
+        if isinstance(message, Exception):
+            errors.append(message)
+
+    with anyio.fail_after(timeout), anyio.CancelScope() as cleanup:
+        async with stdio_client(server, errlog=errlog) as streams:
+            async with ClientSession(*streams, message_handler=observe) as client:
+                try:
+                    info = await client.initialize()
+                    listing = await client.list_tools()
+                    if listing.nextCursor:
+                        raise ValueError("Unexpected pagination in pinned server")
+                    yield client, info, {t.name: t for t in listing.tools}
+                finally:
+                    # Let the SDK reap its child even if the caller cancelled the operation.
+                    cleanup.shield = True
+                    cleanup.deadline = anyio.current_time() + 10
+    if errors:
+        raise ValueError("Invalid message on the MCP stdio channel") from errors[0]
 
 
 def parsed_settings():

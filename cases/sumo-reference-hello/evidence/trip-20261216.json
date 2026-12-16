@@ -1,0 +1,61 @@
+{
+  "tool": "run_sumo_hello_trip",
+  "input": {
+    "properties": {
+      "vehicle_id": {
+        "default": "veh0",
+        "title": "Vehicle Id",
+        "type": "string"
+      }
+    },
+    "title": "run_sumo_hello_tripArguments",
+    "type": "object"
+  },
+  "result": {
+    "case": "sumo-reference-hello",
+    "data_class": "upstream_synthetic_example",
+    "engine": "Eclipse SUMO sumo 1.28.0",
+    "server": "SUMO-MCP-Server",
+    "seed": 37,
+    "vehicle_id": "veh0",
+    "departure_s": 1.0,
+    "arrival_s": 50.0,
+    "duration_s": 49.0,
+    "distance_m": 496.0,
+    "waiting_s": 0.0,
+    "terminal_state": {
+      "time": 10000.0,
+      "loaded_vehicles": 0,
+      "departed_vehicles": 1,
+      "arrived_vehicles": 1,
+      "min_expected_vehicles": 0
+    },
+    "config_sha256": "cf6f9894c22e006c68d4b71dff31a886122e709d0da39964477112013310a4cc",
+    "output_sha256": "999a405bfc53ffe4e19aa4a89916b4358382fe025f52921d6dd63348cfbe9d69",
+    "native_match": true,
+    "process_cleanup": true
+  },
+  "source": "XRDS76354/SUMO-MCP-Server",
+  "revision": "6b62a25c1b13751d636309a03e4388594fcd7620",
+  "upstream_operations": [
+    "control_simulation",
+    "query_simulation_state"
+  ],
+  "upstream_missing_configuration": {
+    "isError": false,
+    "message": "Error in control_simulation (connect): FatalTraCIError: Could not connect.",
+    "native_error": "missing.sumocfg",
+    "no_xml": true,
+    "process_cleanup": true
+  },
+  "native_missing_exit_code": 1,
+  "cancelled_actions": [
+    "connect",
+    "disconnect"
+  ],
+  "unknown_vehicle_rejected": true,
+  "recovery_matched": true,
+  "scratch_empty": true,
+  "simulation_executed": true,
+  "agent_tested": false
+}

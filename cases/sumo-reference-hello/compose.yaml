@@ -1,6 +1,6 @@
 name: urban-mcp-hello
 services:
-  hello:
+  hello: &hello
     image: urban-mcp-sumo:dev
     pull_policy: never
     platform: linux/amd64
@@ -25,3 +25,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+  trip:
+    <<: *hello
+    init: true
+    entrypoint: ["python", "-B", "/opt/urban-mcp/cases/sumo-reference-hello/trip.py"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=80m
+      - /work:rw,noexec,nosuid,size=8m,uid=65532,gid=65532,mode=0700

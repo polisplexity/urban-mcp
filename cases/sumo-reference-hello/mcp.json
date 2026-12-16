@@ -13,6 +13,20 @@
         "hello",
         "serve"
       ]
+    },
+    "urban_mcp_hello_trip": {
+      "command": "docker",
+      "args": [
+        "compose",
+        "-f",
+        "cases/sumo-reference-hello/compose.yaml",
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "trip",
+        "serve"
+      ]
     }
   }
 }
