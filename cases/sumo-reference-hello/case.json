@@ -89,13 +89,18 @@
     "evidence": "evidence/binding-20261216.json",
     "simulation_executed": false
   },
-  "engine_status": "not_verified",
+  "native_baseline": {
+    "runner": "native.py",
+    "engine": "Eclipse SUMO 1.28.0",
+    "binary_sha256": "450cb887af6a08dac1f9bd0454effa6dea2bb4e9f19e67adcb64ca36ce490c3a",
+    "evidence": "evidence/native-20261216.json",
+    "scope": "Native single-vehicle synthetic simulation only"
+  },
+  "engine_status": "verified",
   "mcp_binding_status": "not_implemented",
-  "expected_result_status": "native_baseline_pending",
+  "expected_result_status": "native_baseline_verified",
   "ready_to_run": false,
   "blockers": [
-    "Choose and execute matching SUMO runtime in Docker",
-    "Record direct native baseline and resource limits",
     "Map an existing MCP operation and compare the same case",
     "Test agent handoff and negative cases"
   ]

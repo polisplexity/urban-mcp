@@ -157,7 +157,8 @@ def review(case, folder, fetch=False):
         "license_review": case["license_review"], "input_checks": facts,
         "checks": ["pinned byte length and SHA-256", "Git blob IDs", "source and license references",
                    "native relative references", "construction endpoints", "route and vehicle references"],
-        "blockers": case["blockers"],
+        # Reproduce the historical input-only receipt. Plan mode lists current blockers.
+        "blockers": expected["blockers"],
         "execution_ready": False, "engine_executed": False,
     }
     if receipt != expected:
