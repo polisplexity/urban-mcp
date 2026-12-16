@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-16",
+  "scope": "Offline file and configuration comparison only. No city registration, rights decision, independent reproduction, simulation or calibration by this check.",
+  "checker_sha256": "9c0bf8357034bb2a459e4babe8bf9739d51901b09109805129fb42db478ab5a3",
+  "input_terms": "See cases/two-city-sumo/LICENSE.md. Bologna model EPL-2.0. Ingolstadt simulation Apache-2.0.",
+  "cities": {
+    "bologna": {
+      "city": "bologna",
+      "source_binding_checked": true,
+      "asset_count": 10,
+      "recipe_sha256": "17bff20f00b8afa22588ec05a5f22603bc308c3f0a2916f32e000e5b8b6f606a",
+      "configuration_sha256": "585c860cb458fd62544a475a7acea81d7cf374fe0b422eb708a6a0cd3f6d7b4d",
+      "network": "bologna/acosta/acosta_buslanes.net.xml",
+      "routes": [
+        "bologna/acosta/acosta.rou.xml",
+        "bologna/acosta/acosta_busses.rou.xml"
+      ],
+      "additional": [
+        "bologna/acosta/acosta_vtypes.add.xml",
+        "bologna/acosta/acosta_detectors.add.xml",
+        "bologna/acosta/acosta_bus_stops.add.xml",
+        "bologna/acosta/acosta_tls.add.xml"
+      ],
+      "excluded_optional_files": [
+        "settings.gui.xml"
+      ],
+      "experiment_seconds": {
+        "begin": 0,
+        "cohort_begin": 900,
+        "cohort_end": 2700,
+        "depart_end": 3600,
+        "end": 4500,
+        "step_length": 1.0
+      },
+      "publisher_time": {},
+      "publisher_step_length": null,
+      "processing": {},
+      "experiment_seed": 37,
+      "declared_license": "EPL-2.0",
+      "rights_reviewed": false,
+      "simulation_executed": false,
+      "calibration_revalidated": false,
+      "forecast_admitted": false,
+      "product_qualified": false
+    },
+    "ingolstadt": {
+      "city": "ingolstadt",
+      "source_binding_checked": true,
+      "asset_count": 7,
+      "recipe_sha256": "17bff20f00b8afa22588ec05a5f22603bc308c3f0a2916f32e000e5b8b6f606a",
+      "configuration_sha256": "5964b17e93607b3d93778faac132d438202396249c8ec2c8406a489c9294e3dc",
+      "network": "simulation/ingolstadt_24h.net.xml.gz",
+      "routes": [
+        "simulation/motorized_routes_2020-09-16_24h.rou.xml.gz"
+      ],
+      "additional": [
+        "simulation/tlLogics_WAUT_2020-09-16_24h.add.xml"
+      ],
+      "excluded_optional_files": [
+        "gui_settings.settings.xml",
+        "ingolstadt.poly.xml.gz"
+      ],
+      "experiment_seconds": {
+        "begin": 24300,
+        "cohort_begin": 25200,
+        "cohort_end": 25800,
+        "depart_end": 25800,
+        "end": 27000,
+        "step_length": 0.25
+      },
+      "publisher_time": {
+        "begin": "0",
+        "end": "86400"
+      },
+      "publisher_step_length": "0.25",
+      "processing": {
+        "ignore-junction-blocker": "15",
+        "time-to-teleport": "300",
+        "max-depart-delay": "100",
+        "device.rerouting.probability": "0.2"
+      },
+      "experiment_seed": 37,
+      "declared_license": "Apache-2.0",
+      "rights_reviewed": false,
+      "simulation_executed": false,
+      "calibration_revalidated": false,
+      "forecast_admitted": false,
+      "product_qualified": false
+    }
+  },
+  "rejected_proposal_changes": {
+    "reorder_additional": {
+      "city": "bologna",
+      "error": "Additional files or their order differ from the publisher configuration"
+    },
+    "reorder_demand": {
+      "city": "bologna",
+      "error": "Route files or their order differ from the publisher configuration"
+    },
+    "omit_WAUT": {
+      "city": "ingolstadt",
+      "error": "Additional files or their order differ from the publisher configuration"
+    },
+    "change_processing": {
+      "city": "ingolstadt",
+      "error": "Publisher processing parameters differ from the recipe"
+    },
+    "step_length": {
+      "city": "ingolstadt",
+      "error": "Publisher step-length differs from the recipe"
+    },
+    "departure_window": {
+      "city": "ingolstadt",
+      "error": "Invalid experiment or scheduled departure window"
+    }
+  }
+}

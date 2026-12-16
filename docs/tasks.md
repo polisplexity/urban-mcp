@@ -4,6 +4,11 @@
 
 [Issue #41: independent third-city walking reproduction](https://github.com/polisplexity/urban-mcp/issues/41) is required before final-product promotion. Use the [walking reproduction guide](tasks/walking-third-city.md) to check the software and identify the work needed for a new municipality. A person outside the original implementation/initial test team must harvest another city's inputs, run the complete native/MCP case and both hosts, and submit public evidence for review. The [policy](product-qualification.md), [qualification register](../registry/product-qualification.json) and [master](../MASTER_TEST_RECORD.md) keep that stage pending. Initial developer-operated cases and another model run by the same team do not satisfy it.
 
+For [issue #44](https://github.com/polisplexity/urban-mcp/issues/44), the
+[SUMO reproduction guide](tasks/sumo-third-city.md) includes an offline check
+of the publisher's original configuration against a proposed municipality's
+files and experiment window. Independent execution and review remain pending.
+
 SWMM [issue #46](https://github.com/polisplexity/urban-mcp/issues/46) and its
 [checklist](tasks/swmm-third-city.md) request an independent person's third-city
 reproduction of the [Odense/Utrecht case](../cases/two-city-swmm/README.md),

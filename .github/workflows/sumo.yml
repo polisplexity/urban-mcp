@@ -24,6 +24,8 @@ jobs:
           echo "URBAN_MCP_GID=$(id -g)" >> "$GITHUB_ENV"
       - run: docker compose --profile sumo build sumo
       - run: docker compose --profile sumo run --rm sumo-harvest harvest --city ${{ matrix.city }} --mode snapshot
+      - name: Compare publisher configuration and asset order with the case recipe
+        run: python3 tools/check_sumo_binding.py --city ${{ matrix.city }} --inputs ".urban-mcp/sumo/inputs/${{ matrix.city }}"
       - name: Censoring, strict thresholds, ownership, protocol and snapshot regressions
         run: docker compose --profile sumo run --rm --entrypoint python sumo -m unittest urban_mcp_sumo.test_contracts -v
       - name: Isolated original-method audit, with synthetic native stubs

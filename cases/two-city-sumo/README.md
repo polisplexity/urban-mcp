@@ -265,6 +265,12 @@ validation failures to avoid a host circuit breaker masking recovery.
 
 ## Contributions and qualification
 
+Start with the [third-city guide](../../docs/tasks/sumo-third-city.md) for
+[issue #44](https://github.com/polisplexity/urban-mcp/issues/44). Its offline
+input check accepts a separate local proposal and compares file identities,
+order, clocks and processing with the original SUMO configuration. Keep
+the pinned cases intact. A successful check does not register the city.
+
 A new city needs rights-reviewed network, time-specific demand, vehicle types,
 lane restrictions, required signals/stops, coordinate system, validated warm-up
 and independent field observations. Pin all assets and model assumptions;

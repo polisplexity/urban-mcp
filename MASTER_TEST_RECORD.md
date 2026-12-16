@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Checking a proposed SUMO case against its publisher configuration · 16 December 2026
+
+[Issue #44](https://github.com/polisplexity/urban-mcp/issues/44) requires a municipality to preserve the original route order and signal programs. Matching file hashes alone cannot reveal an omitted signal program in a proposed recipe. The [offline checker](tools/check_sumo_binding.py) compares a separate local proposal with its original SUMO configuration before simulation. The [third-city guide](docs/tasks/sumo-third-city.md) explains the accepted layouts and review boundaries.
+
+The [file checks](cases/two-city-sumo/evidence/source-binding-20261216.json) passed on 10 Bologna and 7 Ingolstadt assets with their original bytes. Six deliberately changed proposals failed with the same input trees. Reversing Bologna's route or additional-file order failed. In Ingolstadt, omitting the WAUT program, changing the teleport setting, changing the step or extending the cohort past the departure window each failed. Ten [synthetic tests](tests/test_sumo_binding.py) also covered missing files, tampering, recovery and duplicate declarations. These checks leave the model inputs, traffic engine and prior host observations unchanged. Provenance, rights, field validation and independent third-city acceptance require separate review.
+
 ## Checking an exported walking network after server shutdown · 16 December 2026
 
 During preparation for [issue #41](https://github.com/polisplexity/urban-mcp/issues/41), a Helsinki verification ran out of memory while parsing the exported GraphML. The bytes matched the input and a retry passed. To preserve the full check within the existing container budget, the [verifier](urban_mcp_walking/checks.py) releases the temporary closure graph and waits for the MCP server to exit before reading the export. A stale receipt stops the reload. The topology check compares counts and membership for all nodes and directed keyed edges, plus every edge length, without allocating two full edge sets.
