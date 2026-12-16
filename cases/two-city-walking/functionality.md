@@ -22,7 +22,7 @@ The admitted interface has **15 tools**, one static resource, two resource templ
 | `walking_network_stats` | NetworkX components, OSMnx bearings/entropy | Honest unsimplified/directed-length semantics | Native equality, positive finite entropy |
 | `walking_node` | NetworkX node lookup | Explicit city, bounded adjacent-node inspection | Exact attributes, invalid ID rejection |
 | `walking_edge` | NetworkX keyed-edge lookup | Explicit edge key and city | Exact original length/tags, invalid ID rejection |
-| `walking_export_graph` | OSMnx GraphML | Unique mounted output with hash/size receipt | The native/MCP suite separately reloads the export and checks node IDs, keyed edges and lengths; the export tool itself does not perform a topology check |
+| `walking_export_graph` | OSMnx GraphML | Unique mounted output with hash/size receipt | After stdio shutdown the verifier checks the file against the receipt and reloads it to compare node IDs, directed edge keys and lengths. The tool itself returns a receipt. |
 | `walking_render_map` | GeoPandas/PyProj, Matplotlib | Projected routes and core, school status by shape and colour, counts, library access limits and attribution | PNG receipts, rejection of contradictory totals before drawing, visual review of baseline and closure in both historical cities |
 | `walking_read_artifact` | Standard file I/O/hash | Allowlisted names, bounded pages, no arbitrary paths | Exact CSV hashes, route pagination and path/size rejection |
 

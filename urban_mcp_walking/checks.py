@@ -137,6 +137,19 @@ def check_reference_closure(check, city, comparison, result_dir):
               data.sha(data.CASE / "evidence" / city / f"{label}.csv"))
 
 
+def graphml_round_trip(graph, path, receipt):
+    """Bind the exported file to its MCP receipt and compare without full edge sets."""
+    if (receipt.get("name") != path.name or receipt.get("bytes") != path.stat().st_size
+            or receipt.get("sha256") != data.sha(path)):
+        raise ValueError("GraphML export differs from the MCP receipt")
+    reloaded = ox.load_graphml(path)
+    # Equal counts and inclusion cover isolated nodes and extra parallel edges.
+    return (len(reloaded) == len(graph) and all(node in reloaded for node in graph)
+            and reloaded.number_of_edges() == graph.number_of_edges()
+            and all(reloaded.has_edge(u, v, key) and reloaded[u][v][key].get("length") == attrs["length"]
+                    for u, v, key, attrs in graph.edges(keys=True, data=True)))
+
+
 async def run(city):
     prefix = "check-" + uuid4().hex[:8]
     evidence = {"city": city, "transport": "MCP SDK stdio subprocess", "checks": [], "tools_exercised": [], "failures": []}
@@ -180,6 +193,7 @@ async def run(city):
     link = {key: closure[key] for key in ["u", "v"]}
     changed, removed = engine.close_links(graph, [link])
     check("closure removes every parallel edge in both directions and preserves input", len(removed) >= 1 and not changed.has_edge(link["u"], link["v"]) and not changed.has_edge(link["v"], link["u"]) and graph.has_edge(link["u"], link["v"]))
+    del changed  # Release the full graph copy before the scenario and stdio server load theirs.
     native_scenario = engine.analyze(city, prefix + "-native-scenario", closures=[link])
     native_comparison = engine.compare(city, native["run_id"], native_scenario["run_id"])
     result_dir = data.root() / "results" / city
@@ -346,8 +360,6 @@ async def run(city):
             stats = await invoke("walking_network_stats", {"city": city})
             check("network statistics match native with positive finite entropy", stats == engine.network_stats(city) and math.isfinite(stats["orientation_entropy_nats"]) and stats["orientation_entropy_nats"] > 0)
             exported = await invoke("walking_export_graph", {"city": city, "run_id": baseline["run_id"]})
-            reloaded = ox.load_graphml(data.root() / "results" / city / baseline["run_id"] / "network.graphml")
-            check("GraphML round trip preserves nodes, keyed edges and lengths", set(reloaded.nodes) == set(graph.nodes) and set(reloaded.edges) == set(graph.edges) and all(reloaded[u][v][k]["length"] == d["length"] for u, v, k, d in graph.edges(keys=True, data=True)))
             image = await invoke("walking_render_map", {"city": city, "run_id": baseline["run_id"]})
             path = data.root() / "results" / city / baseline["run_id"] / "map.png"
             check("map is a nonempty PNG with reproducible receipt", path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") and image["sha256"] == data.sha(path) and image["bytes"] > 10000)
@@ -377,6 +389,9 @@ async def run(city):
             await invoke("walking_route", {**diagnostic_args, "closed_links": [{"u": -1, "v": -2}]}, error="closed link does not exist")
             await invoke("walking_route", {**diagnostic_args, "closed_links": [link] * 11}, error="at most ten")
             check("all exposed tools exercised", set(evidence["tools_exercised"]) == tool_names, {"advertised": sorted(tool_names), "exercised": sorted(set(evidence["tools_exercised"]))})
+    # Wait for stdio shutdown so the server's graph cache is gone before XML parsing.
+    check("GraphML round trip preserves nodes, keyed edges and lengths",
+          graphml_round_trip(graph, result_dir / baseline["run_id"] / "network.graphml", exported))
     evidence.update(native_baseline=native["run_id"], native_scenario=native_scenario["run_id"], mcp_baseline=baseline["run_id"], mcp_scenario=scenario["run_id"], input_manifest_sha256=data.sha(base / "manifest.json"),
                     implementation_sha256=data.sha(Path(engine.__file__)), source_attribution=manifest["attribution"], checks_passed=sum(c["passed"] for c in evidence["checks"]))
     data.dump(out / "native.json", native)

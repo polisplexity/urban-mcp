@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Checking an exported walking network after server shutdown · 16 December 2026
+
+During preparation for [issue #41](https://github.com/polisplexity/urban-mcp/issues/41), a Helsinki verification ran out of memory while parsing the exported GraphML. The bytes matched the input and a retry passed. To preserve the full check within the existing container budget, the [verifier](urban_mcp_walking/checks.py) releases the temporary closure graph and waits for the MCP server to exit before reading the export. A stale receipt stops the reload. The topology check compares counts and membership for all nodes and directed keyed edges, plus every edge length, without allocating two full edge sets.
+
+In [one local comparison](cases/two-city-walking/evidence/graphml-reload-20261216.json) using the same Helsinki inputs, image and 3 GiB limit, container memory in use immediately before reloading fell from 2,883 to 1,165 MiB. Immediately after loading, the readings were 3,072 and 2,031 MiB. These are cgroup `memory.current` samples rounded to MiB. Both runs used swap and reached approximately 3 GiB at peak. This measures the reload phase only. Larger networks and systems without swap remain untested.
+
+The revised verifier passed 100 checks in Helsinki and 99 in Amsterdam, including all 15 tools in each city. The baseline and closure CSVs, baseline maps and exported graphs matched the preceding successful runs byte for byte. All 58 offline walking tests passed, including [three regressions](urban_mcp_walking/test_runtime.py) covering valid exports, stale receipts and altered graph data. The municipal scope and independent review requirements are unchanged.
+
 ## Selecting a school whose route uses the proposed closure link · 16 December 2026
 
 For [issue #41](https://github.com/polisplexity/urban-mcp/issues/41), the first routed row in an access table can describe a school that never uses the selected link. The [native verifier](urban_mcp_walking/checks.py) now selects a baseline user from the exported route edges and looks up its routed destination. The original Helsinki and Amsterdam subjects remain fixed. Outside those two cases the smallest matching origin ID in lexical order is reproducible across file order, link direction and parallel keys.
