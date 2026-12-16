@@ -89,8 +89,8 @@ Operaciones transversales propuestas: inspeccionar requisitos/capacidades; plani
 - Entradas de solo lectura, salida por caso, usuario sin privilegios, límites de CPU/memoria/tiempo y limpieza de procesos comprobada.
 - Imágenes/datos/versiones fijados; credenciales inyectadas por el operador y fuera de artefactos y Git.
 - Perfiles distintos para CLI, escritorio, JVM, R, GPU y HPC. Docker es el primer entorno reproducible, no una promesa de que cualquier herramienta cabe o funciona dentro de un contenedor.
-- Fixture técnica auxiliar: SUMO Hello upstream. Ya están identificados seis assets y sus hashes; falta admitir derechos, fijar runtime Docker, registrar baseline nativo y mapear una operación de un MCP existente. La primera capacidad municipal propuesta es inventario/equipamientos y población.
-- El perfil Docker `preflight` solo valida planificación/metadatos y datos de referencia. El perfil `municipal` ejecuta Helsinki; ninguno acredita todavía SUMO.
+- The [Hello SUMO input review](../../cases/sumo-reference-hello/README.md) checks six pinned files, their EPL-2.0 scope and their relative references. The synthetic example still needs a native baseline and a verified MCP binding.
+- Docker `preflight` checks registry metadata by default. Run the separate file check against the cache. The `municipal` profile runs the Helsinki inventory. Historical [Bologna and Ingolstadt](../../cases/two-city-sumo/README.md) results belong to the separate `sumo` profile.
 
 ## MCP, skills y perfil del agente
 

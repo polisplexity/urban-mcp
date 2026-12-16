@@ -52,9 +52,14 @@ class AdmissionTests(unittest.TestCase):
         self.tools[0]["ready_to_run"] = True
         self.assertTrue(any("Unverified runtime" in e for e in self.errors()))
 
-    def test_case_with_pending_license_and_runtime_cannot_be_ready(self):
+    def test_case_with_pending_runtime_cannot_be_ready(self):
         self.cases[0]["ready_to_run"] = True
         self.assertTrue(any("admission blockers" in e for e in self.errors()))
+
+    def test_pending_asset_license_alone_blocks_technical_readiness(self):
+        case, _ = self.admit_technical_fixture()
+        case["assets"][0]["license_status"] = "scope_review_pending"
+        self.assertIn(f"Case still has admission blockers: {case['id']}", self.errors())
 
     def admit_technical_fixture(self):
         case = self.cases[0]
