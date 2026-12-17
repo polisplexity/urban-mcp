@@ -1,0 +1,122 @@
+"""Entry point for the installed starter and optional provisioned runtime."""
+import argparse
+import asyncio
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import sys
+
+from . import __version__, profiles, unified_mcp as gateway
+
+EXAMPLE = Path(__file__).with_name("example.json")
+EXAMPLE_SHA = "64773039ea6f2387a664b14af2d94230b1e41f9c736bbbeef6294422ee7b3ef7"
+FIELDS = {
+    "start_utc": {"type": "string", "description": "Aligned UTC start as YYYY-MM-DDTHH:MM:00Z."},
+    "interval_minutes": {"type": "integer", "enum": [15, 60]},
+    "unit": {"type": "string", "enum": ["W", "kW", "MW"]},
+    "series": {"type": "object", "minProperties": 2, "maxProperties": 12,
+               "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,23}$"},
+               "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 672,
+                                        "items": {"type": "number", "minimum": 0}}},
+}
+TOOL = {
+    "name": "starter_load_summary",
+    "description": "Calculate joint peak kW and energy kWh. Omit profile for the synthetic example. "
+                   "Or supply 2 to 12 anonymous aligned mean power series of equal length, "
+                   "at whole-watt precision, up to 7 days and 1 GW per site.",
+    "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
+        "profile": {"type": "object", "additionalProperties": False,
+                    "required": list(FIELDS), "properties": FIELDS}}},
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}
+
+
+def calculate(arguments):
+    if not arguments:
+        raw = EXAMPLE.read_bytes()
+        if sha256(raw).hexdigest() != EXAMPLE_SHA:
+            raise ValueError("Reinstall the wheel to restore the bundled example.")
+        data = json.loads(raw)
+        source = "Synthetic school and library example (Polisplexity, MIT)"
+    else:
+        data = arguments.get("profile")
+        if set(arguments) != {"profile"} or not isinstance(data, dict) or set(data) != set(FIELDS):
+            raise ValueError("Provide one profile with start_utc, interval_minutes, unit and series.")
+        source = "Caller-supplied mean active power. No quality flags supplied."
+    start, watts = profiles.operator(**data)
+    flags = [set() for _ in range(len(next(iter(watts.values()))))]
+    result = profiles.summary(start, data["interval_minutes"], watts, flags, False)
+    result.update(source=source, input_unit=data["unit"], synthetic_example=not arguments)
+    return result
+
+
+class Starter(gateway.Gateway):
+    guide = ("Use starter_load_summary with no arguments for synthetic data or supply a complete profile. "
+             "This is interval arithmetic only. No grid simulation, calibration or forecast.")
+    server_version = __version__
+
+    def __init__(self):
+        record = dict(tools=[TOOL], resources=[], resourceTemplates=[], prompts=[], instructions=self.guide,
+                      server={"name": "urban-mcp", "version": __version__})
+        super().__init__({"starter": record}, ("starter",))
+
+    async def forward(self, key, method, params):
+        try:
+            result = calculate(params["arguments"])
+        except (ValueError, OSError) as exc:
+            reason = str(exc) if isinstance(exc, ValueError) else "Cannot read the bundled example."
+            return {"isError": True, "content": [{"type": "text", "text": reason}]}
+        return {"structuredContent": result, "content": [{"type": "text", "text": json.dumps(result)}]}
+
+
+def starter_doctor(as_json):
+    try:
+        result = calculate({})
+        ok = result["coincident_peak_kw"] == 8 and result["energy_kwh"] == 6.5
+    except (OSError, ValueError):
+        ok = False
+    report = dict(ok=ok, version=__version__, python=sys.version.split()[0],
+                  modules={"starter": "available" if ok else "unavailable"},
+                  checks=[dict(id="starter.example", ok=ok, action=None if ok else "Reinstall the wheel.")])
+    print(json.dumps(report) if as_json else f"Urban MCP {__version__} | starter.example {'OK' if ok else 'FAIL'}")
+    return int(not ok)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="urban-mcp")
+    parser.add_argument("--version", action="version", version=f"urban-mcp {__version__}")
+    parser.add_argument("--runtime", type=Path, help="Absolute path to a trusted provisioned Urban MCP runtime")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("doctor").add_argument("--json", action="store_true")
+    for command in ("version", "refresh", "serve", "call"):
+        commands.add_parser(command)
+    args = parser.parse_args()
+    if args.command == "version":
+        print(f"urban-mcp {__version__}")
+        return 0
+    selection = os.environ.get("URBAN_MCP_MODULES")
+    try:
+        if args.runtime is None:
+            if selection is not None or args.command == "refresh":
+                parser.error("Use --runtime for URBAN_MCP_MODULES or refresh. The starter needs neither.")
+            if args.command == "doctor":
+                return starter_doctor(args.json)
+            server = Starter()
+        else:
+            if not args.runtime.is_absolute() or not (args.runtime / "cases").is_dir():
+                parser.error("--runtime requires an absolute Urban MCP directory containing cases/")
+            gateway.ROOT = args.runtime.resolve()
+            gateway.DATA = gateway.ROOT / ".urban-mcp" / "unified"
+            gateway.CATALOG = gateway.DATA / "catalog.json"
+            modules = gateway.profile(selection)
+            if args.command == "doctor":
+                return gateway.doctor(args.json, modules)
+            if args.command == "refresh":
+                return asyncio.run(gateway.refresh(modules))
+            server = gateway.load_gateway(modules)
+            server.server_version = __version__
+        action = gateway.serve_stdio if args.command == "serve" else gateway.dispatch_once
+        return asyncio.run(action(server))
+    except (KeyError, RuntimeError, ValueError, TypeError, gateway.RemoteError) as exc:
+        sys.exit(str(exc))

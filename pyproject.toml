@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "urban-mcp"
+dynamic = ["version"]
+description = "Local Urban MCP launcher with an offline electricity demand example"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+urban-mcp = "urban_mcp_launcher.cli:main"
+
+[tool.hatch.version]
+path = "launcher/urban_mcp_launcher/__init__.py"
+
+[tool.hatch.build]
+only-include = [
+  "launcher/urban_mcp_launcher/__init__.py",
+  "launcher/urban_mcp_launcher/cli.py",
+  "launcher/urban_mcp_launcher/example.json",
+  "tools/unified_mcp.py",
+  "urban_mcp_load/prepare.py",
+  "urban_mcp_load/profiles.py",
+]
+
+[tool.hatch.build.targets.wheel.sources]
+"launcher" = ""
+"tools" = "urban_mcp_launcher"
+"urban_mcp_load" = "urban_mcp_launcher"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+  "pyproject.toml", "LICENSE",
+  "launcher/urban_mcp_launcher/__init__.py",
+  "launcher/urban_mcp_launcher/cli.py",
+  "launcher/urban_mcp_launcher/example.json",
+  "tools/unified_mcp.py",
+  "urban_mcp_load/prepare.py",
+  "urban_mcp_load/profiles.py",
+]

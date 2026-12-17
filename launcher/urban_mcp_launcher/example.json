@@ -1,0 +1,9 @@
+{
+  "start_utc": "2026-01-01T08:00:00Z",
+  "interval_minutes": 15,
+  "unit": "kW",
+  "series": {
+    "school": [2, 6, 4, 2],
+    "library": [3, 1, 4, 4]
+  }
+}
