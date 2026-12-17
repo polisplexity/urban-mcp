@@ -8,6 +8,8 @@ Open infrastructure that lets any MCP-capable agent operate urban open-source to
 
 ## Connect the local tools through one server
 
+With the [project option](launcher/README.md#create-and-reopen-projects), an MCP client can create studies in an operator-selected directory, list them and reopen one by ID. The selected project is local to that connection. Project directories start empty.
+
 For a first offline calculation, [install the development launcher](launcher/README.md) and ask your client to run `starter_load_summary`. The bundled school and library example uses synthetic data. You can also supply aligned electricity demand series. The starter requires Python 3.11+ and runs without the case images.
 
 The [unified MCP guide](docs/unified-mcp.md) covers the operator setup, the module index, separate data workspaces and repeatable stdio checks. You can [start with one installed module](docs/unified-mcp.md#start-with-one-module) and its inputs. Only the registry and Shapely modules require a separate Toolkit checkout. Start with `urban_catalog` to find a tool by module.
