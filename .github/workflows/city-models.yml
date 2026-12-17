@@ -1,0 +1,23 @@
+name: City models native and MCP
+on:
+  push:
+    paths: ['urban_mcp_city/**', 'adapters/city_models/**', 'adapters/land_use/runtime.lock.txt', 'cases/city-models/**', 'tests/test_city_models.py', '.github/workflows/city-models.yml']
+  pull_request:
+    paths: ['urban_mcp_city/**', 'adapters/city_models/**', 'adapters/land_use/runtime.lock.txt', 'cases/city-models/**', 'tests/test_city_models.py', '.github/workflows/city-models.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  city-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify extracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_city_models.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/city-models
+        run: |
+          docker compose build models
+          docker compose run --rm --no-deps -T models test > "$RUNNER_TEMP/models.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/models.json"
