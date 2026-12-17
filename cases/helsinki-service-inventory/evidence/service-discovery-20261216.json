@@ -1,0 +1,166 @@
+{
+  "source": {
+    "catalogue_record": "https://avoindata.suomi.fi/data/en_GB/dataset/paakaupunkiseudun-palvelukartan-rest-rajapinta",
+    "api": "https://api.hel.fi/servicemap/v2/",
+    "municipality": "Helsinki",
+    "queries": {
+      "services": {
+        "url": "https://api.hel.fi/servicemap/v2/service/?page_size=100&only=id,name",
+        "pages": 12,
+        "records": 1113
+      },
+      "units": {
+        "url": "https://api.hel.fi/servicemap/v2/unit/?municipality=helsinki&page_size=100&only=id,name,location,municipality,services",
+        "pages": 125,
+        "records": 12455
+      },
+      "districts": {
+        "url": "https://api.hel.fi/servicemap/v2/administrative_division/?type=district&municipality=helsinki&geometry=true&page_size=100",
+        "pages": 1,
+        "records": 34
+      }
+    },
+    "archive": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "url": "https://github.com/polisplexity/urban-mcp/releases/download/data-helsinki-20261110/helsinki-inventory-20261110.zip",
+      "sha256": "e6f96c4d4f40e345861e97702c61078702b318b5780f468a31c5cf73854ab150",
+      "manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "bytes": 762389,
+      "data_license": "CC-BY-4.0",
+      "acquired_at": "2026-11-10T11:23:44.384904+00:00"
+    },
+    "credits": [
+      {
+        "source": "Service Map data",
+        "license": "CC-BY-4.0",
+        "attribution": "City of Helsinki Service Map, https://servicemap.hel.fi",
+        "terms": "https://www.hel.fi/palvelukarttaws/restpages/index_en.html"
+      },
+      {
+        "source": "Helsinki population statistics",
+        "license": "CC-BY-4.0",
+        "attribution": "City of Helsinki, Urban Research and Statistics; Statistics Finland",
+        "terms": "https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use",
+        "publisher_catalog": "https://hri.fi/data/dataset/helsingin-tilastollinen-vuosikirja"
+      }
+    ]
+  },
+  "categories": 1113,
+  "inventory_861": {
+    "selected_service_ids": [
+      861
+    ],
+    "selected_point_units": 260,
+    "assigned_point_units": 260,
+    "districts_with_zero_registered_units": []
+  },
+  "with_registry_units": 794,
+  "with_points": 780,
+  "with_districts": 779,
+  "missing_catalogue_counts": 319,
+  "different_counts": [
+    2,
+    3,
+    157,
+    160,
+    191,
+    235,
+    406,
+    407,
+    472,
+    482,
+    493,
+    609,
+    861,
+    862,
+    872,
+    873
+  ],
+  "examples": [
+    {
+      "service_id": 494,
+      "names": {
+        "fi": "pakastamotilojen vuokraus",
+        "sv": "uthyrning av fryslokaler",
+        "en": "cold storage space rental"
+      },
+      "catalogue_count": 2,
+      "registry_units": 2,
+      "point_units": 1,
+      "assigned_units": 0,
+      "districts_with_points": 0,
+      "count_disagreement": false
+    },
+    {
+      "service_id": 703,
+      "names": {
+        "fi": "terveysasemat",
+        "sv": "hälsostationer",
+        "en": "health stations"
+      },
+      "catalogue_count": 23,
+      "registry_units": 23,
+      "point_units": 23,
+      "assigned_units": 23,
+      "districts_with_points": 21,
+      "count_disagreement": false
+    },
+    {
+      "service_id": 813,
+      "names": {
+        "fi": "yleiset kirjastot",
+        "sv": "allmänna bibliotek",
+        "en": "public libraries"
+      },
+      "catalogue_count": 46,
+      "registry_units": 46,
+      "point_units": 46,
+      "assigned_units": 46,
+      "districts_with_points": 30,
+      "count_disagreement": false
+    },
+    {
+      "service_id": 861,
+      "names": {
+        "fi": "suomenkielinen esiopetus",
+        "sv": "förskoleundervisning på finska",
+        "en": "pre-primary education in Finnish"
+      },
+      "catalogue_count": 465,
+      "registry_units": 260,
+      "point_units": 260,
+      "assigned_units": 260,
+      "districts_with_points": 34,
+      "count_disagreement": true
+    },
+    {
+      "service_id": 878,
+      "names": {
+        "fi": "oppilaitoskirjastot",
+        "sv": "bibliotek vid läroanstalter",
+        "en": "libraries at educational institutions"
+      },
+      "catalogue_count": null,
+      "registry_units": 0,
+      "point_units": 0,
+      "assigned_units": 0,
+      "districts_with_points": 0,
+      "count_disagreement": null
+    },
+    {
+      "service_id": 962,
+      "names": {
+        "fi": "yhteiskäyttöiset kulkuneuvot, kimppakyydit (kiertotalous)",
+        "sv": "fordon för delad användning, samåkning (cirkulär ekonomi)",
+        "en": "shared transport, rideshare (circular economy)"
+      },
+      "catalogue_count": 1,
+      "registry_units": 1,
+      "point_units": 0,
+      "assigned_units": 0,
+      "districts_with_points": 0,
+      "count_disagreement": false
+    }
+  ],
+  "rows_sha256": "445eaf4c76c3b35969a06fa338cf510a912ba3b25a630daeb0dec6e2d23339b6"
+}

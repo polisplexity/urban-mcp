@@ -33,5 +33,7 @@ jobs:
         run: diff -u cases/helsinki-service-inventory/evidence/district-audit-20261216.json .urban-mcp/helsinki/evidence/district-audit.json
       - name: Compare six nearby searches and the upstream extent query
         run: diff -u cases/helsinki-service-inventory/evidence/nearby-20261216.json .urban-mcp/helsinki/evidence/nearby.json
+      - name: Compare the service catalogue, archive and complete coverage digest
+        run: diff -u cases/helsinki-service-inventory/evidence/service-discovery-20261216.json .urban-mcp/helsinki/evidence/service-discovery.json
       - name: Original server regression suite with its expected empty-workspace environment
         run: docker compose --profile municipal run --rm --entrypoint env inventory -u GDAL_MCP_WORKSPACES python -m pytest /opt/gdal-mcp/test -q -o cache_dir=/tmp/pytest-cache

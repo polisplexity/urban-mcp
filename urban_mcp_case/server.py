@@ -8,13 +8,13 @@ import anyio
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
 import pyogrio
-from pydantic import StrictFloat, StrictInt
+from pydantic import StrictFloat, StrictInt, StrictStr
 from pyproj import CRS
 
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from urban_mcp_case import analysis, district_audit, nearby, sources
+from urban_mcp_case import analysis, discovery, district_audit, nearby, sources
 
 # FastMCP 2.12.3 exposes a read-only instructions property. The underlying
 # pinned MCP Server stores the initialization field used by every host.
@@ -24,6 +24,7 @@ mcp._mcp_server.instructions = (
     "prepare_municipal_data, service_catalog(search='public librar'), and "
     "inventory_by_district. Use audit_district_assignments to check the district counts and boundary cases. "
     "Use nearby_services for straight-line distances from a WGS84 point. "
+    "Use discover_service_data to check which categories have points in the locked snapshot. "
     "Inspect returned dataset paths and artifacts. "
     "Data acquisition is separate from scientific verification. Counts do not "
     "prove service quality or walking accessibility. Use EPSG:3067 for metres. "
@@ -79,6 +80,17 @@ async def prepare_municipal_data() -> dict:
 async def service_catalog(search: str = "", limit: int = 20) -> dict:
     """Find actual service IDs and names before filtering the municipal inventory. Search is a substring in supplied languages (e.g. 'librar' matches library/libraries). IDs use exact membership, without inferred hierarchy. No matches returns an empty result."""
     return await call(analysis.service_catalog, search, limit)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True})
+async def discover_service_data(search: StrictStr = "", offset: StrictInt = 0, limit: StrictInt = 20) -> dict:
+    """Find Helsinki service data by name (English, Finnish, Swedish) or exact numeric ID as text.
+
+    Requires the prepared, locked snapshot and its ZIP. Compare catalogue counts with
+    registry units, usable points and district assignments. Returns source queries,
+    license and archive hashes. Follow next_offset until null. Limit 1 to 100.
+    """
+    return await call(discovery.discover, search, offset, limit)
 
 
 @mcp.tool()

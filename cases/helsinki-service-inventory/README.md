@@ -13,6 +13,11 @@ with the same service IDs after preparation. For all services it explains
 why the district counts sum to 12,397. All 26 remaining points fall outside
 the supplied polygons. The audit leaves the inventory unchanged.
 
+**Check what can be mapped.** After snapshot preparation,
+[`discover_service_data`](discovery.md) compares the catalogue count,
+direct registrations, usable points and district assignments. Search
+by name or ID before interpreting a zero or choosing a category.
+
 **Find services near a point.** Call [`nearby_services`](nearby.md) with
 longitude, latitude and one to ten service IDs. The result includes the
 total within the radius and the nearest registered points. Distances are
@@ -144,6 +149,6 @@ Sources and rights: [Service Map / CC BY 4.0](https://www.hel.fi/palvelukarttaws
 
 ## Contribute
 
-The stdio suite exercises 21 tools, resource and prompt families, and invalid inputs. The original admission covered 19 tools. The [district audit](district-audit.md) and [nearby search](nearby.md) have separate replay evidence. CI restores the pinned snapshot and checks IDs, geometries, pixels, statistics and municipal outputs against native calls. It does not run live city acquisition or model-host tests on every PR.
+The stdio suite exercises 22 tools, resource and prompt families, and invalid inputs. The original admission covered 19 tools. The [district audit](district-audit.md), [nearby search](nearby.md) and [service discovery](discovery.md) have separate replay evidence. CI restores the pinned snapshot and checks IDs, geometries, pixels, statistics and municipal outputs against native calls. It does not run live city acquisition or model-host tests on every PR.
 
 Useful contributions include independent reproduction, source/transformation review, an additional parameter/driver check, clearer errors, specialist indicator review or another municipal case. A new city needs its own recipe, source IDs, preparation and acceptance evidence. Update the [master record](../../MASTER_TEST_RECORD.md), preserve useful failures and follow [CONTRIBUTING.md](../../CONTRIBUTING.md).
