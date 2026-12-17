@@ -50,6 +50,8 @@ tool_timeout_sec = 600
 
 ## Repeat the integration checks
 
+The [17 December 2026 report](unified-mcp-coverage.json) lists the successful calls by tool. See the [test record](../MASTER_TEST_RECORD.md) for the observed failures, corrections and limits.
+
 The [stdio client](../tools/check_unified.py) uses a new temporary folder under `.urban-mcp/gateway-checks/` for every group. It copies the Helsinki inventory snapshot ZIP, the Amsterdam walking inputs, the Helsinki vegetation inputs, the Bologna SUMO inputs, the Odense SWMM sources and the temperature ZIP from the provisioned gateway. Use the locked snapshots. The harvest calls verify or unpack them. The tests do not require a language model. Allow several minutes and several gigabytes of free disk space. The suite keeps results for inspection, including the two full 72-hour drainage outputs.
 
 ```powershell

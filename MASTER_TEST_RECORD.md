@@ -2,11 +2,21 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Unified stdio coverage · 17 December 2026
+
+The [per-tool record](docs/unified-mcp-coverage.json) reports 183 successful calls across all 165 distinct names, including the module index. The [integration client](tools/check_unified.py) ran in six fresh workspaces against the gateway in `e31f223` with Python 3.11.9 and Docker 29.10.1. The six catalogs matched the tool names observed by the separate Codex client. Response hashes were checked against the local files. Raw results and simulation outputs stay outside Git.
+
+- Helsinki covered public-library inventory, a vegetation threshold comparison and two separate GDAL workspaces. Amsterdam exercised a walking link closure and route analysis. Walking data include © OpenStreetMap contributors, ODbL 1.0. The offline grid and SUMO Hello examples are synthetic.
+- The Bologna replay covered session control, a 1,348-vehicle scheduled corridor cohort and baseline versus works30. Odense covered the 72-hour baseline and capacity75 runs, time series, interactive controls, hotstart reload, cancellation and cleanup.
+- The initial block example exceeded the local geographic extent. A helper argument collision stopped the two raster reprojections. The first SWMM check misclassified the expected cancellation message as an error. Corrected requests and an explicit task-ID and state check resolved these issues. All groups ran again on fresh copies.
+
+These are successful example calls through MCP. The eight Codex calls below remain a separate host check. No field calibration, independent review or general-purpose runtime installation was tested.
+
 ## Single local Urban MCP connection · 17 December 2026
 
 The [Codex gateway](docs/unified-mcp.md) combines 157 operations in this checkout at base `94db502`, seven from the separate Toolkit at `9b75956` and a module index. Python 3.11.9 served the aggregate. An isolated Codex app-server session loaded the registered stanza, matched 165 tool names, seven resources and 44 templates, and executed eight calls without a model turn. Direct stdio also listed 11 prompts. The local checks across 22 modules exercised 67 distinct tools, 13 resource reads and seven prompts. Forty of the 41 previously recorded small-case results matched structured hashes. The remaining DXF differed in bytes. Reopening it confirmed a closed 5,000 by 4,000 mm outline and 20 m².
 
-Initial probes rejected older records for Helsinki, SUMO, vegetation and SWMM. Current case manifests and source were mounted read-only. Helsinki was prepared again on a copy and the other workspaces used matching prepared records. Rechecks passed. Machine-specific logs and inputs remain under the ignored `.urban-mcp/unified/` directory. This covers local routing and selected operations. Full tool coverage, independent agent interpretation, calibration and third-city qualification remain separate.
+Initial probes rejected older records for Helsinki, SUMO, vegetation and SWMM. Current case manifests and source were mounted read-only. Helsinki was prepared again on a copy and the other workspaces used matching prepared records. Rechecks passed. Machine-specific logs and inputs remain under the ignored `.urban-mcp/unified/` directory. This first check covered local routing and selected operations. The subsequent full stdio run is documented above. Independent agent interpretation, calibration and third-city qualification remain separate.
 
 ## Where do the projected slabs overlap? · 17 December 2026
 
