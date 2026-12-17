@@ -1,0 +1,52 @@
+{
+  "source": "SYNTHETIC TEST ONLY",
+  "python": "3.12.14",
+  "mcp_sdk": "1.30.0",
+  "xlrd": "2.0.2",
+  "protocol": "2025-11-25",
+  "transport": "stdio",
+  "calls_including_rejections": {
+    "temperature_stations": 14,
+    "compare_station_temperatures": 31,
+    "temperature_hourly_profile": 3
+  },
+  "expected_rejections": 6,
+  "native_matches": true,
+  "recovery": true,
+  "archive_sha256": null,
+  "workbook_sha256": null,
+  "expected_calendar_rows": 8784,
+  "absent_rows": 8779,
+  "columns": 3,
+  "columns_with_data": 2,
+  "observations": 6,
+  "example": {
+    "source": "SYNTHETIC TEST ONLY",
+    "period": "2024-01",
+    "unit": "degC",
+    "clock": "FECHA and HORA 1 to 24 as published, including 24 on the same date.",
+    "limits": "Point observations only. Missingness may bias results. No spatial or causal inference.",
+    "left": "AAA",
+    "right": "BBB",
+    "method": "Matched slots only. Left minus right. Nearest-rank P10 and P90 describe observed differences, not confidence limits. Hours are correlated.",
+    "result": {
+      "hour": null,
+      "expected": 744,
+      "paired": 2,
+      "days_with_pairs": 2,
+      "absent_rows": 739,
+      "missing_left_only": 1,
+      "missing_right_only": 1,
+      "missing_both": 1,
+      "coverage_pct": 0.27,
+      "left_mean": 5.5,
+      "right_mean": 5.0,
+      "mean_difference": 0.5,
+      "p10": -1.2,
+      "p90": 2.2,
+      "left_warmer": 1,
+      "tied": 0,
+      "right_warmer": 1
+    }
+  }
+}

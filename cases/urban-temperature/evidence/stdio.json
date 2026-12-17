@@ -1,0 +1,52 @@
+{
+  "source": "https://www.aire.cdmx.gob.mx/descargas/Opendata/Bases_publicas/REDMET/24REDMET.zip",
+  "python": "3.12.14",
+  "mcp_sdk": "1.30.0",
+  "xlrd": "2.0.2",
+  "protocol": "2025-11-25",
+  "transport": "stdio",
+  "calls_including_rejections": {
+    "temperature_stations": 14,
+    "compare_station_temperatures": 56,
+    "temperature_hourly_profile": 28
+  },
+  "expected_rejections": 6,
+  "native_matches": true,
+  "recovery": true,
+  "archive_sha256": "6a8047004fdc9a9d52f5556e463dd821135b80ebdde3a4a15901109ca9e23031",
+  "workbook_sha256": "e74aa1fa50a0a0ea8c44cf0e402cf8473ab00f7c1df9fe0fcc3c34750d990f69",
+  "expected_calendar_rows": 8784,
+  "absent_rows": 8,
+  "columns": 28,
+  "columns_with_data": 23,
+  "observations": 125319,
+  "example": {
+    "source": "https://www.aire.cdmx.gob.mx/descargas/Opendata/Bases_publicas/REDMET/24REDMET.zip",
+    "period": "2024-05",
+    "unit": "degC",
+    "clock": "FECHA and HORA 1 to 24 as published, including 24 on the same date.",
+    "limits": "Point observations only. Missingness may bias results. No spatial or causal inference.",
+    "left": "MER",
+    "right": "PED",
+    "method": "Matched slots only. Left minus right. Nearest-rank P10 and P90 describe observed differences, not confidence limits. Hours are correlated.",
+    "result": {
+      "hour": null,
+      "expected": 744,
+      "paired": 416,
+      "days_with_pairs": 21,
+      "absent_rows": 0,
+      "missing_left_only": 200,
+      "missing_right_only": 117,
+      "missing_both": 11,
+      "coverage_pct": 55.91,
+      "left_mean": 25.4805,
+      "right_mean": 22.2918,
+      "mean_difference": 3.1887,
+      "p10": 2.4,
+      "p90": 4.0,
+      "left_warmer": 413,
+      "tied": 0,
+      "right_warmer": 3
+    }
+  }
+}
