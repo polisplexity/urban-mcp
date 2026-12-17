@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Docker context portability · 17 December 2026
+
+A municipal analyst can [select an existing local Docker context](docs/unified-mcp.md#choose-a-docker-context) without switching the machine-wide selection. On Windows with Python 3.11.9, Docker 29.10.1 and Compose 5.8.1, doctor passed for the active `desktop-linux` context and an explicit `default` override. An unknown override returned exit 1 with no selected context. Both working contexts reached the same local Docker installation.
+
+With the explicit override and a fresh data path containing spaces, discovery loaded 22 modules. An MCP stdio client negotiated 2025-11-25 and listed 165 tools. A read-only temperature ZIP mount returned May 2024 station data with 744 expected observations per station. The separate synthetic walking preflight passed. The global Docker context and original catalog hash were unchanged.
+
+[Argument fixtures](tests/test_unified_context.py) cover Windows and POSIX paths, unavailable contexts and context pinning. No native Linux or macOS host, remote daemon or new municipal dataset was validated in this check.
+
 ## Local installation diagnostics · 17 December 2026
 
 The [gateway diagnostic](docs/unified-mcp.md#check-the-local-installation) gives an operator a list of prerequisites before connecting a client. On Windows with Python 3.11.9, Docker 29.10.1 and Compose 5.8.1, 55 checks passed and the cached catalog listed 165 entries. An isolated copy of the launcher with no Docker on PATH, no sibling Toolkit, no cases and no catalog exited with code 1, reported 54 missing checks and created no data directory. A separate live BIM inventory call returned 15 slabs. The [diagnostic tests](tests/test_unified_doctor.py) exercise missing images, unavailable Docker, timeout, missing inputs and corrupted catalogs. File presence is only a prerequisite. This test makes no new scientific or host qualification claim.
