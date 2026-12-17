@@ -110,6 +110,40 @@ async def check_projects(entry, env, version, work):
     print("Passed project creation, selection, invalid ID recovery and restart.")
 
 
+async def check_boundaries(entry, env, version, work, storage):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require("set_study_area" in names, "Missing geo extra")
+        listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        pid = listing["projects"][0]["project_id"]
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+
+        async def assign(**kwargs):
+            return await rpc("tools/call", name="set_study_area", arguments={"project_id": pid, **kwargs})
+
+        west = dict(name="Valley", source_id="Synthetic west", crs="EPSG:4326", units="degree",
+                    geometry=dict(type="Polygon", coordinates=[[[-75, 45], [-74, 45], [-75, 46], [-75, 45]]]))
+        east = dict(name="Valley", source_id="Synthetic east", municipal_code="002", crs="EPSG:32633", units="m",
+                    geometry=dict(type="Polygon", coordinates=[[[500000, 5100000], [500100, 5100000],
+                                                               [500000, 5100100], [500000, 5100000]]]))
+        first = answer(await assign(boundary=west))["study_area"]
+        project = storage / pid
+        initial = project / "prepared/study-areas/00000001/area.json"
+        saved = initial.read_bytes()
+        (project / "inputs/boundaries.json").write_text(json.dumps([west, east]), encoding="utf8")
+        missing = {k: v for k, v in west.items() if k != "crs"}
+        empty = dict(west, geometry=dict(type="Polygon", coordinates=[]))
+        for invalid in ({"name": "Valley"}, {"boundary": missing}, {"boundary": empty}):
+            require((await assign(**invalid)).get("isError") is True, "Invalid study area accepted")
+        second = answer(await assign(municipal_code="002"))["study_area"]
+        require(second["revision"] == 2 and first["boundary_sha256"] != second["boundary_sha256"]
+                and second["source_id"] == east["source_id"] and initial.read_bytes() == saved,
+                "Unexpected boundary history")
+    async with client_session(entry, env, version, work) as (rpc, _):
+        reopened = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        require(reopened["study_area"] == second, "Restart lost the latest boundary")
+    print("Passed direct polygon, ambiguous selector, invalid geometry, missing CRS, code lookup and reopen.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -121,7 +155,7 @@ def clean_environment(root):
     return env
 
 
-def check(wheel, root):
+def check(wheel, root, geo_wheels=None):
     require(wheel.is_file() and wheel.suffix == ".whl", "Expected a local wheel file")
     env = clean_environment(root)
     work = root / "operator data"
@@ -172,6 +206,10 @@ def check(wheel, root):
     require(Path(project_entry["command"]) == command
             and project_entry["args"] == ["--projects-root", str(storage), "serve"], "Unexpected project command")
     asyncio.run(check_projects(project_entry, env, version, work))
+    if geo_wheels is not None:
+        require(geo_wheels.is_dir(), "Expected a local directory of geo dependency wheels")
+        pip("install", "--no-index", "--only-binary=:all:", "--find-links", geo_wheels, f"{wheel}[geo]")
+        asyncio.run(check_boundaries(project_entry, env, version, work, storage))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
@@ -191,6 +229,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--work", type=Path, help="Existing parent for the temporary install")
+    parser.add_argument("--geo-wheels", type=Path, help="Also test project boundaries with local binary wheels")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.work, prefix="wheel check ") as folder:
-        check(args.wheel.resolve(strict=True), Path(folder).resolve())
+        check(args.wheel.resolve(strict=True), Path(folder).resolve(),
+              args.geo_wheels.resolve(strict=True) if args.geo_wheels else None)

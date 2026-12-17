@@ -1,3 +1,5 @@
-# Metadata validation only; not the product or engine runtime.
+# Repository validation and project boundary tests.
 jsonschema==4.26.0
 PyYAML==6.0.3
+shapely==2.1.2
+pyproj==3.7.2

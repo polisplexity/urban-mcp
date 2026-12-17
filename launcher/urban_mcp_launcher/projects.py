@@ -3,11 +3,11 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import stat
 import tempfile
 from uuid import uuid4
 
-from . import __version__
+from . import __version__, study_area
+from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
 FOLDERS = ("inputs", "prepared", "outputs")
@@ -32,20 +32,6 @@ TOOLS = [
 ]
 
 
-def directory(path):
-    info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-        raise ValueError("Expected an ordinary project directory.")
-    return path
-
-
-def unique_fields(pairs):
-    record = dict(pairs)
-    if len(record) != len(pairs):
-        raise ValueError("Repeated project metadata field.")
-    return record
-
-
 class Projects:
     def __init__(self, root):
         try:
@@ -57,7 +43,8 @@ class Projects:
         self.selected = None
 
     def catalog(self):
-        return dict(tools=TOOLS, resources=[], resourceTemplates=[], prompts=[], instructions=GUIDE,
+        tools = [*TOOLS, study_area.TOOL] if study_area.available() else TOOLS
+        return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=GUIDE,
                     server={"name": "urban-mcp", "version": __version__})
 
     def create(self, name):
@@ -85,12 +72,7 @@ class Projects:
         path = directory(directory(self.root) / project_id)
         for folder in FOLDERS:
             directory(path / folder)
-        manifest = path / "project.json"
-        info = manifest.lstat()
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 4096
-                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
-            raise ValueError("Invalid project metadata file.")
-        record = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+        record = read_record(path / "project.json", 4096)
         return path, validate_metadata(record, project_id)
 
     def selected_directory(self, project_id):
@@ -117,11 +99,19 @@ class Projects:
             elif name == "list_projects" and not args:
                 value = self.listing()
             elif name == "select_project" and set(args) == {"project_id"}:
-                record = self._open(args["project_id"])[1]
-                self.selected = record["project_id"]
+                path, record = self._open(args["project_id"])
                 value = {"project": record}
+                current = study_area.current(path)
+                if current is not None:
+                    value["study_area"] = current
+                self.selected = record["project_id"]
+            elif name == "set_study_area" and study_area.available():
+                path = self.selected_directory(args.get("project_id"))
+                value = {"study_area": study_area.save(path, args)}
             else:
                 raise ValueError("Unexpected project arguments.")
+        except study_area.StudyError as exc:
+            return {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
         except (ValueError, OSError, RecursionError):
             message = ("Check the display name and project storage." if name == "create_project"
                        else "Check the project ID, arguments and project storage.")
