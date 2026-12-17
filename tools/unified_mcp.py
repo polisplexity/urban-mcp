@@ -79,87 +79,134 @@ def _required_inputs():
             f"sources/{city}/manifest.json", f"models/{city}/quality.json", f"models/{city}/baseline.inp"]
 
 
-def _catalog_size():
+def profile(value):
+    if value is None:
+        return SERVICES
+    keys = [key.strip() for key in value.split(",")]
+    selected = tuple(key for key in SERVICES if key in keys)
+    if len(keys) != len(selected):
+        raise ValueError("URBAN_MCP_MODULES requires distinct names from " + ", ".join(SERVICES))
+    return selected
+
+
+def catalog_path(modules):
+    if modules == SERVICES:
+        return CATALOG
+    return CATALOG.parent / "profiles" / ("-".join(modules) + ".json")
+
+
+def load_gateway(modules):
     try:
-        data = json.loads(CATALOG.read_bytes())
-        if not isinstance(data, dict) or set(data) != set(SERVICES):
-            return 0
-        for module in data.values():
-            if not all(isinstance(module[f], list) for f in FAMILIES.values()):
-                return 0
-            if not module["tools"] or any(not isinstance(tool["inputSchema"], dict)
-                                          or not isinstance(tool["name"], str) or not tool["name"]
-                                          for tool in module["tools"]):
-                return 0
-        return len(Gateway(data).public["tools"])
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-        return 0
+        return Gateway.from_catalog(json.loads(catalog_path(modules).read_bytes()), modules)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
+        raise RuntimeError("Run refresh for the selected Urban MCP modules.") from exc
 
 
-def doctor(json_output=False):
-    """Check the provisioned full profile without starting a single MCP backend."""
+def doctor(json_output=False, modules=SERVICES):
+    """Check selected prerequisites without starting a single MCP backend."""
     checks = []
+    unavailable = set()
+    toolkit_modules = set(modules) & {"registry", "shapely"}
+    docker_modules = set(modules) - toolkit_modules
+    reference = set(modules) & {"hello", "trip"}
 
-    def record(key, ok, remedy):
+    def record(key, ok, remedy, owners=modules):
         checks.append(dict(id=key, ok=bool(ok), action=None if ok else remedy))
+        if not ok:
+            unavailable.update(owners)
 
     record("python", sys.version_info >= (3, 11), "Use Python 3.11 or newer.")
-    docker, context = docker_target()
-    record("docker.cli", docker, "Install Docker with the Compose plugin and check PATH.")
-    cmd = [docker, "--context", context]
-    record("docker.compose", context and _probe(cmd + ["compose", "version", "--short"]),
-           "Install the Docker Compose plugin.")
-    inventory = _probe(cmd + ["image", "ls", "--format", "{{.Repository}}:{{.Tag}}"]) if context else None
-    record("docker.context", inventory is not None,
-           f"Start the engine for {context}." if context else
-           f"Check docker context show or set {CONTEXT_ENV} to an existing context.")
-    images = set((inventory or "").splitlines())
+    context = None
+    images = set()
+    if docker_modules:
+        docker, context = docker_target()
+        record("docker.cli", docker, "Install Docker with the Compose plugin and check PATH.", docker_modules)
+        cmd = [docker, "--context", context]
+        record("docker.compose", context and _probe(cmd + ["compose", "version", "--short"]),
+               "Install the Docker Compose plugin.", docker_modules)
+        inventory = _probe(cmd + ["image", "ls", "--format", "{{.Repository}}:{{.Tag}}"]) if context else None
+        record("docker.context", inventory is not None,
+               f"Start the engine for {context}." if context else
+               f"Check docker context show or set {CONTEXT_ENV} to an existing context.", docker_modules)
+        images = set((inventory or "").splitlines())
     for key in MAIN:
+        owners = {key} & docker_modules
+        if key == "walking" and "local" in modules:
+            owners.add("local")
+        if key == "sumo":
+            owners.update(reference)
+        if not owners:
+            continue
         module = "urban_mcp_" + ("case" if key == "municipal" else key)
         case = "helsinki-service-inventory" if key == "municipal" else "two-city-" + key
         files = [ROOT / "compose.yaml", ROOT / module / "__main__.py", ROOT / "cases" / case / "recipe.json"]
-        record("source." + key, all(p.is_file() for p in files), f"Restore the {key} case and adapter sources.")
+        if key in modules or "local" in owners:
+            if key == "vegetation":
+                files.append(ROOT / "urban_mcp_case/__main__.py")
+            record("source." + key, all(p.is_file() for p in files),
+                   f"Restore the {key} case and adapter sources.", owners - reference)
         tag = "urban-mcp-" + ("inventory" if key == "municipal" else key) + ":dev"
-        record("image." + key, tag in images, f"Build {tag} using the {key} case instructions.")
+        record("image." + key, tag in images, f"Build {tag} using the {key} case instructions.", owners)
     for key, (folder, service) in CASES.items():
+        if key not in modules:
+            continue
         compose = ROOT / "cases" / folder / "compose.yaml"
         try:
             project = re.search(r"(?m)^name:\s*([a-z0-9_-]+)\s*$", compose.read_text(encoding="utf-8"))
         except (OSError, UnicodeError):
             project = None
-        record("source." + key, project, f"Restore cases/{folder}/compose.yaml.")
+        record("source." + key, project, f"Restore cases/{folder}/compose.yaml.", [key])
         record("image." + key, project and f"{project[1]}-{service}:latest" in images,
-               f"Build {service} using cases/{folder}/README.md.")
-    hello = ROOT / "cases/sumo-reference-hello"
-    record("source.hello", all((hello / name).is_file() for name in ("compose.yaml", "binding.py", "trip.py"))
-           and (ROOT / "tools/reference_case.py").is_file(), "Restore the SUMO Hello case and reference utility.")
-    record("source.local", (ROOT / "urban_mcp_walking/local_server.py").is_file(),
-           "Restore the local walking server.")
-    toolkit = ROOT.parent / "urban-mcp-toolkit"
-    venv = toolkit / ".venv"
-    record("toolkit.checkout", (toolkit / "src/urban_mcp_toolkit/server.py").is_file()
-           and (toolkit / "src/urban_mcp_toolkit/adapters/shapely.py").is_file(),
-           "Check out urban-mcp-toolkit alongside urban-mcp.")
-    sites = [venv / "Lib/site-packages", *venv.glob("lib/python*/site-packages")]
-    installed = any(all(any(site.glob(pkg + "-*.dist-info")) for pkg in ("urban_mcp_toolkit", "mcp", "shapely"))
-                    for site in sites)
-    record("toolkit.environment", toolkit_python().is_file() and installed,
-           "Install the editable Toolkit with its geometry extra in the sibling .venv.")
+               f"Build {service} using cases/{folder}/README.md.", [key])
+    if reference:
+        hello = ROOT / "cases/sumo-reference-hello"
+        record("source.hello", all((hello / name).is_file() for name in ("compose.yaml", "binding.py", "trip.py"))
+               and (ROOT / "tools/reference_case.py").is_file(),
+               "Restore the SUMO Hello case and reference utility.", reference)
+    if "local" in modules:
+        record("source.local", (ROOT / "urban_mcp_walking/local_server.py").is_file(),
+               "Restore the local walking server.", ["local"])
+    if toolkit_modules:
+        toolkit = ROOT.parent / "urban-mcp-toolkit"
+        venv = toolkit / ".venv"
+        source = toolkit / "src/urban_mcp_toolkit"
+        record("toolkit.checkout", (source / "server.py").is_file(),
+               "Check out urban-mcp-toolkit alongside urban-mcp.", toolkit_modules)
+        sites = [venv / "Lib/site-packages", *venv.glob("lib/python*/site-packages")]
+        installed = [site for site in sites if all(any(site.glob(pkg + "-*.dist-info"))
+                                                   for pkg in ("urban_mcp_toolkit", "mcp"))]
+        record("toolkit.environment", toolkit_python().is_file() and installed,
+               "Install the editable Toolkit in the sibling .venv.", toolkit_modules)
+        if "shapely" in modules:
+            record("toolkit.geometry", (source / "adapters/shapely.py").is_file()
+                   and any(any(site.glob("shapely-*.dist-info")) for site in installed),
+                   "Install the Toolkit geometry extra in the sibling .venv.", ["shapely"])
     for key, folder, names in _required_inputs():
+        owners = reference if key == "hello" else {key.split(".")[0]} & docker_modules
+        if not owners:
+            continue
         try:
             present = all((folder / item).is_file() and (folder / item).stat().st_size for item in names)
         except OSError:
             present = False
-        record("inputs." + key, present, f"Prepare the {key} inputs listed in docs/unified-mcp.md.")
-    count = _catalog_size()
+        record("inputs." + key, present, f"Prepare the {key} inputs listed in docs/unified-mcp.md.", owners)
+    try:
+        count = len(load_gateway(modules).public["tools"])
+    except RuntimeError:
+        count = 0
     record("catalog", count, "Run refresh after resolving the other checks.")
+    states = dict.fromkeys(SERVICES, "unconfigured")
+    for key in modules:
+        states[key] = "unavailable" if key in unavailable else "available"
     ok = all(item["ok"] for item in checks)
     report = dict(ok=ok, context=context, python=sys.version.split()[0], catalog_tools=count,
-                  checks=checks, scope="Local prerequisites only. No live tool or data integrity verification.")
+                  modules=states, checks=checks, scope="Local prerequisites only. No live tool or data integrity verification.")
     if json_output:
         print(json.dumps(report))
     else:
         print(f"Urban MCP | Python {report['python']} | Docker {context or 'unavailable'} | {count} catalog entries")
+        for state in ("available", "unavailable", "unconfigured"):
+            print(state, ", ".join(k for k, v in states.items() if v == state) or "-")
         for item in checks:
             print("OK  " if item["ok"] else "FAIL", item["id"], item["action"] or "")
         print(report["scope"])
@@ -295,7 +342,7 @@ class Service:
             await self.stop()
 
 
-async def refresh():
+async def refresh(modules=SERVICES):
     slots = asyncio.Semaphore(3)
 
     async def read(key):
@@ -304,15 +351,21 @@ async def refresh():
             print(key, *(len(result[f]) for f in FAMILIES.values()), flush=True)
             return result
 
-    records = await asyncio.gather(*(read(key) for key in SERVICES), return_exceptions=True)
-    errors = {k: repr(v) for k, v in zip(SERVICES, records) if isinstance(v, BaseException)}
+    records = await asyncio.gather(*(read(key) for key in modules), return_exceptions=True)
+    errors = {k: repr(v) for k, v in zip(modules, records) if isinstance(v, BaseException)}
     if errors:
         raise RuntimeError(errors)
-    catalog = dict(zip(SERVICES, records))
-    Gateway(catalog)  # Reject ambiguous names before replacing the working catalog.
-    tmp = CATALOG.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_bytes(encode(catalog))
-    tmp.replace(CATALOG)
+    catalog = dict(zip(modules, records))
+    Gateway.from_catalog(catalog, modules)
+    payload = encode(catalog)
+    path = catalog_path(modules)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    try:
+        tmp.write_bytes(payload)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 GUIDE = """Urban MCP. Use urban_catalog to find tools and original instructions by module.
@@ -320,13 +373,25 @@ Check the relevant status before harvesting or preparing data. Historical SUMO a
 replays are not calibrated predictions. The local walking package is synthetic-grid.
 Unprefixed GDAL tools use Helsinki inventory. vegetation_* GDAL tools use vegetation files.
 Research catalog entries are not installed tools. Preserve sources, dates, rights and limits."""
-INDEX = {
-    "name": "urban_catalog",
-    "description": "List all Urban MCP modules and tools. Set module for original instructions and resources.",
-    "inputSchema": {"type": "object", "properties": {"module": {"type": "string", "enum": list(SERVICES)}},
-                    "additionalProperties": False},
-    "annotations": {"readOnlyHint": True, "openWorldHint": False},
-}
+
+
+def index_tool(modules):
+    return {
+        "name": "urban_catalog",
+        "description": "List configured modules and tools. Set module for original instructions and resources.",
+        "inputSchema": {"type": "object", "properties": {"module": {"type": "string", "enum": list(modules)}},
+                        "additionalProperties": False},
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    }
+
+
+def vegetation_alias(family, name):
+    """Inventory owns bare GDAL names even when it is absent."""
+    if family == "tools":
+        return name == "store_justification" or name.startswith(("raster_", "vector_"))
+    if family == "prompts":
+        return name.startswith("justify")
+    return name.startswith(("catalog:", "query:", "reference:", "metadata:"))
 
 
 def template_pattern(uri):
@@ -335,26 +400,39 @@ def template_pattern(uri):
 
 
 class Gateway:
-    def __init__(self, data):
-        if set(data) != set(SERVICES):
-            raise RuntimeError("Refresh the Urban MCP catalog")
+    @classmethod
+    def from_catalog(cls, data, modules):
+        for key in modules:
+            record = data[key]
+            if (not all(isinstance(record[f], list) for f in FAMILIES.values())
+                    or not record["tools"] or not isinstance(record["server"], dict)
+                    or not isinstance(record["instructions"], str)
+                    or any(not isinstance(t["inputSchema"], dict) for t in record["tools"])):
+                raise ValueError(f"Invalid discovery for {key}")
+        return cls(data, modules)
+
+    def __init__(self, data, modules=SERVICES):
+        if set(data) != set(modules):
+            raise ValueError("Catalog does not match selected modules")
         self.data = data
-        self.services = {k: Service(k) for k in SERVICES}
+        self.services = {k: Service(k) for k in modules}
         self.slots = asyncio.Semaphore(4)
         self.routes = {f: {} for f in FAMILIES.values()}
         self.public = {f: [] for f in FAMILIES.values()}
         self.templates = []
-        self.public["tools"].append(INDEX)
-        for key in SERVICES:
+        self.public["tools"].append(index_tool(modules))
+        for key in modules:
             for family, field in (("tools", "name"), ("prompts", "name"),
                                   ("resources", "uri"), ("resourceTemplates", "uriTemplate")):
                 for item in data[key][family]:
                     original = name = item[field]
-                    if name in self.routes[family]:
+                    if not isinstance(name, str) or not name.strip():
+                        raise ValueError(f"Invalid {family} identity for {key}")
+                    if key == "vegetation" and vegetation_alias(family, name):
                         name = key + ("_" if field == "name" else "-") + name
                         item = {**item, field: name, "description": f"[{key} workspace] " +
                                 (item.get("description") or original)}
-                    if name in self.routes[family] or name == INDEX["name"]:
+                    if name in self.routes[family] or name == "urban_catalog":
                         raise ValueError(f"Ambiguous {name}")
                     self.routes[family][name] = (key, original)
                     self.public[family].append(item)
@@ -363,10 +441,10 @@ class Gateway:
 
     def index(self, args):
         key = args.get("module")
-        if args and (set(args) != {"module"} or key not in SERVICES):
+        if args and (set(args) != {"module"} or key not in self.services):
             raise ValueError("Unknown module")
         info = {"tool_count": len(self.public["tools"]), "guide": GUIDE, "modules": {}}
-        for k in [key] if key else SERVICES:
+        for k in [key] if key else self.services:
             record = {f: [name for name, (owner, _) in table.items() if owner == k]
                       for f, table in self.routes.items() if key or f == "tools"}
             if key:
@@ -432,7 +510,7 @@ class Gateway:
         name, args = params["name"], params.get("arguments", {})
         if not isinstance(name, str) or not isinstance(args, dict):
             raise ValueError("Invalid MCP arguments")
-        if family == "tools" and name == INDEX["name"]:
+        if family == "tools" and name == "urban_catalog":
             return self.index(args)
         key, real = self.routes[family][name]
         return await self.forward(key, method, {"name": real, "arguments": args})
@@ -441,8 +519,8 @@ class Gateway:
         await asyncio.gather(*(s.stop() for s in self.services.values()))
 
 
-async def serve():
-    gateway = Gateway(json.loads(CATALOG.read_bytes()))
+async def serve(modules=SERVICES):
+    gateway = load_gateway(modules)
     tasks = {}
 
     def send(ident, **data):
@@ -495,9 +573,9 @@ async def serve():
         await gateway.close()
 
 
-async def call_once():
+async def call_once(modules=SERVICES):
     """Dispatch one complete tools/call parameter object from stdin."""
-    gateway = Gateway(json.loads(CATALOG.read_bytes()))
+    gateway = load_gateway(modules)
     try:
         result = await gateway.request("tools/call", json.load(sys.stdin))
         sys.stdout.buffer.write(encode(result))
@@ -507,9 +585,13 @@ async def call_once():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["doctor"], ["doctor", "--json"]):
-        sys.exit(doctor("--json" in sys.argv))
-    actions = {"serve": serve, "refresh": refresh, "call": call_once}
-    if len(sys.argv) != 2 or sys.argv[1] not in actions:
-        sys.exit("Usage: unified_mcp.py serve|refresh|call|doctor [--json]")
-    sys.exit(asyncio.run(actions[sys.argv[1]]()))
+    try:
+        selected = profile(os.environ.get("URBAN_MCP_MODULES"))
+        if sys.argv[1:] in (["doctor"], ["doctor", "--json"]):
+            sys.exit(doctor("--json" in sys.argv, selected))
+        actions = {"serve": serve, "refresh": refresh, "call": call_once}
+        if len(sys.argv) != 2 or sys.argv[1] not in actions:
+            sys.exit("Usage: unified_mcp.py serve|refresh|call|doctor [--json]")
+        sys.exit(asyncio.run(actions[sys.argv[1]](selected)))
+    except (RuntimeError, ValueError) as exc:
+        sys.exit(str(exc))

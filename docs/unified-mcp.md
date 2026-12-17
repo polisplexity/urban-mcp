@@ -19,6 +19,27 @@ Start with the relevant status before any preparation. Keep research candidates 
 
 Unprefixed GDAL names use inventory files. Duplicate GDAL tools and prompts for vegetation have the prefix `vegetation_`. Duplicate resource schemes use `vegetation-`, for example `vegetation-catalog://workspace/summary/all`. The gateway strips these prefixes before dispatch. Other tool names are unchanged.
 
+## Start with one module
+
+Choose the modules your client should see. For example, with Python 3.11+, a local Docker engine with Compose and the [BIM image built locally](../cases/bim-footprints/README.md#run-the-read-only-case), run these commands in PowerShell from the checkout root. The BIM case uses an embedded IFC sample. It needs no Toolkit installation.
+
+```powershell
+$env:URBAN_MCP_MODULES = 'bim'
+python -I -B -X utf8 tools/unified_mcp.py refresh
+python -I -B -X utf8 tools/unified_mcp.py doctor --json
+'{"name":"bim_slab_inventory","arguments":{}}' | python -I -B -X utf8 tools/unified_mcp.py call
+```
+
+For a persistent stdio client, use the [server configuration below](#connect-one-client) and add this line inside `[mcp_servers.urban_mcp]` for Codex. In other clients set the same variable in the server process environment. Restart the client. Ask it to list the slabs in the IFC sample using `bim_slab_inventory`. Expect four BIM tools plus `urban_catalog` and 15 slabs in the sample.
+
+```toml
+env = { URBAN_MCP_MODULES = "bim" }
+```
+
+Use comma-separated names from the table, for example `walking,vegetation`. Order and surrounding spaces are ignored. Empty, duplicated and unknown entries fail. Use the same selection for `doctor`, `refresh`, `serve` and `call`. To restore strict discovery of all 22 modules, remove the client setting and run `Remove-Item Env:URBAN_MCP_MODULES` in the PowerShell session.
+
+Each subset has its own catalog under `.urban-mcp/unified/profiles/`. The full profile keeps `.urban-mcp/unified/catalog.json`. Discovery contacts only selected services and replaces that profile's catalog only after all selected services return valid, unambiguous listings. Missing or mismatched catalogs require a refresh. After a failed refresh restore the missing dependency and retry. Existing catalogs retain their last complete listing. Profiles share the same underlying case workspaces and permissions. Vegetation keeps its GDAL prefixes even when inventory is excluded.
+
 ## Check the local installation
 
 From the checkout root, use an existing Python 3.11+ interpreter. These commands work before the first successful discovery.
@@ -28,7 +49,9 @@ python -I -B -X utf8 tools/unified_mcp.py doctor
 python -I -B -X utf8 tools/unified_mcp.py doctor --json
 ```
 
-The command checks the full local profile. It lists local image tags in the same Docker context as the launcher, checks the Compose plugin, looks for source files, Toolkit installation metadata, sample files and nonempty workspace inputs, and parses the cached catalog. It never builds, downloads, starts a container, selects a global Docker context or changes the catalog. Docker command output is excluded from the report.
+The command checks the selected profile, defaulting to the full installation. It lists local image tags in the same Docker context as the launcher, checks the Compose plugin, looks for source files, Toolkit installation metadata, sample files and nonempty workspace inputs, and parses the cached catalog. It never builds, downloads, starts a container, selects a global Docker context or changes the catalog. Docker command output is excluded from the report.
+
+The JSON field `modules` reports each service as `unconfigured` when excluded, `unavailable` when selected with a missing prerequisite or invalid profile catalog, and `available` when its local checks pass. If the profile has no usable catalog, every selected service is unavailable until discovery succeeds. Use `urban_catalog` for the configured list and test an actual operation to confirm live behavior.
 
 A zero exit code indicates the checked prerequisites are present. Exit code 1 lists missing prerequisites. In JSON, inspect `checks` by stable `id` and use `action` for each failed check. For a new installation, resolve missing runtimes and inputs before running `refresh` to create the catalog. If the engine is unavailable, resolve that first and rerun the command before acting on image failures.
 
@@ -50,7 +73,7 @@ Use a trusted local engine that can access the same host files as the launcher. 
 
 ## Local dependencies and maintenance
 
-This is an operator configuration. It uses Python 3.11+, a local Docker context with Compose and Linux containers, prebuilt local images for the 20 Docker services, and a sibling checkout of Urban MCP Toolkit with its own installed `.venv` including Shapely. Keep the gateway script and both checkouts at their configured locations. The package for local walking is the repository's synthetic grid. The temperature ZIP belongs at `.urban-mcp/unified/24REDMET.zip`, and the Hello fixture uses the case's prepared inputs. Keep the dedicated `municipal`, `walking`, `vegetation`, `sumo`, `swmm` and `local` work directories under `.urban-mcp/unified/` outside Git. Original records remain separate. Use case preparation workflows for any changed datasets or methods.
+The full operator configuration uses Python 3.11+, a local Docker context with Compose and Linux containers, prebuilt local images for the 20 Docker services, and a sibling checkout of Urban MCP Toolkit with its own installed `.venv` including Shapely. Keep the gateway script and both checkouts at their configured locations. The package for local walking is the repository's synthetic grid. The temperature ZIP belongs at `.urban-mcp/unified/24REDMET.zip`, and the Hello fixture uses the case's prepared inputs. Keep the dedicated `municipal`, `walking`, `vegetation`, `sumo`, `swmm` and `local` work directories under `.urban-mcp/unified/` outside Git. Original records remain separate. Use case preparation workflows for any changed datasets or methods.
 
 From the repository root, after a reviewed change to the installed tools, run the first command to rediscover the full catalog. Use the second for a single request outside an active MCP session. The final command starts the server used by Codex.
 
@@ -60,12 +83,12 @@ From the repository root, after a reviewed change to the installed tools, run th
 .tools/venv/Scripts/python.exe -I -B -X utf8 tools/unified_mcp.py serve
 ```
 
-Discovery replaces the local catalog only after all modules respond. A restarted client reads the updated catalog. Running services start on demand. The five city backends retain their sessions until disconnect. Other backends stop after each request. A failed or cancelled operation is never retried automatically.
+A restarted client reads the updated catalog. Running services start on demand. The five city backends retain their sessions until disconnect. Other backends stop after each request. A failed or cancelled operation is never retried automatically.
 
 
 ## Connect one client
 
-This configuration targets an already provisioned operator machine. Install the [Toolkit](https://github.com/polisplexity/urban-mcp-toolkit) in a sibling directory named `urban-mcp-toolkit` with its editable geometry extra. The tested revision was `9b75956`. Keep each runtime in its own environment. Build the images and prepare the licensed inputs using the relevant [case instructions](../README.md#executable-cases-on-main). Docker runs use the local images without pulling. The registry searches research metadata and never installs a candidate.
+For a full installation or a profile including `registry` or `shapely`, install the [Toolkit](https://github.com/polisplexity/urban-mcp-toolkit) in a sibling directory named `urban-mcp-toolkit` with its editable geometry extra. The tested revision was `9b75956`. Keep each runtime in its own environment. Build the images and prepare the licensed inputs using the relevant [case instructions](../README.md#executable-cases-on-main). Docker runs use the local images without pulling. The registry searches research metadata and never installs a candidate.
 
 After discovery, configure one stdio server. Replace both absolute paths with your local Python interpreter and checkout. Keep only this entry for Urban MCP in the client. A Codex TOML example follows.
 
@@ -78,6 +101,8 @@ tool_timeout_sec = 600
 ```
 
 ## Repeat the integration checks
+
+With just the BIM image built, run `python -B -X utf8 tools/check_unified_profile.py`. This creates a temporary checkout containing the gateway and BIM Compose file, verifies strict startup without a full catalog, checks failed discovery against a missing Docker context, and calls the IFC inventory over stdio after recovery. The full suite below uses all 22 modules.
 
 The [17 December 2026 report](unified-mcp-coverage.json) lists the successful calls by tool. See the [test record](../MASTER_TEST_RECORD.md) for the observed failures, corrections and limits.
 

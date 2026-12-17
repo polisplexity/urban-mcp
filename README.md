@@ -8,7 +8,7 @@ Open infrastructure that lets any MCP-capable agent operate urban open-source to
 
 ## Connect the local tools through one server
 
-The [unified MCP guide](docs/unified-mcp.md) covers the operator setup, the module index, separate data workspaces and repeatable stdio checks. It requires the case runtimes, their prepared inputs and the separate Toolkit checkout. Start with `urban_catalog` to find a tool by module.
+The [unified MCP guide](docs/unified-mcp.md) covers the operator setup, the module index, separate data workspaces and repeatable stdio checks. You can [start with one installed module](docs/unified-mcp.md#start-with-one-module) and its inputs. Only the registry and Shapely modules require a separate Toolkit checkout. Start with `urban_catalog` to find a tool by module.
 
 ## Review the 16 December 2026 local candidate
 
