@@ -1,6 +1,7 @@
 """Exercise the real stdio interface in an isolated process without a model."""
 from importlib.metadata import version
 import json
+import os
 import platform
 import sys
 
@@ -19,7 +20,10 @@ def require(condition, reason):
 
 async def run():
     args = ["-m", "urban_mcp_city", "serve"]
-    params = StdioServerParameters(command=sys.executable, args=args)
+    # The SDK's default child environment omits numerical kernel settings.
+    numeric = {name: os.environ[name] for name in
+               ("OPENBLAS_CORETYPE", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS")}
+    params = StdioServerParameters(command=sys.executable, args=args, env=numeric)
     calls = {}
     rejections = []
     async with stdio_client(params) as (reader, writer):
@@ -47,7 +51,7 @@ async def run():
                 return data
 
             evidence = {}
-            blocked = {("2194", "1.3"), ("2194", "2.2"), ("4163", "1.3")}
+            blocked = {("2194", "1.3"), ("4163", "2.2"), ("4163", "1.3")}
             for key in models.KEYS:
                 response = await invoke("city_model_compare", {"building": key})
                 require(response == models.compare(key), "LoD comparison")
@@ -59,7 +63,7 @@ async def run():
                     digest = None
                     if (key, lod) in blocked:
                         require(row["mesh"]["degenerate_triangles"] == 1 and row["mesh"]["volume_m3"] is None,
-                                "Inspect unexpected mesh result")
+                                f"Inspect unexpected mesh result for {key}/{lod}: {row['mesh']}")
                         await invoke("city_model_obj", args, "Conversion blocked")
                     else:
                         result = await invoke("city_model_obj", args)
@@ -85,6 +89,7 @@ async def run():
             print(json.dumps(dict(
                 python=platform.python_version(), mcp=version("mcp"), protocol=protocol,
                 cjio=version("cjio"), numpy=version("numpy"), earcut=version("mapbox-earcut"),
+                openblas_kernel=os.environ["OPENBLAS_CORETYPE"],
                 calls=calls, expected_errors=rejections, recovered=True, snapshot=models.DIGEST,
                 credit=models.CREDIT, conversions=evidence,
                 scope="Three Delft buildings. Local protocol only. No agent or host trial."

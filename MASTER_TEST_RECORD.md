@@ -6,6 +6,8 @@ This is the project entry point for evidence: what we tested, why it matters to 
 
 The [Delft case](cases/city-models/README.md) compares three buildings at three levels of detail (© 3DBAG by tudelft3d and 3DGI). The API returned 50 of 116 matches. The first native probe expected two output streams where cjio returned one. With cjio 0.10.1 and mapbox-earcut 2.0.0, six OBJ meshes passed. Three contained a zero-area triangle each despite closed edges. Their exports are blocked and their mesh volumes withheld. Source polygon measurements remain available.
 
+The first branch run failed because the observed set of degenerate triangles differed from the local fixture. Replaying with different OpenBLAS kernels reproduced changes in triangulation. Pinning the kernel initially left the SDK child process on its default. The final container and stdio suite both use the Katmai kernel with one thread. The [case notes](cases/city-models/README.md#why-pin-a-numerical-kernel) retain the other observations.
+
 Python 3.12.14 and MCP SDK 1.30.0 completed [38 calls](cases/city-models/evidence/stdio.json) with ten expected errors and recovery. A separate client checked 144 calls including comparisons with trimesh 4.9.0, source groups and 120 synthetic tests. No field validation, host trial or independent qualification.
 
 ## Which LiDAR points have ground support? · 17 December 2026

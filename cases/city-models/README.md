@@ -36,10 +36,16 @@ Supply 3–256 unique integer XYZ vertices in millimetres (absolute value ≤ 1,
 | Building | LoD 1.2 m³ | LoD 1.3 m³ | LoD 2.2 m³ |
 | --- | ---: | ---: | ---: |
 | 4167 | 781.424 | 762.543 | 726.622 |
-| 4163 | 785.216 | blocked | 729.892 |
-| 2194 | 1,093.685 | blocked | blocked |
+| 4163 | 785.216 | blocked | blocked |
+| 2194 | 1,093.685 | blocked | 1,021.600 |
 
 Derived from © 3DBAG by tudelft3d and 3DGI. The six available volumes differ from the corresponding publisher values by at most 0.140 m³. Precision and triangulation matter. These residuals are observations for this sample, without a universal tolerance. The three blocked conversions each include a collinear triangle despite closed edge counts and empty publisher val3dity reports on the source. For example, 2194 at LoD 1.3 has a triangle with constant east 84,350.487 m and north 447,571.641 m. All three points differ only in elevation. The adapter preserves this failure and does not repair or substitute another level.
+
+### Why pin a numerical kernel?
+
+The first branch check failed at the expected blocked set even though a different runner passed. The native projection uses floating-point dot products before triangulation. Replaying identical input with different OpenBLAS kernels changed the triangulation of some faces with collinear vertices. SkylakeX rejected 2194 at 1.3 and 2.2 and 4163 at 1.3. Haswell rejected 2194 at 2.2, 4163 at 2.2 and 4167 at 1.3 and 2.2.
+
+The Linux amd64 container fixes the OpenBLAS kernel to Katmai with one thread. The stdio test passes those numerical settings explicitly because the default SDK child environment omitted them in the first pinned test. The table above refers only to this recipe. Both client and server retain the geometry screen. Recheck hashes and all levels when changing the runtime. A different triangulation requires review even if the source coordinates do not change.
 
 ## Alternatives and evidence
 

@@ -24,12 +24,12 @@
       "volume_m3": null
     },
     "2194/2.2": {
-      "obj_sha256": null,
+      "obj_sha256": "381c2cff03f0da0e04503331bdd31071b760ac4e20765defb1fc26167adbba12",
       "roof": {
         "area_m2": 156.244700,
         "polygons": 11
       },
-      "volume_m3": null
+      "volume_m3": 1021.600028
     },
     "4163/1.2": {
       "obj_sha256": "335b6ce1513f017cbe5e2899510c4a6cb36219a09d45d802f4441bb318987dc6",
@@ -48,12 +48,12 @@
       "volume_m3": null
     },
     "4163/2.2": {
-      "obj_sha256": "1d60229b0617039f1ff52fd178afce495cc38e7ef468622e9143258641751f32",
+      "obj_sha256": null,
       "roof": {
         "area_m2": 101.358500,
         "polygons": 4
       },
-      "volume_m3": 729.892435
+      "volume_m3": null
     },
     "4167/1.2": {
       "obj_sha256": "a5291b4e1ca5169c609305edf8ee5e344ddf883365890d966a3ea66f37664c29",
@@ -96,6 +96,7 @@
   ],
   "mcp": "1.30.0",
   "numpy": "2.2.6",
+  "openblas_kernel": "Katmai",
   "protocol": "2025-11-25",
   "python": "3.12.14",
   "recovered": true,
