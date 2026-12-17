@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## What land cover surrounds a point? · 16 December 2026
+
+[`landcover_radius`](cases/two-city-vegetation/radius.md) compares two ways of selecting cells in 18 historical examples. At 24.922° E, 60.22° N, Helsinki, the centre rule found 5,323 tree-class cells inside a 500 m radius. Positive overlap included 5,447. Their share of valid land fell from 67.86% to 67.65% because the denominator also increased. This is boundary sensitivity on the same WorldCover 2021 grid.
+
+The [replay](cases/two-city-vegetation/evidence/radius-replay-20261216.json) passed 358 checks in Helsinki and 727 in Amsterdam across 24 tools, plus 23 synthetic contracts and 69 original-server tests. The six largest examples also used the original GDAL MCP window extraction. No new host evaluation or independent qualification took place.
+
 ## Which districts overlap a study window? · 16 December 2026
 
 [`query_district_window`](cases/two-city-vegetation/district-windows.md) found 29 districts in the central Amsterdam example and five in Helsinki. Both rectangles cover 12 km². The enclosing examples returned all 111 and 34 districts. Edge and exterior examples preserve uncovered area. No population is allocated to clipped polygons.

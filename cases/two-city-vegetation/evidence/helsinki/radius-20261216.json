@@ -1,0 +1,209 @@
+{
+  "city": "helsinki",
+  "crs": "EPSG:3067",
+  "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "district_credits": [
+    {
+      "license": "CC-BY-4.0",
+      "attribution": "City of Helsinki Service Map; City of Helsinki Urban Research and Statistics / Statistics Finland",
+      "terms": "https://www.hel.fi/palvelukarttaws/restpages/index_en.html"
+    }
+  ],
+  "input_manifest_sha256": "e8516c9db08a78f584cc9156c261dd82581ffe3f23fa0dbf9e9fc00636a7da32",
+  "year": 2021,
+  "version": "v200",
+  "resolution_m": 10,
+  "resampling": "nearest",
+  "reports_sha256": "20a994bf12a89cc3deca9c40c0351dff9d9759d690bb6eeb06f49be9dbd15cf9",
+  "examples": [
+    {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "radius_m": 100,
+      "centre": {
+        "selected_grid_cells": 317,
+        "outside_district_cells": 0,
+        "water_pixels": 2,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 315,
+        "tree_class_pixels": 0
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 353,
+        "outside_district_cells": 0,
+        "water_pixels": 2,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 351,
+        "tree_class_pixels": 0
+      }
+    },
+    {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "radius_m": 250,
+      "centre": {
+        "selected_grid_cells": 1962,
+        "outside_district_cells": 0,
+        "water_pixels": 2,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 1960,
+        "tree_class_pixels": 35
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 2063,
+        "outside_district_cells": 0,
+        "water_pixels": 2,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 2061,
+        "tree_class_pixels": 35
+      }
+    },
+    {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "radius_m": 500,
+      "centre": {
+        "selected_grid_cells": 7852,
+        "outside_district_cells": 0,
+        "water_pixels": 3,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 7849,
+        "tree_class_pixels": 589
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 8057,
+        "outside_district_cells": 0,
+        "water_pixels": 3,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 8054,
+        "tree_class_pixels": 623
+      }
+    },
+    {
+      "longitude": 24.922,
+      "latitude": 60.22,
+      "radius_m": 100,
+      "centre": {
+        "selected_grid_cells": 311,
+        "outside_district_cells": 0,
+        "water_pixels": 0,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 311,
+        "tree_class_pixels": 246
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 356,
+        "outside_district_cells": 0,
+        "water_pixels": 0,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 356,
+        "tree_class_pixels": 285
+      }
+    },
+    {
+      "longitude": 24.922,
+      "latitude": 60.22,
+      "radius_m": 250,
+      "centre": {
+        "selected_grid_cells": 1964,
+        "outside_district_cells": 0,
+        "water_pixels": 0,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 1964,
+        "tree_class_pixels": 1437
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 2067,
+        "outside_district_cells": 0,
+        "water_pixels": 0,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 2067,
+        "tree_class_pixels": 1512
+      }
+    },
+    {
+      "longitude": 24.922,
+      "latitude": 60.22,
+      "radius_m": 500,
+      "centre": {
+        "selected_grid_cells": 7846,
+        "outside_district_cells": 0,
+        "water_pixels": 2,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 7844,
+        "tree_class_pixels": 5323
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 8054,
+        "outside_district_cells": 0,
+        "water_pixels": 2,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 8052,
+        "tree_class_pixels": 5447
+      }
+    },
+    {
+      "longitude": 24.85,
+      "latitude": 60.207,
+      "radius_m": 100,
+      "centre": {
+        "selected_grid_cells": 311,
+        "outside_district_cells": 0,
+        "water_pixels": 257,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 54,
+        "tree_class_pixels": 12
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 357,
+        "outside_district_cells": 0,
+        "water_pixels": 293,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 64,
+        "tree_class_pixels": 20
+      }
+    },
+    {
+      "longitude": 24.85,
+      "latitude": 60.207,
+      "radius_m": 250,
+      "centre": {
+        "selected_grid_cells": 1961,
+        "outside_district_cells": 127,
+        "water_pixels": 1070,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 764,
+        "tree_class_pixels": 266
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 2064,
+        "outside_district_cells": 146,
+        "water_pixels": 1092,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 826,
+        "tree_class_pixels": 285
+      }
+    },
+    {
+      "longitude": 24.85,
+      "latitude": 60.207,
+      "radius_m": 500,
+      "centre": {
+        "selected_grid_cells": 7850,
+        "outside_district_cells": 2052,
+        "water_pixels": 1518,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 4280,
+        "tree_class_pixels": 2356
+      },
+      "positive_overlap": {
+        "selected_grid_cells": 8054,
+        "outside_district_cells": 2119,
+        "water_pixels": 1536,
+        "nodata_pixels": 0,
+        "valid_land_pixels": 4399,
+        "tree_class_pixels": 2424
+      }
+    }
+  ]
+}

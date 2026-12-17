@@ -21,6 +21,7 @@ Original tools retain the pinned upstream numerical implementation, subject to p
 | `harvest_vegetation_data` | Built | Live sources or size/hash-locked snapshot; exact rights/provenance and input protection |
 | `prepare_vegetation_data` | Built | Native-grid crops → nearest local grid → centre-based zone labels; overlap/unknown-code rejection; method/data hashes |
 | `vegetation_class_catalog` | Built | All 11 codes, explicit vegetation including cropland, tree-class meaning and denominators |
+| `landcover_radius` | Built | [Circular class extraction](radius.md) compares centre selection and positive overlap with GEOS cell distances. Six windows also pass through the original GDAL MCP raster query. |
 | `analyze_vegetation` | Built | Every zone's class counts, land/all-surface shares, strict flags, missing population and reconciliation; bounded response plus full artifacts |
 | `vegetation_compare` | Built | Same city/data/method with 0.20/0.40 thresholds: exact newly/no-longer-low IDs; changed observations refused |
 | `vegetation_patch_profile` | Built | [Per-zone adjacency](patches.md) under four and eight neighbours on the verified 10 m grid, compared with a direct cell traversal in every zone. |

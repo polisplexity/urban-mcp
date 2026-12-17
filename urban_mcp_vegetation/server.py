@@ -17,7 +17,7 @@ from shapely.geometry import shape
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from . import data, districts, engine, patches
+from . import data, districts, engine, patches, radius
 from .interface import public_summary
 
 mcp._mcp_server.instructions = (
@@ -26,6 +26,7 @@ mcp._mcp_server.instructions = (
     "read_vegetation_artifact paging. vegetation_compare is threshold sensitivity, never temporal change. "
     "Land cover is WorldCover 2021, population is aggregate 2025 with its own date/rounding. "
     "Use query_district_window for district overlap in a local metric rectangle. "
+    "Use landcover_radius to inspect 2021 class counts around a WGS84 point. "
     "Report land-share and all-surface denominators, water, NoData, all zone IDs and population reconciliation. "
     "Never infer current canopy, park access, heat/air temperature, NDVI, resident pixel locations or causality. "
     "Original raster_stats means describe numeric class codes, not physical vegetation. raster_query is a "
@@ -134,6 +135,17 @@ async def query_district_window(city: str, crs: str, bounds: list[StrictFloat],
     until null with the same query (limit 1 to 25). Population covers whole districts.
     """
     return await call(districts.query, city, crs, bounds, offset, limit)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True})
+async def landcover_radius(city: str, longitude: StrictFloat, latitude: StrictFloat, radius_m: StrictInt = 500) -> dict:
+    """After preparation, inspect WorldCover 2021 classes in a 10 to 3000 metre circle.
+
+    Use WGS84 longitude first. The whole circle must fit the city grid. Compare cell
+    centres with positive overlap. Reports outside-district, water and NoData counts.
+    Read vegetation_class_catalog for codes. Tree class is not present-day canopy.
+    """
+    return await call(radius.profile, city, longitude, latitude, radius_m)
 
 
 @mcp.tool()
