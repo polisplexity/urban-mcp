@@ -60,7 +60,7 @@ The first three tasks require an independent person for acceptance. The next thr
 | 33 | [#16 · Participatory design](https://github.com/polisplexity/urban-mcp/issues/16) | Further studies | [Check survey channel coverage](../cases/participation/README.md) for Madrid or supplied totals. Separate invitation rates, missing channels and consent limits. |
 | 34 | [#19 · LiDAR and point clouds](https://github.com/polisplexity/urban-mcp/issues/19) | Further studies | [Check building points against nearby ground](../cases/lidar-heights/README.md) in Zürich or a supplied sample. Preserve class, datum and support limits. |
 | 35 | [#21 · 3D city models](https://github.com/polisplexity/urban-mcp/issues/21) | Further studies | [Compare CityJSON and OBJ in Delft](../cases/city-models/README.md) by level, source polygon group and volume. Withhold failed meshes. |
-| 36 | [#11 · BIM and CAD](https://github.com/polisplexity/urban-mcp/issues/11) | Further studies | Trace one publicly reusable building element to an urban geometry operation with explicit scale, identity and conversion loss. |
+| 36 | [#11 · BIM and CAD](https://github.com/polisplexity/urban-mcp/issues/11) | Further studies | [Trace IFC slabs into DXF plans](../cases/bim-footprints/README.md), compare projected storeys and retain units, identity, opening counts and map limitations. |
 
 ## Historical planning backlog
 

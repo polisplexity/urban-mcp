@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Where do the projected slabs overlap? · 17 December 2026
+
+The [BIM case](cases/bim-footprints/README.md) projects 15 slabs in an Estonian IFC2X3 example (© Esplan, CC BY 4.0). The raw URL returned an LFS pointer. The full model matched its hash. IfcOpenShell 0.9.0.post1 reproduced the original slab plans from a reduced file. Repeated snapping initially broke the area partition. Floating overlay of gridded plans gives 887.49546 m² in common between the 0 and 3,350 mm groups.
+
+Python 3.12.14 and MCP SDK 1.30.0 exercised [73 calls](cases/bim-footprints/evidence/stdio.json) including ten expected errors and recovery. The case checks 107 DXF rings via ezdxf 1.4.3 and all 30 ordered storey pairs. A separate client checked the source and 80 synthetic drawings in a total of 141 calls. No mapped parcel, survey accuracy, external CAD compatibility, host performance or independent qualification follows.
+
 ## Which building meshes can be exported? · 17 December 2026
 
 The [Delft case](cases/city-models/README.md) compares three buildings at three levels of detail (© 3DBAG by tudelft3d and 3DGI). The API returned 50 of 116 matches. The first native probe expected two output streams where cjio returned one. With cjio 0.10.1 and mapbox-earcut 2.0.0, six OBJ meshes passed. Three contained a zero-area triangle each despite closed edges. Their exports are blocked and their mesh volumes withheld. Source polygon measurements remain available.
