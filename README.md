@@ -32,6 +32,10 @@ The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pu
 
 The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG map and a KML layer from the same district observations in Amsterdam and Helsinki. Look up a zone at a point or compare mapped vegetation and the tree class for 2021. Extrusion height represents a percentage of land pixels.
 
+## Compare measured sound levels
+
+The [environmental noise server](cases/environmental-noise/README.md) compares monthly day, evening, night and overall levels across 31 Madrid station codes in 2024 and 2025. Inspect a station, rank a month or compare two months with missing readings and changed labels shown separately. A fourth tool combines consecutive sound levels supplied by the caller.
+
 ## Compare electricity demand across buildings
 
 The [electric load server](cases/electric-load/README.md) uses pandapower and OpenDSSDirect.py to check hourly grid imports for four sites in Konstanz. Their joint peak was 282.870 kW over 640 common unflagged hours in September 2016. Inspect a day, change the coverage policy or compare your own aligned readings in W, kW or MW. The result is a profile summary without a network capacity assessment.

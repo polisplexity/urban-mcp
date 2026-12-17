@@ -1,0 +1,23 @@
+name: Madrid noise native and MCP
+on:
+  push:
+    paths: ['urban_mcp_noise/**', 'adapters/environmental_noise/**', 'adapters/land_use/runtime.lock.txt', 'cases/environmental-noise/**', 'tests/test_environmental_noise.py', '.github/workflows/environmental-noise.yml']
+  pull_request:
+    paths: ['urban_mcp_noise/**', 'adapters/environmental_noise/**', 'adapters/land_use/runtime.lock.txt', 'cases/environmental-noise/**', 'tests/test_environmental_noise.py', '.github/workflows/environmental-noise.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  environmental-noise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify extracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_environmental_noise.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/environmental-noise
+        run: |
+          docker compose build noise
+          docker compose run --rm --no-deps -T noise test > "$RUNNER_TEMP/environmental-noise.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/environmental-noise.json"
