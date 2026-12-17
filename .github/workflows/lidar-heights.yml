@@ -1,0 +1,23 @@
+name: LiDAR heights native and MCP
+on:
+  push:
+    paths: ['urban_mcp_lidar/**', 'adapters/lidar/**', 'adapters/land_use/runtime.lock.txt', 'cases/lidar-heights/**', 'tests/test_lidar.py', '.github/workflows/lidar-heights.yml']
+  pull_request:
+    paths: ['urban_mcp_lidar/**', 'adapters/lidar/**', 'adapters/land_use/runtime.lock.txt', 'cases/lidar-heights/**', 'tests/test_lidar.py', '.github/workflows/lidar-heights.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lidar-heights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify extracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_lidar.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/lidar-heights
+        run: |
+          docker compose build lidar
+          docker compose run --rm --no-deps -T lidar test > "$RUNNER_TEMP/lidar.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/lidar.json"

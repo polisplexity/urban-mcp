@@ -1,0 +1,59 @@
+{
+  "calls": {
+    "lidar_height_grid": 6,
+    "lidar_height_strip": 182,
+    "lidar_height_summary": 7,
+    "lidar_sample_heights": 5
+  },
+  "expected_errors": [
+    "integer radius",
+    "integer radius",
+    "north offset",
+    "page offset",
+    "class 2 or 6",
+    "valid integer",
+    "1 to 500",
+    "1 to 500"
+  ],
+  "mcp": "1.30.0",
+  "protocol": "2025-11-25",
+  "python": "3.12.14",
+  "recovered": true,
+  "scope": "Local stdio only. No agent or host trial.",
+  "snapshot": "b28fa947a475882d80529b74c990bd9365d9053b5352861030a043d40dfd0521",
+  "synthetic": {
+    "building_points": 3,
+    "ground_points": 1,
+    "limit": "Signed building return minus nearest ground. No terrain fit or surveyed building height.",
+    "matched": 2,
+    "max_cm": 300,
+    "min_cm": -10,
+    "negative": 1,
+    "outside": 1,
+    "p95_cm": 300,
+    "radius_m": 3,
+    "source": "Caller-supplied, frame and classification unverified",
+    "tied": 0
+  },
+  "zurich": {
+    "building_points": 2465,
+    "ground_with_buffer": 4274,
+    "horizontal": "LV95 EPSG:2056",
+    "limit": "Signed building return minus nearest ground. No terrain fit or surveyed building height.",
+    "matched": 1589,
+    "max_cm": 2312,
+    "min_cm": -3,
+    "negative": 1,
+    "origin_m": [
+      2683520,
+      1247760,
+      0
+    ],
+    "outside": 876,
+    "p95_cm": 1879,
+    "radius_m": 3,
+    "source": "swissSURFACE3D 2018 \u00b7 \u00a9 swisstopo",
+    "tied": 0,
+    "vertical": "LN02 EPSG:5728"
+  }
+}

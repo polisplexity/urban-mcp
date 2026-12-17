@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which LiDAR points have ground support? · 17 December 2026
+
+The [Zürich case](cases/lidar-heights/README.md) uses 4,274 ground and 2,465 building returns from swissSURFACE3D 2018 (© swisstopo). With a 3 m search, 1,589 matched points give a P95 of 18.79 m. The 876 unsupported points stay outside the statistic. A negative value of −3 cm is retained. The Helsinki catalog returned 403 and map requests timed out. The first Swiss catalog query also timed out before a successful retrieval.
+
+PDAL 2.10.2 agreed with every supported height at five radii. A first test incorrectly assumed a point at the crop edge used ground outside the crop. Direct neighbour lookup identified a verified buffer example. Python 3.12.14 and MCP SDK 1.30.0 exercised [200 stdio calls](cases/lidar-heights/evidence/stdio.json), including eight expected errors and recovery. A second client checked all 12,325 point results, 80 cells and 100 synthetic samples. No survey validation, building-level inference, host trial or independent qualification.
+
 ## Which consultation responses can be compared by channel? · 17 December 2026
 
 The [Madrid consultation case](cases/participation/README.md) covers 50,649 survey responses from 2004 to 2013. Fourteen of 19 consultations have both online and in-person counts. Of their 44,614 responses, 6,555 were online (14.693%). The publisher identifies 882 Centro responses as mobile. Four other consultations have blank online counts. No population turnout or individual preferences follow from these figures.
