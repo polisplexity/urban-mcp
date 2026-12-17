@@ -169,7 +169,7 @@ def summary(record):
             **{k: v for k, v in boundary.items() if k != "geometry"}}
 
 
-def current(path):
+def current(path, *, full=False):
     folder = path / "prepared" / "study-areas"
     if not os.path.lexists(folder):
         return None
@@ -187,7 +187,7 @@ def current(path):
     require(record["boundary_sha256"] == boundary_hash(record["boundary"]), "Study area hash mismatch.")
     require(record["record_sha256"] == digest({k: v for k, v in record.items() if k != "record_sha256"}),
             "Study record hash mismatch.")
-    return summary(record)
+    return record if full else summary(record)
 
 
 def save(path, args):

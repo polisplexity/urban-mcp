@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Coordinate validation and transformation · 17 December 2026
+
+A municipality can [check imported coordinates](launcher/README.md#check-and-transform-coordinates) against its current study boundary and explicitly create a linked GeoPackage for GIS use. Launcher 0.6.0.dev4 used pyproj 3.7.2, Shapely 2.1.2 and pyogrio 0.11.1. The installed wheel passed `tools/check_launcher.py` with `--geo-wheels` on Windows with Python 3.11 and network-disabled Linux with Python 3.12. Actual MCP requests rejected a distant study boundary and an unknown target CRS. Two synthetic EPSG:4326 points then produced a UTM 31N extent of approximately (277539.363387, 221196.538750, 500000.000000, 442127.390253) metres. All four values agreed with the native PROJ reference within 0.001 m absolute tolerance. The source remained byte-identical and the receipt reopened after restart.
+
+Run `python -m unittest discover -s tests -p test_coordinates.py` for CSV, GeoJSON and GeoPackage checks. A separate UTM 18N test reads back both points from the output and compares them with the direct pyproj Proj API at the same tolerance. The inverse test checks longitude and latitude to 0.00000001 degree. Regressions cover swapped axes, mixed units, partial coverage, a line crossing a polygon hole, missing or unknown CRS, inappropriate UTM zones, changed files and stale study revisions.
+
+The comparisons share PROJ and establish computational agreement on synthetic fixtures. They provide no independent accuracy or municipal qualification. Only UTM metres can pass the planar coordinate gate. Vertex checks cannot establish the exact geodetic area of use, and a plausible axis or unit declaration may still be wrong. The derived layer holds geometry and source links. Original attributes remain in the authorized input.
+
 ## Project layer import · 17 December 2026
 
 An analyst can [stage a local survey or vector file](launcher/README.md#import-project-layers) and inspect its schema through a connected MCP client. The 0.6.0.dev3 wheel with Shapely 2.1.2, pyproj 3.7.2 and pyogrio 0.11.1 passed the offline `tools/check_launcher.py` run with `--geo-wheels` on Windows with Python 3.11 and network-disabled Linux with Python 3.12. Synthetic inputs supplied two CSV points, one GeoJSON feature and one feature from the east layer of a two-layer GeoPackage. The server rejected the missing coordinate mapping and ambiguous package. Explicit requests in the same session succeeded. Each schema reported one missing tag and a digest matching the exact file. After removing the staged files and restarting, all three saved schemas matched the original replies.

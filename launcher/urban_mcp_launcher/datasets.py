@@ -59,16 +59,16 @@ def inspect(path, data, args):
     require("layer" not in args or suffix == ".gpkg", "Layer selection is for GeoPackage only.")
     layer = args["dataset_id"]
     if suffix == ".csv":
-        report = layers.points(data, args["coordinates"], id_field)
+        decoded = layers.points(data, args["coordinates"], id_field)
     elif suffix == ".geojson":
-        report = layers.geojson(data, id_field)
+        decoded = layers.geojson(data, id_field)
     else:
         require(data.startswith(b"SQLite format 3\x00") and data[68:72] == b"GPKG", "Expected a GeoPackage.")
-        layer, report = layers.geopackage(path, label(args["layer"]) if "layer" in args else None, id_field)
+        layer, decoded = layers.geopackage(path, label(args["layer"]) if "layer" in args else None, id_field)
     return dict(schema_version=1, project_id=args["project_id"], dataset_id=args["dataset_id"],
                 layer=layer, format=suffix[1:], source_id=args["source_id"], license=args["license"],
                 sha256=sha256(data).hexdigest(), size_bytes=len(data), id_field=id_field,
-                coordinates=args.get("coordinates"), **report)
+                coordinates=args.get("coordinates"), **decoded.report), decoded
 
 
 def save(inputs, args):
@@ -93,7 +93,7 @@ def save(inputs, args):
         staged.mkdir(mode=0o700)
         path = staged / ("source" + Path(filename).suffix)
         path.write_bytes(data)
-        report = inspect(path, data, args)
+        report, _ = inspect(path, data, args)
         require(read_bytes(path, LIMIT) == data, "Source changed during inspection.")
         encoded = json.dumps(report, sort_keys=True, allow_nan=False).encode()
         require(len(encoded) <= 24000, "Shorten field names or reduce field count.")
@@ -101,6 +101,41 @@ def save(inputs, args):
         (staged / "manifest.sha256").write_bytes(sha256(encoded).hexdigest().encode())
         staged.rename(target)
     return report
+
+
+def snapshot(path, raw, project_id):
+    require(sha256(raw).hexdigest().encode() == read_bytes(path / "manifest.sha256", 64),
+            "Dataset metadata has changed.")
+    item = json.loads(raw)
+    require(item["schema_version"] == 1 and path.name == "ds-" + item["dataset_id"]
+            and item["project_id"] == project_id and item["format"] in ("csv", "geojson", "gpkg"),
+            "Check dataset identity and format.")
+    data = read_bytes(path / ("source." + item["format"]), LIMIT)
+    require(sha256(data).hexdigest() == item["sha256"], "Dataset content has changed.")
+    return item, data
+
+
+def reopen(project, key):
+    """Verify the saved source and decode exactly the imported layer without SQLite sidecars."""
+    require(isinstance(key, str) and re.fullmatch(IDENTIFIER, key), "Invalid dataset ID.")
+    root = directory(directory(project / "inputs") / "datasets")
+    path = directory(root / ("ds-" + key))
+    raw = read_bytes(path / "manifest.json", 24000)
+    item, data = snapshot(path, raw, project.name)
+    options = {k: item[k] for k in ("dataset_id", "project_id", "source_id", "license")}
+    if item["id_field"] is not None:
+        options["id_field"] = item["id_field"]
+    if item["format"] == "csv":
+        options["coordinates"] = item["coordinates"]
+    if item["format"] == "gpkg":
+        options["layer"] = item["layer"]
+    with tempfile.TemporaryDirectory(dir=directory(project / "prepared"), prefix=".decode-") as temp:
+        source = Path(temp) / ("source." + item["format"])
+        if item["format"] == "gpkg":
+            source.write_bytes(data)
+        report, decoded = inspect(source, data, options)
+    require(report == item, "Decoded layer does not match the imported schema or CRS.")
+    return item, decoded, sha256(raw).hexdigest()
 
 
 def listing(inputs, args):
@@ -114,14 +149,7 @@ def listing(inputs, args):
         raw = read_bytes(directory(path) / "manifest.json", 24000)
         if size + len(raw) > 24000:
             break
-        require(sha256(raw).hexdigest().encode() == read_bytes(path / "manifest.sha256", 64),
-                "Dataset metadata has changed.")
-        item = json.loads(raw)
-        require(item["schema_version"] == 1 and path.name == "ds-" + item["dataset_id"]
-                and item["project_id"] == args["project_id"] and item["format"] in ("csv", "geojson", "gpkg"),
-                "Check dataset identity and format.")
-        data = read_bytes(path / ("source." + item["format"]), LIMIT)
-        require(sha256(data).hexdigest() == item["sha256"], "Dataset content has changed.")
+        item, _ = snapshot(path, raw, args["project_id"])
         results.append(item)
         size += len(raw)
     end = offset + len(results)
@@ -129,13 +157,19 @@ def listing(inputs, args):
 
 
 def call(path, name, args):
+    inputs = directory(path / "inputs")
+    if name == "import_dataset":
+        return {"layer": save(inputs, args)}
+    require(name == "list_project_layers", "Unknown dataset tool.")
+    return listing(inputs, args)
+
+
+def guarded(handler, path, name, args):
+    """Never send native diagnostics or filesystem paths to the client."""
     from shapely.errors import ShapelyError
 
-    inputs = directory(path / "inputs")
     try:
-        if name == "import_dataset":
-            return {"layer": save(inputs, args)}
-        return listing(inputs, args)
+        return handler(path, name, args)
     except DatasetError:
         raise
     except (ValueError, TypeError, LookupError, ArithmeticError, RuntimeError, OSError, csv.Error,
