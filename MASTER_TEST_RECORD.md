@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Selecting installed modules · 17 December 2026
+
+A municipal analyst can [connect just the installed modules](docs/unified-mcp.md#start-with-one-module). On Windows with Python 3.11.9, Docker 29.10.1 and Compose 5.8.1, `python -B -X utf8 tools/check_unified_profile.py` used the prebuilt BIM image and a temporary checkout with only the gateway and BIM Compose file. The full diagnostic detected the absent sibling Toolkit. Strict discovery with missing dependencies failed without publishing a partial catalog. A BIM-only refresh succeeded. An unknown Docker context made BIM unavailable and a failed refresh left that catalog byte-for-byte intact. Full startup rejected the subset. Restoring the context let a stdio client list four BIM tools and the index, then read 15 slabs from the [Esplan IFC example](cases/bim-footprints/ATTRIBUTION.md), consistent with the native inventory. This sample describes model geometry and does not establish municipal parcel coverage.
+
+Separate full discovery returned 22 modules and 165 tools including the index. The routes for every single-module view of that discovery matched the corresponding tools, prompts, resources and templates from `0c1db80`. A vegetation-only refresh and live read of `vegetation-reference://glossary/geospatial/raster` preserved its public URI. The full-profile examples group completed 57 calls. The profile tests used installed images on one host. Module diagnostics check local prerequisites. This run did not re-execute all 165 operations, test a fresh installation on another operating system or establish independent third-city qualification.
+
 ## Docker context portability · 17 December 2026
 
 A municipal analyst can [select an existing local Docker context](docs/unified-mcp.md#choose-a-docker-context) without switching the machine-wide selection. On Windows with Python 3.11.9, Docker 29.10.1 and Compose 5.8.1, doctor passed for the active `desktop-linux` context and an explicit `default` override. An unknown override returned exit 1 with no selected context. Both working contexts reached the same local Docker installation.

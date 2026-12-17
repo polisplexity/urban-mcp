@@ -47,7 +47,7 @@ class DoctorTest(unittest.TestCase):
             self.touch(toolkit / "src/urban_mcp_toolkit" / name)
         for pkg in ("mcp", "shapely", "urban_mcp_toolkit"):
             (toolkit / ".venv/Lib/site-packages" / (pkg + "-1.dist-info")).mkdir(parents=True)
-        catalog = {key: {**{f: [] for f in gateway.FAMILIES.values()},
+        catalog = {key: {**{f: [] for f in gateway.FAMILIES.values()}, "instructions": "", "server": {},
                          "tools": [{"name": key, "inputSchema": {"type": "object"}}]}
                    for key in gateway.SERVICES}
         self.touch(self.catalog, json.dumps(catalog))
@@ -66,20 +66,58 @@ class DoctorTest(unittest.TestCase):
         result = "5.0" if args[3] == "compose" else "\n".join(self.images)
         return subprocess.CompletedProcess(args, 0, stdout=result.encode(), stderr=b"private diagnostics")
 
-    def check(self, ok):
+    def check(self, ok, modules=gateway.SERVICES):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            self.assertEqual(gateway.doctor(True), 0 if ok else 1)
+            self.assertEqual(gateway.doctor(True, modules), 0 if ok else 1)
         text = output.getvalue()
         self.assertNotIn("private diagnostics", text)
         self.assertNotIn("isolated checkout", text)
         report = json.loads(text)
+        self.states = report["modules"]
         self.assertIs(report["ok"], ok)
         ids = [check["id"] for check in report["checks"]]
         self.assertEqual(len(ids), len(set(ids)))
         failed = {check["id"] for check in report["checks"] if not check["ok"]}
         self.assertEqual(failed, {check["id"] for check in report["checks"] if check["action"]})
         return failed
+
+    def select(self, *modules):
+        data = json.loads(self.catalog.read_bytes())
+        self.touch(gateway.catalog_path(modules), json.dumps({k: data[k] for k in modules}))
+        return modules
+
+    def test_scope_ignores_missing_toolkit_and_detects_image_recovery(self):
+        gateway.toolkit_python().unlink()
+        modules = self.select("bim", "land")
+        image = "test-bim-bim:latest"
+        self.images.remove(image)
+        self.assertEqual(self.check(False, modules), {"image.bim"})
+        self.assertEqual(self.states["bim"], "unavailable")
+        self.assertEqual(self.states["land"], "available")
+        self.assertEqual(self.states["registry"], "unconfigured")
+        self.images.append(image)
+        self.assertEqual(self.check(True, modules), set())
+        self.assertEqual(self.states["bim"], "available")
+        self.assertEqual(self.check(False), {"toolkit.environment"})
+
+    def test_no_docker_for_toolkit(self):
+        (self.root.parent / "urban-mcp-toolkit/.venv/Lib/site-packages/shapely-1.dist-info").rmdir()
+        self.assertEqual(self.check(True, self.select("registry")), set())
+        self.assertEqual(self.check(False, self.select("registry", "shapely")), {"toolkit.geometry"})
+        self.assertEqual(self.states["registry"], "available")
+        self.assertEqual(self.states["shapely"], "unavailable")
+        self.run.assert_not_called()
+
+    def test_shared_images_and_reference_inputs(self):
+        self.images.remove("urban-mcp-walking:dev")
+        self.images.remove("urban-mcp-sumo:dev")
+        (self.root / ".urban-mcp/cases/sumo-reference-hello/inputs/hello.sumocfg").unlink()
+        self.assertEqual(self.check(False, self.select("local", "trip")),
+                         {"image.walking", "image.sumo", "inputs.hello"})
+        self.assertEqual(self.states["local"], "unavailable")
+        self.assertEqual(self.states["trip"], "unavailable")
+        self.assertEqual(self.states["sumo"], "unconfigured")
 
     def test_complete_and_missing_image(self):
         self.assertEqual(self.check(True), set())
