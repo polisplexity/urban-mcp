@@ -32,6 +32,10 @@ The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pu
 
 The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG map and a KML layer from the same district observations in Amsterdam and Helsinki. Look up a zone at a point or compare mapped vegetation and the tree class for 2021. Extrusion height represents a percentage of land pixels.
 
+## Compare office lighting schedules
+
+The [Chicago small office case](cases/building-energy/README.md) runs an annual reference simulation, compares electricity and gas under four weekday lighting schedules and returns hourly profiles for peak days. Moving from 90% to 60% of installed lighting during office hours lowers modelled annual electricity by 4,047 kWh while gas input rises by 1,202 kWh. These results retain the original equipment warnings and do not establish savings at a real property.
+
 ## Explore historical shaking at Mexico City Metro stops
 
 The [ShakeMap overlay](cases/shaking-exposure/README.md) compares 195 Metro line stops with historical modelled shaking from 19 September 2017. Inspect a line, change the intensity cutoff or submit your own coordinates. The offline server includes both extracts and reports points outside the study area as unknown. The overlay does not assess damage or safety.

@@ -1,0 +1,19 @@
+name: urban-mcp-office
+services:
+  office:
+    platform: linux/amd64
+    build:
+      context: ../..
+      additional_contexts:
+        ep_release: ../../.urban-mcp/energyplus-25.2.0
+      dockerfile: adapters/office/Dockerfile
+    network_mode: none
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 64
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    stdin_open: true

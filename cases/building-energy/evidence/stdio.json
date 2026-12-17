@@ -1,0 +1,149 @@
+{
+  "python": "3.12.14",
+  "mcp_sdk": "1.30.0",
+  "protocol": "2025-11-25",
+  "transport": "stdio",
+  "calls_including_rejections": {
+    "office_energy_profile": 6,
+    "compare_office_lighting": 8,
+    "office_peak_day": 50
+  },
+  "expected_rejections": 7,
+  "native_matches": true,
+  "recovery": true,
+  "engine": "25.2.0-cf7368216c",
+  "weather_sha256": "3cc3dc0c7bcc93e7203e8d9aab657d384315f5a0c86cdede23f792d437a0309f",
+  "hours_each": 8760,
+  "monthly_peak_days_compared": 48,
+  "limitations": "Reference simulation only. Review low-temperature DX coil and possible frost warnings, pump input and unavailable outputs. No calibrated savings, bills or lighting quality. End uses overlap facility totals. Gas is fuel input in kWh.",
+  "simulations": [
+    {
+      "weekday_percent": 90,
+      "model_sha256": "335a1739b7e08748f7aa75900f43c2183d4649ab667cd6dda780275297fcc33d",
+      "native_warnings": 352,
+      "scenario": {
+        "electricity_kwh": 65697.73,
+        "gas_kwh": 22408.804,
+        "lighting_kwh": 15747.7535,
+        "cooling_electricity_kwh": 4613.6741,
+        "heating_gas_kwh": 19202.7279,
+        "fans_kwh": 10917.5816,
+        "equipment_kwh": 24368.8126
+      },
+      "scenario_minus_reference_kwh": {
+        "electricity_kwh": 0.0,
+        "gas_kwh": 0.0,
+        "lighting_kwh": 0.0,
+        "cooling_electricity_kwh": 0.0,
+        "heating_gas_kwh": 0.0,
+        "fans_kwh": 0.0,
+        "equipment_kwh": 0.0
+      },
+      "scenario_peak": {
+        "month": 7,
+        "day": 19,
+        "hour_end": 16,
+        "day_type": "Wednesday",
+        "dst": 1,
+        "hourly_average_kw": 19.6986
+      },
+      "lighting_hours_changed": 0
+    },
+    {
+      "weekday_percent": 75,
+      "model_sha256": "98d5466d8cc79436eab39f8962d1954f7c4d248435eb5eebc60a2f8c9d696552",
+      "native_warnings": 315,
+      "scenario": {
+        "electricity_kwh": 63672.5211,
+        "gas_kwh": 23001.4973,
+        "lighting_kwh": 13876.6353,
+        "cooling_electricity_kwh": 4457.9192,
+        "heating_gas_kwh": 19795.4218,
+        "fans_kwh": 10919.2458,
+        "equipment_kwh": 24368.8126
+      },
+      "scenario_minus_reference_kwh": {
+        "electricity_kwh": -2025.2089,
+        "gas_kwh": 592.6933,
+        "lighting_kwh": -1871.1182,
+        "cooling_electricity_kwh": -155.7549,
+        "heating_gas_kwh": 592.6939,
+        "fans_kwh": 1.6642,
+        "equipment_kwh": 0.0
+      },
+      "scenario_peak": {
+        "month": 7,
+        "day": 19,
+        "hour_end": 16,
+        "day_type": "Wednesday",
+        "dst": 1,
+        "hourly_average_kw": 18.6927
+      },
+      "lighting_hours_changed": 2268
+    },
+    {
+      "weekday_percent": 60,
+      "model_sha256": "e482cd3d407dda9003a225cd88901cc9663c6f656e042dcac80f069966b0f44b",
+      "native_warnings": 343,
+      "scenario": {
+        "electricity_kwh": 61650.6837,
+        "gas_kwh": 23610.9476,
+        "lighting_kwh": 12005.5171,
+        "cooling_electricity_kwh": 4304.9685,
+        "heating_gas_kwh": 20404.8728,
+        "fans_kwh": 10921.4774,
+        "equipment_kwh": 24368.8126
+      },
+      "scenario_minus_reference_kwh": {
+        "electricity_kwh": -4047.0463,
+        "gas_kwh": 1202.1436,
+        "lighting_kwh": -3742.2364,
+        "cooling_electricity_kwh": -308.7056,
+        "heating_gas_kwh": 1202.1449,
+        "fans_kwh": 3.8958,
+        "equipment_kwh": 0.0
+      },
+      "scenario_peak": {
+        "month": 7,
+        "day": 19,
+        "hour_end": 16,
+        "day_type": "Wednesday",
+        "dst": 1,
+        "hourly_average_kw": 17.6866
+      },
+      "lighting_hours_changed": 2268
+    },
+    {
+      "weekday_percent": 45,
+      "model_sha256": "4468f95dbae2929066c8a33e9899b26e4d5be532f7f7a9b24855e7f2f36a20b2",
+      "native_warnings": 349,
+      "scenario": {
+        "electricity_kwh": 59631.6627,
+        "gas_kwh": 24235.2596,
+        "lighting_kwh": 10134.3988,
+        "cooling_electricity_kwh": 4154.6768,
+        "heating_gas_kwh": 21029.1843,
+        "fans_kwh": 10923.8663,
+        "equipment_kwh": 24368.8126
+      },
+      "scenario_minus_reference_kwh": {
+        "electricity_kwh": -6066.0673,
+        "gas_kwh": 1826.4556,
+        "lighting_kwh": -5613.3547,
+        "cooling_electricity_kwh": -458.9973,
+        "heating_gas_kwh": 1826.4564,
+        "fans_kwh": 6.2847,
+        "equipment_kwh": 0.0
+      },
+      "scenario_peak": {
+        "month": 7,
+        "day": 19,
+        "hour_end": 16,
+        "day_type": "Wednesday",
+        "dst": 1,
+        "hourly_average_kw": 16.6803
+      },
+      "lighting_hours_changed": 2268
+    }
+  ]
+}
