@@ -1,0 +1,23 @@
+name: Station temperature native and MCP
+on:
+  push:
+    paths: ['urban_mcp_temperature/**', 'adapters/temperature/**', 'adapters/land_use/runtime.lock.txt', 'cases/urban-temperature/**', 'tests/test_urban_temperature.py', '.github/workflows/urban-temperature.yml']
+  pull_request:
+    paths: ['urban_mcp_temperature/**', 'adapters/temperature/**', 'adapters/land_use/runtime.lock.txt', 'cases/urban-temperature/**', 'tests/test_urban_temperature.py', '.github/workflows/urban-temperature.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  urban-temperature:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify parser contracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_urban_temperature.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/urban-temperature
+        run: |
+          docker compose build stations
+          docker compose run --rm --no-deps -T stations test-synthetic > "$RUNNER_TEMP/urban-temperature.json"
+          diff -u evidence/synthetic.json "$RUNNER_TEMP/urban-temperature.json"

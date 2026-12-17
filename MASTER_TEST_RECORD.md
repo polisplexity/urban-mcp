@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## How much warmer was Merced than Pedregal at matched hours? · 17 December 2026
+
+The [REDMET case](cases/urban-temperature/README.md) reads 125,319 reported 2024 air temperatures in the Mexico City network. Only 23 of 28 columns have readings. Eight entire rows are absent. In May, MER averaged 3.19 °C above PED in 416 matched hours across 21 days. The observed 10th to 90th percentile range was 2.4 to 4.0 °C. The 55.91% coverage limits interpretation.
+
+Python 3.12.14, xlrd 2.0.2 and MCP SDK 1.30.0 passed the [98-call native and stdio comparison](cases/urban-temperature/evidence/stdio.json) including six expected errors and recovery. A separate Compose client checked pair counts, direction and mean differences against direct workbook calculations across all 378 station pairs and 12 months, including empty hours. The linked bulk directory returned HTTP 403. The annual file was available from the hourly publication. CI uses a [synthetic fixture](cases/urban-temperature/evidence/synthetic.json) because redistribution rights for the ZIP remain unconfirmed. Agent review, calibration, heat attribution and independent qualification are outside this result.
+
 ## Can a map for print and a 3D layer report the same shares? · 17 December 2026
 
 The [vegetation atlas](cases/two-city-vegetation/atlas.md) adds `export_vegetation_atlas` and `vegetation_map_at_point`. Of 34 [Helsinki zones](cases/two-city-vegetation/evidence/helsinki/atlas-20261217.json), two fall below 20% mapped vegetation on valid land. In [Amsterdam](cases/two-city-vegetation/evidence/amsterdam/atlas-20261217.json) the count is 26 of 111. The corresponding tree-class counts are three and 39. Extrusions encode historical land shares. No physical heights are measured.
