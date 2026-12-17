@@ -400,6 +400,9 @@ def template_pattern(uri):
 
 
 class Gateway:
+    guide = GUIDE
+    server_version = "1.0.0"
+
     @classmethod
     def from_catalog(cls, data, modules):
         for key in modules:
@@ -443,7 +446,7 @@ class Gateway:
         key = args.get("module")
         if args and (set(args) != {"module"} or key not in self.services):
             raise ValueError("Unknown module")
-        info = {"tool_count": len(self.public["tools"]), "guide": GUIDE, "modules": {}}
+        info = {"tool_count": len(self.public["tools"]), "guide": self.guide, "modules": {}}
         for k in [key] if key else self.services:
             record = {f: [name for name, (owner, _) in table.items() if owner == k]
                       for f, table in self.routes.items() if key or f == "tools"}
@@ -488,8 +491,8 @@ class Gateway:
             version = params.get("protocolVersion")
             return {"protocolVersion": version if version in (VERSION, "2025-06-18", "2025-03-26",
                                                              "2024-11-05") else VERSION,
-                    "serverInfo": {"name": "urban-mcp", "version": "1.0.0"},
-                    "capabilities": {"tools": {}, "resources": {}, "prompts": {}}, "instructions": GUIDE}
+                    "serverInfo": {"name": "urban-mcp", "version": self.server_version},
+                    "capabilities": {"tools": {}, "resources": {}, "prompts": {}}, "instructions": self.guide}
         if method == "ping":
             return {}
         if method in FAMILIES:
@@ -520,7 +523,10 @@ class Gateway:
 
 
 async def serve(modules=SERVICES):
-    gateway = load_gateway(modules)
+    await serve_stdio(load_gateway(modules))
+
+
+async def serve_stdio(gateway):
     tasks = {}
 
     def send(ident, **data):
@@ -574,8 +580,11 @@ async def serve(modules=SERVICES):
 
 
 async def call_once(modules=SERVICES):
+    return await dispatch_once(load_gateway(modules))
+
+
+async def dispatch_once(gateway):
     """Dispatch one complete tools/call parameter object from stdin."""
-    gateway = load_gateway(modules)
     try:
         result = await gateway.request("tools/call", json.load(sys.stdin))
         sys.stdout.buffer.write(encode(result))

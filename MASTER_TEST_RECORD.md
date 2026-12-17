@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Offline launcher · 17 December 2026
+
+An analyst can [install the development wheel](launcher/README.md) and compare simultaneous electricity demand before provisioning any city modules. Hatchling 1.27.0 built `urban-mcp` 0.5.0.dev4 from a clean Git export. The local SHA-256 matched the working-tree build. The wheel contains the launcher, gateway, interval calculation code, MIT license and synthetic fixture, with no operator files or historical dataset. No package was published.
+
+The [wheel check](tools/check_launcher.py) installed from a local file on Windows with Python 3.11.9 and in an isolated Linux container with Python 3.12.14, networking disabled and no repository mounted. Version and doctor passed. A stdio client initialized and discovered two tools. The synthetic school and library example peaked at 8 kW and totaled 6.5 kWh. An incomplete series returned a tool error. A corrected request in the same session returned 0.9 kW and 1.6 kWh. Replacing the same build through pip's upgrade path and uninstalling preserved the external study file. Migration between different releases remains untested.
+
+On Windows, the installed launcher also discovered an explicit BIM runtime in a separate directory and read 15 slabs from the [Esplan sample](cases/bim-footprints/ATTRIBUTION.md). The catalog and Compose file survived uninstall. The offline arithmetic omits engine checks and cannot establish grid capacity. These client tests do not establish AI host performance or independent municipal qualification.
+
 ## Selecting installed modules · 17 December 2026
 
 A municipal analyst can [connect just the installed modules](docs/unified-mcp.md#start-with-one-module). On Windows with Python 3.11.9, Docker 29.10.1 and Compose 5.8.1, `python -B -X utf8 tools/check_unified_profile.py` used the prebuilt BIM image and a temporary checkout with only the gateway and BIM Compose file. The full diagnostic detected the absent sibling Toolkit. Strict discovery with missing dependencies failed without publishing a partial catalog. A BIM-only refresh succeeded. An unknown Docker context made BIM unavailable and a failed refresh left that catalog byte-for-byte intact. Full startup rejected the subset. Restoring the context let a stdio client list four BIM tools and the index, then read 15 slabs from the [Esplan IFC example](cases/bim-footprints/ATTRIBUTION.md), consistent with the native inventory. This sample describes model geometry and does not establish municipal parcel coverage.
