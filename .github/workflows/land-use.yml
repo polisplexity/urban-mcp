@@ -1,0 +1,23 @@
+name: England land use native and MCP
+on:
+  push:
+    paths: ['urban_mcp_land_use/**', 'adapters/land_use/**', 'cases/england-land-use/**', 'tests/test_land_use.py', '.github/workflows/land-use.yml']
+  pull_request:
+    paths: ['urban_mcp_land_use/**', 'adapters/land_use/**', 'cases/england-land-use/**', 'tests/test_land_use.py', '.github/workflows/land-use.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  land-use:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify source extract and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_land_use.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/england-land-use
+        run: |
+          docker compose build stock
+          docker compose run --rm --no-deps -T stock test > "$RUNNER_TEMP/land-use.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/land-use.json"

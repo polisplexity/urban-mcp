@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Where does developed land account for a larger share? · 17 December 2026
+
+The [England land-use comparison](cases/england-land-use/README.md) uses the April 2022 DLUHC district tables. Manchester recorded 51.09% developed use against Birmingham's 41.42%, despite 5,184.73 fewer developed hectares. A separate 10 ha transfer from vacant to residential land in Manchester raises the residential share by 0.0865 percentage points under a fixed-area assumption. This is arithmetic only. Site availability and development feasibility remain unknown.
+
+The [preparation receipt](cases/england-land-use/evidence/preparation.json) records 4,512 percentage checks against P400a and 123 paired dashes across 309 districts. The [stdio receipt](cases/england-land-use/evidence/stdio.json) records three tools, 181 calls including nine expected rejections, and successful recovery under Python 3.12.14 and MCP SDK 1.30.0. The initial bare dictionary annotation omitted structured output. Explicit string-keyed return types corrected it. An external stdio client also checked all published numerical shares within 0.000001 percentage points after rounding. These are checks against the same publication. There is no agent evaluation, calibration or independent qualification.
+
 ## How large is a block? · 16 December 2026
 
 The [two block tools](cases/two-city-walking/blocks.md) run on the walking server. With no city data mounted, `block_shape_metrics` returned 11,517.03 m² and 429.47 m for the guide's synthetic rectangle. A second example checks the effect of a courtyard. A crossed square fails until the caller explicitly requests repair.
