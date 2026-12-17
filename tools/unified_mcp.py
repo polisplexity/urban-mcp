@@ -5,11 +5,13 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / ".urban-mcp" / "unified"
 CATALOG = DATA / "catalog.json"
+DOCKER_CONTEXT = "desktop-linux"
 VERSION = "2025-11-25"
 FAMILIES = {"tools/list": "tools", "resources/list": "resources",
             "resources/templates/list": "resourceTemplates", "prompts/list": "prompts"}
@@ -25,11 +27,130 @@ MAIN = ("municipal", "walking", "vegetation", "sumo", "swmm")
 SERVICES = (*MAIN, "local", "hello", "trip", *CASES, "registry", "shapely")
 
 
+def _probe(argv):
+    """Read fixed local Docker metadata. Never echo daemon output or diagnostic text."""
+    try:
+        result = subprocess.run(argv, capture_output=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.decode("utf-8", errors="replace").strip() if result.returncode == 0 else None
+
+
+def _required_inputs():
+    yield "hello", ROOT / ".urban-mcp/cases/sumo-reference-hello/inputs", [
+        "hello." + ext for ext in ("edg.xml", "net.xml", "nod.xml", "rou.xml", "settings.xml", "sumocfg")]
+    yield "local", ROOT / "cases/two-city-walking/fixtures/synthetic-grid", [
+        "case.lock.json", "manifest.json", "recipe.json", "network.graphml", "features.geojson"]
+    yield "temperature", DATA, ["24REDMET.zip"]
+    yield "municipal", DATA / "municipal", ["active.json", "prepared/quality.json", "prepared/services.json"]
+    for city in ("helsinki", "amsterdam"):
+        yield "walking." + city, DATA / "walking/inputs" / city, [
+            "manifest.json", "network.graphml", "features.geojson"]
+        yield "vegetation." + city, DATA / "vegetation", [
+            f"inputs/{city}/manifest.json", f"prepared/{city}/quality.json", f"prepared/{city}/landcover.tif"]
+    for city in ("bologna", "ingolstadt"):
+        yield "sumo." + city, DATA / "sumo", [
+            f"inputs/{city}/manifest.json", f"prepared/{city}/quality.json"]
+    for city in ("odense", "utrecht"):
+        yield "swmm." + city, DATA / "swmm", [
+            f"sources/{city}/manifest.json", f"models/{city}/quality.json", f"models/{city}/baseline.inp"]
+
+
+def _catalog_size():
+    try:
+        data = json.loads(CATALOG.read_bytes())
+        if not isinstance(data, dict) or set(data) != set(SERVICES):
+            return 0
+        for module in data.values():
+            if not all(isinstance(module[f], list) for f in FAMILIES.values()):
+                return 0
+            if not module["tools"] or any(not isinstance(tool["inputSchema"], dict)
+                                          or not isinstance(tool["name"], str) or not tool["name"]
+                                          for tool in module["tools"]):
+                return 0
+        return len(Gateway(data).public["tools"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return 0
+
+
+def doctor(json_output=False):
+    """Check the provisioned full profile without starting a single MCP backend."""
+    checks = []
+
+    def record(key, ok, remedy):
+        checks.append(dict(id=key, ok=bool(ok), action=None if ok else remedy))
+
+    record("python", sys.version_info >= (3, 11), "Use Python 3.11 or newer.")
+    docker = shutil.which("docker")
+    record("docker.cli", docker, "Install Docker with the Compose plugin and check PATH.")
+    cmd = [docker, "--context", DOCKER_CONTEXT]
+    record("docker.compose", docker and _probe(cmd + ["compose", "version", "--short"]),
+           "Install the Docker Compose plugin.")
+    inventory = _probe(cmd + ["image", "ls", "--format", "{{.Repository}}:{{.Tag}}"]) if docker else None
+    record("docker.context", inventory is not None,
+           f"Check the {DOCKER_CONTEXT} context and start its Docker engine.")
+    images = set((inventory or "").splitlines())
+    for key in MAIN:
+        module = "urban_mcp_" + ("case" if key == "municipal" else key)
+        case = "helsinki-service-inventory" if key == "municipal" else "two-city-" + key
+        files = [ROOT / "compose.yaml", ROOT / module / "__main__.py", ROOT / "cases" / case / "recipe.json"]
+        record("source." + key, all(p.is_file() for p in files), f"Restore the {key} case and adapter sources.")
+        tag = "urban-mcp-" + ("inventory" if key == "municipal" else key) + ":dev"
+        record("image." + key, tag in images, f"Build {tag} using the {key} case instructions.")
+    for key, (folder, service) in CASES.items():
+        compose = ROOT / "cases" / folder / "compose.yaml"
+        try:
+            project = re.search(r"(?m)^name:\s*([a-z0-9_-]+)\s*$", compose.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            project = None
+        record("source." + key, project, f"Restore cases/{folder}/compose.yaml.")
+        record("image." + key, project and f"{project[1]}-{service}:latest" in images,
+               f"Build {service} using cases/{folder}/README.md.")
+    hello = ROOT / "cases/sumo-reference-hello"
+    record("source.hello", all((hello / name).is_file() for name in ("compose.yaml", "binding.py", "trip.py"))
+           and (ROOT / "tools/reference_case.py").is_file(), "Restore the SUMO Hello case and reference utility.")
+    record("source.local", (ROOT / "urban_mcp_walking/local_server.py").is_file(),
+           "Restore the local walking server.")
+    toolkit = ROOT.parent / "urban-mcp-toolkit"
+    venv = toolkit / ".venv"
+    record("toolkit.checkout", (toolkit / "src/urban_mcp_toolkit/server.py").is_file()
+           and (toolkit / "src/urban_mcp_toolkit/adapters/shapely.py").is_file(),
+           "Check out urban-mcp-toolkit alongside urban-mcp.")
+    sites = [venv / "Lib/site-packages", *venv.glob("lib/python*/site-packages")]
+    installed = any(all(any(site.glob(pkg + "-*.dist-info")) for pkg in ("urban_mcp_toolkit", "mcp", "shapely"))
+                    for site in sites)
+    record("toolkit.environment", toolkit_python().is_file() and installed,
+           "Install the editable Toolkit with its geometry extra in the sibling .venv.")
+    for key, folder, names in _required_inputs():
+        try:
+            present = all((folder / item).is_file() and (folder / item).stat().st_size for item in names)
+        except OSError:
+            present = False
+        record("inputs." + key, present, f"Prepare the {key} inputs listed in docs/unified-mcp.md.")
+    count = _catalog_size()
+    record("catalog", count, "Run refresh after resolving the other checks.")
+    ok = all(item["ok"] for item in checks)
+    report = dict(ok=ok, context=DOCKER_CONTEXT, python=sys.version.split()[0], catalog_tools=count,
+                  checks=checks, scope="Local prerequisites only. No live tool or data integrity verification.")
+    if json_output:
+        print(json.dumps(report))
+    else:
+        print(f"Urban MCP | Python {report['python']} | Docker {DOCKER_CONTEXT} | {count} catalog entries")
+        for item in checks:
+            print("OK  " if item["ok"] else "FAIL", item["id"], item["action"] or "")
+        print(report["scope"])
+    return 0 if ok else 1
+
+
+def toolkit_python():
+    return ROOT.parent / "urban-mcp-toolkit/.venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
 def launch(key):
     """Build a fixed command. No request can supply a command, path or Docker flag."""
     if key in ("registry", "shapely"):
         toolkit = ROOT.parent / "urban-mcp-toolkit"
-        python = toolkit / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        python = toolkit_python()
         return [str(python), "-I", "-B", "-X", "utf8", "-m", "urban_mcp_toolkit",
                 "--root", str(toolkit), "serve", key], os.environ.copy()
     docker = shutil.which("docker")
@@ -63,7 +184,7 @@ def launch(key):
             command = ["walking", "serve-study"]
             package = ROOT / "cases/two-city-walking/fixtures/synthetic-grid"
             mounts.extend(["-v", f"{package}:/data/local-case:ro"])
-    return [docker, "--context", "desktop-linux", "compose", "-f", str(compose), *options,
+    return [docker, "--context", DOCKER_CONTEXT, "compose", "-f", str(compose), *options,
             "run", "--rm", "-T", "--no-deps", "--pull", "never", *mounts, *command], env
 
 
@@ -359,7 +480,9 @@ async def call_once():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] in (["doctor"], ["doctor", "--json"]):
+        sys.exit(doctor("--json" in sys.argv))
     actions = {"serve": serve, "refresh": refresh, "call": call_once}
     if len(sys.argv) != 2 or sys.argv[1] not in actions:
-        sys.exit("Usage: unified_mcp.py serve|refresh|call")
+        sys.exit("Usage: unified_mcp.py serve|refresh|call|doctor [--json]")
     sys.exit(asyncio.run(actions[sys.argv[1]]()))
