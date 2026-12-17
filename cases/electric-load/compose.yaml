@@ -1,0 +1,17 @@
+name: urban-mcp-electric-load
+services:
+  loads:
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: adapters/electric_load/Dockerfile
+    network_mode: none
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 80
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=96m"]
+    stdin_open: true

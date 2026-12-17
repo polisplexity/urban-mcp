@@ -1,0 +1,130 @@
+{
+  "python": "3.12.14",
+  "protocol": "2025-11-25",
+  "transport": "stdio",
+  "versions": {
+    "mcp": "1.30.0",
+    "pandapower": "3.5.6",
+    "pandas": "2.3.3",
+    "OpenDSSDirect.py": "0.9.4",
+    "dss-python": "0.15.7",
+    "dss-python-backend": "0.14.5"
+  },
+  "calls_including_rejections": {
+    "grid_import_summary": 6,
+    "grid_import_day": 62,
+    "coincident_load": 10
+  },
+  "expected_rejections": 9,
+  "native_matches": true,
+  "recovery": true,
+  "extract_sha256": "8ff270a9e7d269be9331112f2c7c2951c5550e823b17c3cff5737794625d7397",
+  "values_per_binding": 2880,
+  "daily_profiles": 60,
+  "unflagged": {
+    "start_utc": "2016-09-01T00:00:00Z",
+    "end_exclusive_utc": "2016-10-01T00:00:00Z",
+    "interval_minutes": 60,
+    "intervals": 720,
+    "included_intervals": 640,
+    "flagged_intervals": 80,
+    "include_flagged": false,
+    "energy_kwh": 85134.285,
+    "coincident_peak_kw": 282.87,
+    "peak_utc": "2016-09-12T12:00:00Z",
+    "contributions_kw": {
+      "warehouse": 87.18,
+      "craft": 0.0,
+      "institute": 194.25,
+      "school": 1.44
+    },
+    "sum_individual_peaks_kw": 306.264,
+    "peak_gap_kw": 23.394,
+    "coincidence_factor": 0.923615,
+    "load_factor": 0.47026,
+    "sites": {
+      "warehouse": {
+        "peak_kw": 88.828,
+        "peak_utc": "2016-09-01T12:00:00Z",
+        "energy_kwh": 27593.273,
+        "flagged_intervals": 0
+      },
+      "craft": {
+        "peak_kw": 4.606,
+        "peak_utc": "2016-09-16T17:00:00Z",
+        "energy_kwh": 771.626,
+        "flagged_intervals": 0
+      },
+      "institute": {
+        "peak_kw": 197.75,
+        "peak_utc": "2016-09-12T13:00:00Z",
+        "energy_kwh": 55118.25,
+        "flagged_intervals": 0
+      },
+      "school": {
+        "peak_kw": 15.08,
+        "peak_utc": "2016-09-27T07:00:00Z",
+        "energy_kwh": 1651.136,
+        "flagged_intervals": 80
+      }
+    },
+    "limits": "Active grid import only. No feeder topology, reactive power, losses, equipment limits, safety assessment, tariff or forecast.",
+    "source": "Open Power System Data / CoSSMic, Konstanz, 2020-04-15, adapted, CC BY 4.0",
+    "source_url": "https://data.open-power-system-data.org/household_data/2020-04-15/",
+    "timing": "Later UTC bucket label. Difference of successive last cumulative readings.",
+    "quality": "Flag either endpoint. All metrics share the selected intervals. Unflagged data can still include publisher processing."
+  },
+  "all_published": {
+    "start_utc": "2016-09-01T00:00:00Z",
+    "end_exclusive_utc": "2016-10-01T00:00:00Z",
+    "interval_minutes": 60,
+    "intervals": 720,
+    "included_intervals": 720,
+    "flagged_intervals": 80,
+    "include_flagged": true,
+    "energy_kwh": 96726.504,
+    "coincident_peak_kw": 282.87,
+    "peak_utc": "2016-09-12T12:00:00Z",
+    "contributions_kw": {
+      "warehouse": 87.18,
+      "craft": 0.0,
+      "institute": 194.25,
+      "school": 1.44
+    },
+    "sum_individual_peaks_kw": 310.514,
+    "peak_gap_kw": 27.644,
+    "coincidence_factor": 0.910973,
+    "load_factor": 0.474926,
+    "sites": {
+      "warehouse": {
+        "peak_kw": 88.828,
+        "peak_utc": "2016-09-01T12:00:00Z",
+        "energy_kwh": 31182.062,
+        "flagged_intervals": 0
+      },
+      "craft": {
+        "peak_kw": 4.606,
+        "peak_utc": "2016-09-16T17:00:00Z",
+        "energy_kwh": 846.586,
+        "flagged_intervals": 0
+      },
+      "institute": {
+        "peak_kw": 202.0,
+        "peak_utc": "2016-09-12T08:00:00Z",
+        "energy_kwh": 62926.75,
+        "flagged_intervals": 0
+      },
+      "school": {
+        "peak_kw": 15.08,
+        "peak_utc": "2016-09-27T07:00:00Z",
+        "energy_kwh": 1771.106,
+        "flagged_intervals": 80
+      }
+    },
+    "limits": "Active grid import only. No feeder topology, reactive power, losses, equipment limits, safety assessment, tariff or forecast.",
+    "source": "Open Power System Data / CoSSMic, Konstanz, 2020-04-15, adapted, CC BY 4.0",
+    "source_url": "https://data.open-power-system-data.org/household_data/2020-04-15/",
+    "timing": "Later UTC bucket label. Difference of successive last cumulative readings.",
+    "quality": "Flag either endpoint. All metrics share the selected intervals. Unflagged data can still include publisher processing."
+  }
+}
