@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 import venv
 
 
@@ -16,9 +17,19 @@ def require(ok, reason):
         raise RuntimeError(reason)
 
 
-async def session(command, env, version, work):
+def response_result(reply, pending_id):
+    """The installation check allows exactly one outstanding request at a time."""
+    require(isinstance(reply, dict) and reply.get("jsonrpc") == "2.0"
+            and type(reply.get("id")) is int and reply["id"] == pending_id
+            and isinstance(reply.get("result"), dict) and "error" not in reply and "method" not in reply,
+            "Malformed or out-of-order MCP response")
+    return reply["result"]
+
+
+async def session(entry, env, version, work):
     proc = await asyncio.create_subprocess_exec(
-        command, "serve", cwd=work, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+        entry["command"], *entry["args"], cwd=work, env=env,
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
     serial = 0
 
     async def rpc(method, **params):
@@ -31,8 +42,7 @@ async def session(command, env, version, work):
         await proc.stdin.drain()
         if "id" in message:
             reply = json.loads(await asyncio.wait_for(proc.stdout.readline(), 10))
-            require(reply.get("id") == serial and "result" in reply, "Unexpected MCP response")
-            return reply["result"]
+            return response_result(reply, serial)
 
     try:
         hello = await rpc("initialize", protocolVersion="2025-11-25", capabilities={},
@@ -48,7 +58,7 @@ async def session(command, env, version, work):
         profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W", interval_minutes=60,
                        series={"a": [300, 150], "b": [400]})
         invalid = await rpc("tools/call", name="starter_load_summary", arguments={"profile": profile})
-        require(invalid.get("isError"), "Invalid series accepted")
+        require(invalid.get("isError") is True, "Invalid series accepted")
         profile["series"]["b"].append(750)
         valid = await rpc("tools/call", name="starter_load_summary", arguments={"profile": profile})
         values = valid["structuredContent"]
@@ -89,7 +99,15 @@ def check(wheel, root):
     version = run(command, "version").split()[1]
     require(run(command, "--version") == "urban-mcp " + version, "Version mismatch")
     require(json.loads(run(command, "doctor", "--json"))["ok"], "Starter check failed")
-    asyncio.run(session(command, env, version, work))
+    for client, parse, table in (("codex", tomllib.loads, "mcp_servers"), ("json", json.loads, "mcpServers")):
+        preview = run(command, "setup", "--client", client, "--dry-run")
+        require(preview == run(command, "setup", "--client", client), "Preview differs from settings")
+        entry = parse(preview)[table]["urban_mcp"]
+        require(Path(entry["command"]) == command and entry["args"] == ["serve"] and "env" not in entry,
+                "Unexpected starter command")
+        asyncio.run(session(entry, env, version, work))
+        preserved()
+        print(f"Passed {client} settings, launch, starter operation and same-session recovery.")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
     preserved()
     require(json.loads(run(command, "doctor", "--json"))["ok"], "Replacement failed")

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-from . import __version__, profiles, unified_mcp as gateway
+from . import __version__, profiles, settings, unified_mcp as gateway
 
 EXAMPLE = Path(__file__).with_name("example.json")
 EXAMPLE_SHA = "64773039ea6f2387a664b14af2d94230b1e41f9c736bbbeef6294422ee7b3ef7"
@@ -89,6 +89,9 @@ def main():
     parser.add_argument("--runtime", type=Path, help="Absolute path to a trusted provisioned Urban MCP runtime")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor").add_argument("--json", action="store_true")
+    setup = commands.add_parser("setup", help="Print validated stdio settings without changing any client files")
+    setup.add_argument("--client", choices=("codex", "json"), required=True)
+    setup.add_argument("--dry-run", action="store_true", help="Also report validation on stderr")
     for command in ("version", "refresh", "serve", "call"):
         commands.add_parser(command)
     args = parser.parse_args()
@@ -97,19 +100,25 @@ def main():
         return 0
     selection = os.environ.get("URBAN_MCP_MODULES")
     try:
+        if args.runtime is None and (selection is not None or args.command == "refresh"):
+            parser.error("Use --runtime for URBAN_MCP_MODULES or refresh. The starter needs neither.")
+        if args.runtime is not None and (not args.runtime.is_absolute() or not (args.runtime / "cases").is_dir()):
+            parser.error("--runtime requires an absolute Urban MCP directory containing cases/")
+        modules = gateway.profile(selection)
+        if args.command == "setup":
+            text = settings.render(args.client, sys.argv[0], args.runtime, modules if selection is not None else None)
+            sys.stdout.buffer.write(text.encode("utf-8"))
+            if args.dry_run:
+                print("Executable and settings verified. No files changed or server launched.", file=sys.stderr)
+            return 0
         if args.runtime is None:
-            if selection is not None or args.command == "refresh":
-                parser.error("Use --runtime for URBAN_MCP_MODULES or refresh. The starter needs neither.")
             if args.command == "doctor":
                 return starter_doctor(args.json)
             server = Starter()
         else:
-            if not args.runtime.is_absolute() or not (args.runtime / "cases").is_dir():
-                parser.error("--runtime requires an absolute Urban MCP directory containing cases/")
             gateway.ROOT = args.runtime.resolve()
             gateway.DATA = gateway.ROOT / ".urban-mcp" / "unified"
             gateway.CATALOG = gateway.DATA / "catalog.json"
-            modules = gateway.profile(selection)
             if args.command == "doctor":
                 return gateway.doctor(args.json, modules)
             if args.command == "refresh":

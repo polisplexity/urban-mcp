@@ -21,6 +21,7 @@ path = "launcher/urban_mcp_launcher/__init__.py"
 only-include = [
   "launcher/urban_mcp_launcher/__init__.py",
   "launcher/urban_mcp_launcher/cli.py",
+  "launcher/urban_mcp_launcher/settings.py",
   "launcher/urban_mcp_launcher/example.json",
   "tools/unified_mcp.py",
   "urban_mcp_load/prepare.py",
@@ -37,6 +38,7 @@ only-include = [
   "pyproject.toml", "LICENSE",
   "launcher/urban_mcp_launcher/__init__.py",
   "launcher/urban_mcp_launcher/cli.py",
+  "launcher/urban_mcp_launcher/settings.py",
   "launcher/urban_mcp_launcher/example.json",
   "tools/unified_mcp.py",
   "urban_mcp_load/prepare.py",
