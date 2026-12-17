@@ -1,5 +1,14 @@
 # Reviewed vegetation evidence
 
+The [radius replay](radius-replay-20261216.json) pins the new sources and
+the previous district receipt. The [Helsinki](helsinki/radius-20261216.json)
+and [Amsterdam](amsterdam/radius-20261216.json) fixtures include the same
+three radii at three distinct points per city. Each digest covers the full
+ordered response list in `evidence/<city>/radius-results.json`, serialized
+with Python JSON, sorted keys, ASCII escaping and compact separators without
+a trailing newline. See the [extraction guide](../radius.md) for the
+source credits and the differences between the two boundary rules.
+
 The 16 December [district window comparison](../district-windows.md) records
 four requests in [Amsterdam](amsterdam/district-windows-20261216.json) and
 [Helsinki](helsinki/district-windows-20261216.json). Each receipt includes

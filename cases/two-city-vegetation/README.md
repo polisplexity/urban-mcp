@@ -4,6 +4,11 @@ Municipal question: **which statistical zones have low mapped 2021 vegetation sh
 
 The implementation reuses [JordanGunn/gdal-mcp](https://github.com/JordanGunn/gdal-mcp/tree/418f401c7987e388eaaee6ad13289798a1ff69b6), its FastMCP 2.12.3 server, Rasterio/GDAL and GeoPandas. It adds harvesting, verified city bindings, categorical zonal counts, population reconciliation, threshold sensitivity, bounded artifact paging and maps. There is no agent SDK or LLM dependency in the server. [Source audit](upstream-audit.md), [tool coverage](functionality.md), [municipal findings](findings.md), [evidence index](evidence/README.md), [rights](LICENSE.md).
 
+**How much mapped tree cover surrounds a point?** Use
+[`landcover_radius`](radius.md) to count WorldCover classes in a circle
+and see how the result changes when cells along the edge are included.
+The tool accepts WGS84 coordinates and radii from 10 to 3,000 metres.
+
 **How continuous is the vegetation?** Use [`vegetation_patch_profile`](patches.md) to compare the number and size of connected groups of cells in one zone. The two rules use exactly the same vegetation pixels.
 
 **Which districts overlap a study area?** Use [`query_district_window`](district-windows.md)
@@ -43,6 +48,11 @@ The [district window replay](district-windows.md) passed 304 Helsinki
 and 673 Amsterdam checks across 23 tools, plus 20 synthetic contracts
 and 69 original-server tests. See the [receipts](evidence/README.md)
 for the verified queries and the recovered reprojection mismatch.
+
+The [radius replay](evidence/radius-replay-20261216.json) passed 358
+Helsinki and 727 Amsterdam checks across 24 tools, plus 23 synthetic
+contracts and 69 original-server tests. It covers both selection rules
+at three radii for each of six points.
 
 ### Reading the threshold report
 

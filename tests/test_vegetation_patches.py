@@ -52,8 +52,9 @@ class PatchEvidence(unittest.TestCase):
     def test_district_replay_preserves_patches_and_reconciles_pages(self):
         current = read(EVIDENCE / "district-replay-20261216.json")
         previous = read(EVIDENCE / "patch-replay-20261216.json")
-        self.assertEqual(current["source_sha256"],
-                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        for name, expected in current["source_sha256"].items():
+            if name not in {"checks.py", "server.py", "test_contracts.py"}:
+                self.assertEqual(expected, digest(ROOT / "urban_mcp_vegetation" / name))
         self.assertEqual(current["recipe_sha256"], digest(CASE / "recipe.json"))
         self.assertFalse(current["new_host_runs"])
         self.assertFalse(current["independent_review"])
@@ -78,6 +79,42 @@ class PatchEvidence(unittest.TestCase):
                 self.assertEqual(row["offsets"], list(range(0, row["matched"], args["limit"])) or [0])
                 x0, y0, x1, y1 = args["bounds"]
                 self.assertAlmostEqual(row["covered_m2"] + row["outside_districts_m2"], (x1-x0)*(y1-y0), places=2)
+
+    def test_radius_replay_preserves_prior_results_and_class_denominators(self):
+        latest = read(EVIDENCE / "radius-replay-20261216.json")
+        prior = EVIDENCE / "district-replay-20261216.json"
+        self.assertEqual(latest["previous_district_replay_sha256"], digest(prior))
+        self.assertEqual(latest["source_sha256"],
+                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        self.assertEqual(latest["recipe_sha256"], digest(CASE / "recipe.json"))
+        self.assertFalse(latest["new_host_runs"])
+        self.assertFalse(latest["independent_review"])
+        for city, checks in [("helsinki", 358), ("amsterdam", 727)]:
+            record = latest["cities"][city]
+            old = read(prior)["cities"][city]
+            self.assertEqual(record["tools_exercised"], sorted(old["tools_exercised"] + ["landcover_radius"]))
+            self.assertEqual(record["checks_passed"], checks)
+            for field in ("district_windows_sha256", "patches_csv_sha256", "patches_json_sha256",
+                          "input_manifest_sha256"):
+                self.assertEqual(record[field], old[field])
+            path = EVIDENCE / city / "radius-20261216.json"
+            self.assertEqual(record["radius_sha256"], digest(path))
+            fixture = read(path)
+            self.assertEqual(fixture["input_manifest_sha256"], record["input_manifest_sha256"])
+            self.assertEqual((fixture["year"], fixture["resolution_m"], fixture["resampling"]),
+                             (2021, 10, "nearest"))
+            sites = {}
+            for example in fixture["examples"]:
+                sites.setdefault((example["longitude"], example["latitude"]), []).append(example["radius_m"])
+                centre, overlap = example["centre"], example["positive_overlap"]
+                for field in centre:
+                    self.assertLessEqual(centre[field], overlap[field])
+                for row in (centre, overlap):
+                    self.assertLessEqual(row["tree_class_pixels"], row["valid_land_pixels"])
+                    self.assertEqual(row["selected_grid_cells"], row["valid_land_pixels"] +
+                                     row["outside_district_cells"] + row["water_pixels"] + row["nodata_pixels"])
+            self.assertEqual(len(sites), 3)
+            self.assertTrue(all(radii == [100, 250, 500] for radii in sites.values()))
 
     def test_all_zones_have_unchanged_coverage_and_consistent_patch_areas(self):
         for city, count, increased in [("helsinki", 34, 33), ("amsterdam", 111, 87)]:

@@ -158,6 +158,98 @@ async def check_windows(city, invoke, check, out, work, metric, zones):
     data.dump(out / "district-window-rows.json", all_rows)
 
 
+async def check_radius(city, invoke, check, justify, folder, work, out):
+    """Compare the window histogram with GDAL extraction and GEOS cell distances."""
+    import hashlib
+    import shapely
+
+    sites = {
+        "helsinki": [(24.94, 60.17), (24.922, 60.22), (24.85, 60.207)],
+        "amsterdam": [(4.90, 52.37), (4.86, 52.38), (4.83, 52.33)],
+    }[city]
+    spec = data.recipe()
+    crs = data.city_config(city)["analysis_crs"]
+    reports = []
+    with rasterio.open(folder / "landcover.tif") as grid, rasterio.open(folder / "zone_ids.tif") as zones:
+        for i, (lon, lat) in enumerate(sites):
+            args = {"city": city, "longitude": lon, "latitude": lat}
+            origin = gpd.GeoSeries([shapely.Point(lon, lat)], crs=4326).to_crs(crs)[0]
+            for distance in (100, 250, 500):
+                result = await invoke("landcover_radius", args if distance == 500 else {**args, "radius_m": distance})
+                reports.append(result)
+                left, bottom, right, top = result["window_bounds_m"]
+                check("radius / enclosing grid window and CRS", (
+                    result["crs"] == crs and result["radius_m"] == distance
+                    and result["input_manifest_sha256"] == data.sha(data.root() / "inputs" / city / "manifest.json")
+                    and all(0 <= delta < 10 for delta in (
+                        origin.x-distance-left, origin.y-distance-bottom,
+                        right-origin.x-distance, top-origin.y-distance))
+                ))
+                window = grid.window(left, bottom, right, top).round_offsets().round_lengths()
+                pixels = grid.read(1, window=window)
+                labels = zones.read(1, window=window)
+                if distance == 500:
+                    query = {"geometry": [left, bottom, right, top],
+                             "purpose": "Extract the 10 m WorldCover cells enclosing the 500 m study circle"}
+                    await justify("raster_query", "spatial_query", "justify_query_extent", query, "Integer pixel window")
+                    tile = work / f"circle-{i}.tif"
+                    await invoke("raster_query", {"uri": str(folder / "landcover.tif"), "output": str(tile), **query})
+                    with rasterio.open(tile) as extracted:
+                        check("radius / original GDAL MCP grid matches native pixels", (
+                            extracted.transform == grid.window_transform(window)
+                            and extracted.crs == grid.crs and np.array_equal(extracted.read(1), pixels)))
+                        pixels = extracted.read(1)
+                rr, cc = np.indices(pixels.shape)
+                x, y = rasterio.transform.xy(grid.window_transform(window), rr.ravel(), cc.ravel())
+                x, y = np.asarray(x), np.asarray(y)
+                centres = shapely.points(x, y)
+                squares = shapely.box(x-5, y-5, x+5, y+5)
+                for rule, selected in (
+                    ("centre", shapely.distance(origin, centres) <= distance),
+                    ("positive_overlap", shapely.distance(origin, squares) < distance),
+                ):
+                    row = result[rule]
+                    inside = selected & (labels.ravel() != 0)
+                    values = pixels.ravel()[inside]
+                    counts = {str(code): int(np.count_nonzero(values == int(code)))
+                              for code in [0, *spec["classes"]]}
+                    trees = counts["10"]
+                    valid = len(values) - counts["0"]
+                    land = valid - counts["80"]
+                    green = sum(counts[str(k)] for k in spec["vegetation_classes"])
+                    check(f"radius / site {i} / {distance} / {rule}", (
+                        row["class_counts"] == counts and row["tree_class_pixels"] == trees
+                        and row["tree_class_grid_m2"] == trees * 100 and row["vegetation_pixels"] == green
+                        and row["selected_grid_cells"] == int(selected.sum())
+                        and row["outside_district_cells"] == int(selected.sum()) - len(values)
+                        and row["total_pixels"] == len(values) and row["valid_land_pixels"] == land
+                        and row["valid_pixels"] == valid and row["water_pixels"] == counts["80"]
+                        and row["nodata_pixels"] == counts["0"]
+                        and row["tree_class_share_of_valid_land"] == (trees / land if land else None)
+                        and row["vegetation_share_of_valid_land"] == (green / land if land else None)
+                        and row["vegetation_share_of_valid_all"] == (green / valid if valid else None)
+                    ))
+    for bad, message in [({"radius_m": 9}, "radius_m"), ({"radius_m": 3001}, "radius_m"),
+                         ({"radius_m": True}, "not of type 'integer'"), ({"latitude": 91}, "WGS84"),
+                         ({"longitude": lat, "latitude": lon}, "Full circle")]:
+        await invoke("landcover_radius", {**args, **bad}, error=message)
+    data.dump(out / "radius-results.json", reports)
+    data.dump(out / "radius.json", {
+        "city": city, "crs": crs, "attribution": spec["landcover"]["attribution"],
+        "district_credits": data.city_config(city)["licenses"],
+        "input_manifest_sha256": reports[0]["input_manifest_sha256"],
+        "year": spec["landcover"]["year"], "version": spec["landcover"]["version"],
+        "resolution_m": spec["resolution_m"], "resampling": spec["resampling"],
+        "reports_sha256": hashlib.sha256(json.dumps(reports, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "examples": [{
+            "longitude": r["longitude"], "latitude": r["latitude"], "radius_m": r["radius_m"],
+            **{rule: {k: r[rule][k] for k in ("selected_grid_cells", "outside_district_cells", "water_pixels",
+                                              "nodata_pixels", "valid_land_pixels", "tree_class_pixels")}
+               for rule in ("centre", "positive_overlap")},
+        } for r in reports],
+    })
+
+
 async def run(city):
     prefix = "check-" + uuid4().hex[:8]
     evidence = {"city": city, "transport": "MCP SDK real stdio subprocess", "checks": [], "tools_exercised": [], "failures": []}
@@ -248,7 +340,9 @@ async def run(city):
             tools = (await client.list_tools()).tools
             names = {t.name for t in tools}
             data.dump(out/"mcp-tools.json", [t.model_dump(mode="json") for t in tools])
-            check("original 13 tools plus ten municipal tools are exposed", len(names) == 23)
+            check("original 13 tools plus eleven municipal tools are exposed", len(names) == 24)
+            radius_tool = next(t for t in tools if t.name == "landcover_radius")
+            check("landcover radius is read only", radius_tool.annotations.readOnlyHint is True)
             district_tool = next(t for t in tools if t.name == "query_district_window")
             check("district window is read only", district_tool.annotations.readOnlyHint is True)
 
@@ -400,6 +494,7 @@ async def run(city):
             with rasterio.open(work/"tile.tif") as result:
                 check("original raster query matches exact native window", np.array_equal(result.read(),expected_crop))
             check("original raster query resource is readable", bool((await client.read_resource(AnyUrl(query["query"]["uri"]))).contents))
+            await check_radius(city, invoke, check, justify, folder, work, out)
             await justify("raster_reproject","crs_datum","justify_crs_selection",{"dst_crs":"EPSG:3857"},"Display only")
             await justify("raster_reproject","resampling","justify_resampling_method",{"method":"nearest"},"Categorical nearest")
             await invoke("raster_reproject", {"uri":str(raster),"output":str(work/"display.tif"),"dst_crs":"EPSG:3857","resampling":"nearest"})

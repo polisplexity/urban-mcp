@@ -14,10 +14,40 @@ import zipfile
 
 import numpy as np
 
-from . import data, districts, engine, patches
+from . import data, districts, engine, patches, radius
 
 
 class VegetationContracts(unittest.TestCase):
+    def test_radius_centre_inclusive_and_tangent_excluded(self):
+        from rasterio.transform import from_origin
+
+        transform = from_origin(0, 10, 10, 10)
+        hit = radius.masks(transform, (1, 4), 5, 5, 10)
+        self.assertEqual(hit["centre"].tolist(), [[True, True, False, False]])
+        hit = radius.masks(transform, (1, 4), 5, 5, 15)
+        self.assertEqual(hit["positive_overlap"].tolist(), [[True, True, False, False]])
+        hit = radius.masks(transform, (1, 4), 5, 5, 16)
+        self.assertEqual(hit["positive_overlap"].tolist(), [[True, True, True, False]])
+        with self.assertRaises(ValueError):
+            radius.masks(from_origin(0, 10, 10, 5), (1, 4), 5, 5, 16)
+
+    def test_radius_separates_missing_water_and_outside_cells(self):
+        pixels = np.array([[10, 10, 80, 0, 50]])
+        labels = np.array([[0, 2, 3, 3, 3]])
+        selected = np.ones_like(labels, dtype=bool)
+        r = radius.summarize(pixels, labels, selected, data.recipe())
+        self.assertEqual((r["tree_class_grid_m2"], r["outside_district_cells"], r["valid_land_pixels"]),
+                         (100, 1, 2))
+        self.assertEqual(r["tree_class_share_of_valid_land"], 0.5)
+        self.assertEqual(r["vegetation_share_of_valid_all"], 1/3)
+        for subset in (pixels == 80, pixels == 0, labels == 0):
+            self.assertIsNone(radius.summarize(pixels, labels, subset, data.recipe())["tree_class_share_of_valid_land"])
+
+    def test_radius_invalid_arguments_precede_data_access(self):
+        for args in [(True, 60, 500), (24, math.nan, 500), (24, 60, 10.5), (24, 60, True)]:
+            with self.assertRaises(ValueError):
+                radius.profile("helsinki", *args)
+
     def test_district_bounds_crs_and_pages(self):
         args = ["helsinki", "EPSG:3067", [1, 2, 3, 4], 0, 25]
         districts.validate(*args)
