@@ -1,0 +1,154 @@
+{
+  "modeled_sites": {
+    "city": "helsinki",
+    "manifest_sha256": "6a71ce0b324b31b95c0baadffc19cb1d711aa34a44db60d699987796981fe673",
+    "acquired_at": "2026-11-10T13:26:57.775732+00:00",
+    "license": "ODbL-1.0",
+    "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
+    "crs": "EPSG:4326",
+    "threshold_m": 1200,
+    "scenario": "open network",
+    "method": "greedy additional school-object routes, ties by ascending unordered node pair",
+    "limits": "Modeled routes only. Inspect both endpoints and parallel paths before defining a count line. No pedestrian volumes, demand or calibration. Access and connectors are unverified.",
+    "site_budget": 3,
+    "school_objects": 48,
+    "snap_rejected": 0,
+    "unreachable": 2,
+    "over_threshold": 1,
+    "within_threshold": 45,
+    "within_without_edges": 0,
+    "candidate_links": 1612,
+    "covered_routes": 22,
+    "uncovered_edge_routes": 23,
+    "sites": [
+      {
+        "u": 501610897,
+        "v": 5912225309,
+        "route_count": 11,
+        "additional_routes": 11,
+        "cumulative_routes": 11,
+        "directed_edges": [
+          [
+            5912225309,
+            501610897,
+            0
+          ]
+        ],
+        "sample_origin_ids": [
+          "node/1017984829",
+          "node/8862204483",
+          "node/8862204485",
+          "way/1038696462",
+          "way/128161235",
+          "way/139225450",
+          "way/34069317",
+          "way/37295003",
+          "way/37296704",
+          "way/38192458"
+        ],
+        "endpoints_lon_lat": [
+          [
+            24.9534885,
+            60.1835149
+          ],
+          [
+            24.9534417,
+            60.1834844
+          ]
+        ]
+      },
+      {
+        "u": 311113319,
+        "v": 9713069616,
+        "route_count": 6,
+        "additional_routes": 6,
+        "cumulative_routes": 17,
+        "directed_edges": [
+          [
+            9713069616,
+            311113319,
+            0
+          ]
+        ],
+        "sample_origin_ids": [
+          "node/4867707127",
+          "node/4867707148",
+          "way/37264927",
+          "way/37374328",
+          "way/37388260",
+          "way/724472927"
+        ],
+        "endpoints_lon_lat": [
+          [
+            24.9459789,
+            60.1663298
+          ],
+          [
+            24.9459492,
+            60.1663288
+          ]
+        ]
+      },
+      {
+        "u": 1018686612,
+        "v": 1018686845,
+        "route_count": 5,
+        "additional_routes": 5,
+        "cumulative_routes": 22,
+        "directed_edges": [
+          [
+            1018686845,
+            1018686612,
+            0
+          ]
+        ],
+        "sample_origin_ids": [
+          "node/13304990068",
+          "node/8852541809",
+          "way/1100772558",
+          "way/127974008",
+          "way/33538440"
+        ],
+        "endpoints_lon_lat": [
+          [
+            24.9177234,
+            60.1835124
+          ],
+          [
+            24.9177931,
+            60.1835238
+          ]
+        ]
+      }
+    ]
+  },
+  "synthetic_request": {
+    "station": "demo-east",
+    "source_kind": "synthetic",
+    "start_utc": "2026-01-01T08:00Z",
+    "interval_minutes": 15,
+    "counts_by_interval": [
+      12,
+      0,
+      null,
+      6
+    ]
+  },
+  "synthetic_response": {
+    "station": "demo-east",
+    "source_kind": "synthetic",
+    "start_utc": "2026-01-01T08:00Z",
+    "end_exclusive_utc": "2026-01-01T09:00Z",
+    "interval_minutes": 15,
+    "intervals": 4,
+    "missing_intervals": 1,
+    "observed_minutes": 45,
+    "zero_intervals": 1,
+    "recorded_passages": 18,
+    "passages_per_observed_hour": 24.0,
+    "full_window_passages": null,
+    "limits": "Supplied counts for one line and direction. No gap filling, unique-person count, school affiliation, site verification or forecast."
+  },
+  "agent_tested": false
+}

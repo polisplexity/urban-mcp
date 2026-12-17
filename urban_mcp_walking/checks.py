@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import gc
 import json
 import math
 import os
@@ -20,7 +21,7 @@ import numpy as np
 import osmnx as ox
 from pydantic import AnyUrl
 
-from . import data, engine
+from . import counts, data, engine
 
 
 def payload(result):
@@ -150,6 +151,39 @@ def graphml_round_trip(graph, path, receipt):
                     for u, v, key, attrs in graph.edges(keys=True, data=True)))
 
 
+def check_count_sites(plan, rows, paths, graph):
+    """Reconstruct marginal coverage from the native accessibility CSV and keyed paths."""
+    eligible = {key for key, row in rows.items() if row["within_threshold"] == "True"}
+    pairs = {}
+    for key in eligible:
+        for edge in paths[key]:
+            pair = tuple(sorted((edge["u"], edge["v"])))
+            pairs.setdefault(pair, set()).add(key)
+    covered = set()
+    if (plan["within_threshold"] != len(eligible) or plan["candidate_links"] != len(pairs)
+            or plan["within_without_edges"] != sum(not paths[key] for key in eligible)
+            or len(plan["sites"]) > plan["site_budget"]):
+        return False
+    for site in plan["sites"]:
+        pair = (site["u"], site["v"])
+        gain = max(len(keys - covered) for keys in pairs.values())
+        best = min(p for p, keys in pairs.items() if len(keys - covered) == gain)
+        if not gain or pair != best:
+            return False
+        members = pairs[pair]
+        covered.update(members)
+        edges = {(e["u"], e["v"], e["key"]) for key in members for e in paths[key]
+                 if {e["u"], e["v"]} == set(pair)}
+        if (site["route_count"] != len(members) or site["additional_routes"] != gain
+                or site["cumulative_routes"] != len(covered) or site["sample_origin_ids"] != sorted(members)[:10]
+                or site["directed_edges"] != [list(e) for e in sorted(edges)]
+                or site["endpoints_lon_lat"] != [[graph.nodes[n]["x"], graph.nodes[n]["y"]] for n in pair]):
+            return False
+    available = {k for k in eligible if paths[k]}
+    return (plan["covered_routes"] == len(covered) and plan["uncovered_edge_routes"] == len(available - covered)
+            and (len(plan["sites"]) == plan["site_budget"] or covered == available))
+
+
 async def run(city):
     prefix = "check-" + uuid4().hex[:8]
     evidence = {"city": city, "transport": "MCP SDK stdio subprocess", "checks": [], "tools_exercised": [], "failures": []}
@@ -237,6 +271,9 @@ async def run(city):
     keyed = engine.keyed_route(tiny, [1, 2])
     check("synthetic regression: actual minimum parallel-edge key is used", keyed == [{"u": 1, "v": 2, "key": 7, "length_m": 10.0}])
 
+    plan = counts.count_sites(city)
+    check("field candidates agree with independent native CSV and keyed-edge coverage",
+          check_count_sites(plan, baseline_rows, route_sets[0], graph))
     params = StdioServerParameters(command=sys.executable, args=["-m", "urban_mcp_walking", "serve"], env=dict(os.environ))
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as client:
@@ -286,6 +323,21 @@ async def run(city):
             def semantic(result):
                 return {k: v for k, v in result.items() if k != "run_id"}
             check("native/MCP baseline summaries identical", semantic(baseline) == semantic(native))
+            remote = await invoke("walking_count_sites", {"city": city})
+            check("native and MCP field candidates identical", remote == plan)
+            await invoke("walking_count_sites", {"city": city, "site_budget": 11}, error="site_budget")
+            example = {"station": "demo-east", "source_kind": "synthetic", "start_utc": "2026-01-01T08:00Z",
+                       "interval_minutes": 15, "counts_by_interval": [12, 0, None, 6]}
+            measured = await invoke("walking_passage_summary", example)
+            check("synthetic passages exclude downtime and preserve observed zeros",
+                  measured == counts.passage_summary("demo-east", example["start_utc"], 15, [12, 0, None, 6], "synthetic")
+                  and measured["recorded_passages"] == 18 and measured["observed_minutes"] == 45
+                  and measured["passages_per_observed_hour"] == 24 and measured["full_window_passages"] is None)
+            await invoke("walking_passage_summary", {**example, "counts_by_interval": [-1]}, error="integer")
+            await invoke("walking_passage_summary", {**example, "counts_by_interval": [True]}, error="integer")
+            await invoke("walking_passage_summary", {**example, "start_utc": "08:00"}, error="UTC")
+            data.dump(out / "count-sites.json", {"modeled_sites": remote, "synthetic_request": example,
+                                                "synthetic_response": measured, "agent_tested": False})
             csv_remote = await invoke("walking_read_artifact", {"city": city, "run_id": baseline["run_id"], "name": "accessibility.csv", "limit": 50000})
             check("native/MCP accessibility CSV exactly identical", csv_remote["sha256"] == data.sha(data.root() / "results" / city / native["run_id"] / "accessibility.csv") and csv_remote["next_offset"] is None)
             routes_remote = await invoke("walking_read_artifact", {"city": city, "run_id": baseline["run_id"], "name": "routes.geojson", "limit": 100})
@@ -359,6 +411,12 @@ async def run(city):
             check("isochrone node count and sample match native cutoff including snap", iso["reachable_nodes"] == len(forward) > 0 and iso["sample_node_ids"] == sorted(forward)[:20] and iso["max_total_m"] <= 1200)
             stats = await invoke("walking_network_stats", {"city": city})
             check("network statistics match native with positive finite entropy", stats == engine.network_stats(city) and math.isfinite(stats["orientation_entropy_nats"]) and stats["orientation_entropy_nats"] > 0)
+            # The verifier owns this process. Release its idle graph before the
+            # server copies and serializes the same network under the shared 3 GiB cap.
+            with engine._CACHE_LOCK:
+                engine._load_cached.cache_clear()
+            del graph
+            gc.collect()
             exported = await invoke("walking_export_graph", {"city": city, "run_id": baseline["run_id"]})
             image = await invoke("walking_render_map", {"city": city, "run_id": baseline["run_id"]})
             path = data.root() / "results" / city / baseline["run_id"] / "map.png"
@@ -390,6 +448,8 @@ async def run(city):
             await invoke("walking_route", {**diagnostic_args, "closed_links": [link] * 11}, error="at most ten")
             check("all exposed tools exercised", set(evidence["tools_exercised"]) == tool_names, {"advertised": sorted(tool_names), "exercised": sorted(set(evidence["tools_exercised"]))})
     # Wait for stdio shutdown so the server's graph cache is gone before XML parsing.
+    graph, _, reverified = engine.load(city)
+    check("native graph reloaded from the same verified source after export", reverified == manifest)
     check("GraphML round trip preserves nodes, keyed edges and lengths",
           graphml_round_trip(graph, result_dir / baseline["run_id"] / "network.graphml", exported))
     evidence.update(native_baseline=native["run_id"], native_scenario=native_scenario["run_id"], mcp_baseline=baseline["run_id"], mcp_scenario=scenario["run_id"], input_manifest_sha256=data.sha(base / "manifest.json"),

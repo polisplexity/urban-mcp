@@ -1,0 +1,22 @@
+{
+  "url": "https://api.data.amsterdam.nl/v1/crowdmonitor/passanten/?periode=uur&_pageSize=1",
+  "time": "2026-12-17T00:42:25.823255+00:00",
+  "http_status": 200,
+  "content_type": "application/hal+json",
+  "bytes_read": 731,
+  "sha256": "5e7c9cb4f01f6c67c0f95fbecbfe1017a8cf9092ac96d927ce298dd07683d428",
+  "rows": 1,
+  "fields": {
+    "_links": "dict",
+    "id": "int",
+    "sensor": "str",
+    "periode": "str",
+    "naamLocatie": "str",
+    "datumUur": "str",
+    "aantalPassanten": "int",
+    "gebied": "str",
+    "geometrie": "dict"
+  },
+  "period_hour": true,
+  "scope": "Schema probe only. The single hourly row and its values are withheld. The API guide did not specify a reuse license."
+}

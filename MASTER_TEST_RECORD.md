@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Pedestrian count planning and interval summaries · 16 December 2026
+
+[Two walking tools](cases/two-city-walking/pedestrian-counts.md) address different municipal questions. With a budget of three candidate links, `walking_count_sites` covers 22 of 45 eligible school-object routes in [Helsinki](cases/two-city-walking/evidence/helsinki/count-sites-20261216.json) and 9 of 22 in [Amsterdam](cases/two-city-walking/evidence/amsterdam/count-sites-20261216.json). The counts come from modeled routes in central areas. No observed flow is available at these sites. The separate `walking_passage_summary` example records 18 synthetic crossings in 45 minutes of observation. Missing time leaves the full-hour total unknown.
+
+The first Helsinki replay lost the stdio server during GraphML export after both new tools had passed. Docker recorded an out-of-memory event in that 3 GiB container. The [verifier](urban_mcp_walking/checks.py) now releases its own graph before the server serializes the export. After server shutdown it verifies and reloads the original graph and checks the receipt, node IDs, keyed edges and lengths against the exported file. The container limit and original solver remain unchanged.
+
+Python 3.12.14, OSMnx 2.1.1, NetworkX 3.7, FastMCP 3.4.2 and MCP SDK 1.30.0 passed 110 checks in Helsinki and 109 in Amsterdam across 17 tools in each city. All 58 walking regressions and the [seven new synthetic tests](tests/test_walking_counts.py) passed. A [schema probe](cases/two-city-walking/evidence/passanten-schema-20261216.json) verified the shape of one hourly response. No Amsterdam sensor series was imported. The original host evidence excludes these two tools. Calibration, field validation and independent third-city reproduction remain open.
+
 ## Helsinki district assignment audit · 16 December 2026
 
 [`audit_district_assignments`](cases/helsinki-service-inventory/district-audit.md) explains a gap in the registry totals. Of 12,455 units, 32 lacked a usable point. The remaining 12,423 included 12,397 in a unique district and 26 outside the supplied polygons. No point lay on an exact edge or inside multiple districts. The [independent predicate](urban_mcp_case/district_audit.py) agreed with every prepared assignment. The spatial join uses EPSG:4326. The [source review](docs/data/acquisition-review.md) now distinguishes it from the EPSG:3067 metric derivatives.

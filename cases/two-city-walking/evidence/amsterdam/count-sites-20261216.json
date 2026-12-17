@@ -1,0 +1,142 @@
+{
+  "modeled_sites": {
+    "city": "amsterdam",
+    "manifest_sha256": "3c2c8dce71deeac129471de1e1a0ce3d8fb17de772b5316288a53f4ac3538e34",
+    "acquired_at": "2026-11-10T13:18:41.849586+00:00",
+    "license": "ODbL-1.0",
+    "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
+    "crs": "EPSG:4326",
+    "threshold_m": 1200,
+    "scenario": "open network",
+    "method": "greedy additional school-object routes, ties by ascending unordered node pair",
+    "limits": "Modeled routes only. Inspect both endpoints and parallel paths before defining a count line. No pedestrian volumes, demand or calibration. Access and connectors are unverified.",
+    "site_budget": 3,
+    "school_objects": 40,
+    "snap_rejected": 0,
+    "unreachable": 2,
+    "over_threshold": 16,
+    "within_threshold": 22,
+    "within_without_edges": 0,
+    "candidate_links": 622,
+    "covered_routes": 9,
+    "uncovered_edge_routes": 13,
+    "sites": [
+      {
+        "u": 46386552,
+        "v": 12534903767,
+        "route_count": 5,
+        "additional_routes": 5,
+        "cumulative_routes": 5,
+        "directed_edges": [
+          [
+            46386552,
+            12534903767,
+            0
+          ]
+        ],
+        "sample_origin_ids": [
+          "node/2725797085",
+          "node/2741066971",
+          "node/4446826076",
+          "way/904127355",
+          "way/904127931"
+        ],
+        "endpoints_lon_lat": [
+          [
+            4.9045935,
+            52.3716588
+          ],
+          [
+            4.9048248,
+            52.3717582
+          ]
+        ]
+      },
+      {
+        "u": 46348268,
+        "v": 1060063782,
+        "route_count": 2,
+        "additional_routes": 2,
+        "cumulative_routes": 7,
+        "directed_edges": [
+          [
+            46348268,
+            1060063782,
+            0
+          ]
+        ],
+        "sample_origin_ids": [
+          "node/2809428698",
+          "node/4007083453"
+        ],
+        "endpoints_lon_lat": [
+          [
+            4.8703623,
+            52.3629252
+          ],
+          [
+            4.8698419,
+            52.3628105
+          ]
+        ]
+      },
+      {
+        "u": 46351122,
+        "v": 2781838703,
+        "route_count": 2,
+        "additional_routes": 2,
+        "cumulative_routes": 9,
+        "directed_edges": [
+          [
+            2781838703,
+            46351122,
+            0
+          ]
+        ],
+        "sample_origin_ids": [
+          "node/507056906",
+          "way/44532028"
+        ],
+        "endpoints_lon_lat": [
+          [
+            4.8692305,
+            52.3636674
+          ],
+          [
+            4.8691686,
+            52.3637858
+          ]
+        ]
+      }
+    ]
+  },
+  "synthetic_request": {
+    "station": "demo-east",
+    "source_kind": "synthetic",
+    "start_utc": "2026-01-01T08:00Z",
+    "interval_minutes": 15,
+    "counts_by_interval": [
+      12,
+      0,
+      null,
+      6
+    ]
+  },
+  "synthetic_response": {
+    "station": "demo-east",
+    "source_kind": "synthetic",
+    "start_utc": "2026-01-01T08:00Z",
+    "end_exclusive_utc": "2026-01-01T09:00Z",
+    "interval_minutes": 15,
+    "intervals": 4,
+    "missing_intervals": 1,
+    "observed_minutes": 45,
+    "zero_intervals": 1,
+    "recorded_passages": 18,
+    "passages_per_observed_hour": 24.0,
+    "full_window_passages": null,
+    "limits": "Supplied counts for one line and direction. No gap filling, unique-person count, school affiliation, site verification or forecast."
+  },
+  "agent_tested": false
+}
