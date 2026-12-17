@@ -1,5 +1,6 @@
 """Single local MCP endpoint for Urban MCP's isolated Docker services (Python 3.11+)."""
 import asyncio
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -7,11 +8,13 @@ import re
 import shutil
 import subprocess
 import sys
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / ".urban-mcp" / "unified"
 CATALOG = DATA / "catalog.json"
-DOCKER_CONTEXT = "desktop-linux"
+CONTEXT_ENV = "URBAN_MCP_DOCKER_CONTEXT"
+_target_lock = Lock()
 VERSION = "2025-11-25"
 FAMILIES = {"tools/list": "tools", "resources/list": "resources",
             "resources/templates/list": "resourceTemplates", "prompts/list": "prompts"}
@@ -34,6 +37,26 @@ def _probe(argv):
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout.decode("utf-8", errors="replace").strip() if result.returncode == 0 else None
+
+
+def docker_target():
+    """Return a verified context name without selecting a global Docker context."""
+    docker = shutil.which("docker")
+    if not docker:
+        return None, None
+    name = os.environ.get(CONTEXT_ENV)
+    if name is None:
+        name = _probe([docker, "context", "show"])
+    if not name or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
+        return docker, None
+    actual = _probe([docker, "context", "inspect", "--format", "{{.Name}}", name])
+    return docker, name if actual == name else None
+
+
+@cache
+def _session_target():
+    """Pin all Docker services in this launcher process to one target."""
+    return docker_target()
 
 
 def _required_inputs():
@@ -81,14 +104,15 @@ def doctor(json_output=False):
         checks.append(dict(id=key, ok=bool(ok), action=None if ok else remedy))
 
     record("python", sys.version_info >= (3, 11), "Use Python 3.11 or newer.")
-    docker = shutil.which("docker")
+    docker, context = docker_target()
     record("docker.cli", docker, "Install Docker with the Compose plugin and check PATH.")
-    cmd = [docker, "--context", DOCKER_CONTEXT]
-    record("docker.compose", docker and _probe(cmd + ["compose", "version", "--short"]),
+    cmd = [docker, "--context", context]
+    record("docker.compose", context and _probe(cmd + ["compose", "version", "--short"]),
            "Install the Docker Compose plugin.")
-    inventory = _probe(cmd + ["image", "ls", "--format", "{{.Repository}}:{{.Tag}}"]) if docker else None
+    inventory = _probe(cmd + ["image", "ls", "--format", "{{.Repository}}:{{.Tag}}"]) if context else None
     record("docker.context", inventory is not None,
-           f"Check the {DOCKER_CONTEXT} context and start its Docker engine.")
+           f"Start the engine for {context}." if context else
+           f"Check docker context show or set {CONTEXT_ENV} to an existing context.")
     images = set((inventory or "").splitlines())
     for key in MAIN:
         module = "urban_mcp_" + ("case" if key == "municipal" else key)
@@ -130,12 +154,12 @@ def doctor(json_output=False):
     count = _catalog_size()
     record("catalog", count, "Run refresh after resolving the other checks.")
     ok = all(item["ok"] for item in checks)
-    report = dict(ok=ok, context=DOCKER_CONTEXT, python=sys.version.split()[0], catalog_tools=count,
+    report = dict(ok=ok, context=context, python=sys.version.split()[0], catalog_tools=count,
                   checks=checks, scope="Local prerequisites only. No live tool or data integrity verification.")
     if json_output:
         print(json.dumps(report))
     else:
-        print(f"Urban MCP | Python {report['python']} | Docker {DOCKER_CONTEXT} | {count} catalog entries")
+        print(f"Urban MCP | Python {report['python']} | Docker {context or 'unavailable'} | {count} catalog entries")
         for item in checks:
             print("OK  " if item["ok"] else "FAIL", item["id"], item["action"] or "")
         print(report["scope"])
@@ -153,9 +177,12 @@ def launch(key):
         python = toolkit_python()
         return [str(python), "-I", "-B", "-X", "utf8", "-m", "urban_mcp_toolkit",
                 "--root", str(toolkit), "serve", key], os.environ.copy()
-    docker = shutil.which("docker")
+    with _target_lock:
+        docker, context = _session_target()
     if not docker:
-        raise RuntimeError("Docker Desktop CLI not found")
+        raise RuntimeError("Docker CLI not found")
+    if not context:
+        raise RuntimeError(f"Unknown Docker context. Check {CONTEXT_ENV} and restart the gateway.")
     env = os.environ.copy()
     compose = ROOT / "compose.yaml"
     options, mounts = [], []
@@ -184,7 +211,7 @@ def launch(key):
             command = ["walking", "serve-study"]
             package = ROOT / "cases/two-city-walking/fixtures/synthetic-grid"
             mounts.extend(["-v", f"{package}:/data/local-case:ro"])
-    return [docker, "--context", DOCKER_CONTEXT, "compose", "-f", str(compose), *options,
+    return [docker, "--context", context, "compose", "-f", str(compose), *options,
             "run", "--rm", "-T", "--no-deps", "--pull", "never", *mounts, *command], env
 
 
@@ -226,7 +253,7 @@ class Service:
         raise RuntimeError(f"{self.key} disconnected. Check Docker, inputs and the local image.")
 
     async def start(self):
-        args, env = launch(self.key)
+        args, env = await asyncio.to_thread(launch, self.key)
         self.proc = await asyncio.create_subprocess_exec(
             *args, cwd=ROOT, env=env, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=None, limit=64 * 1024 * 1024)

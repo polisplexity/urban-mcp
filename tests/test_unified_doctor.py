@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -19,6 +20,7 @@ class DoctorTest(unittest.TestCase):
         self.data = self.root / ".urban-mcp/unified"
         self.catalog = self.data / "catalog.json"
         self.enterContext(patch.multiple(gateway, ROOT=self.root, DATA=self.data, CATALOG=self.catalog))
+        self.enterContext(patch.dict(os.environ, {gateway.CONTEXT_ENV: "local-test"}))
         self.which = self.enterContext(patch.object(gateway.shutil, "which", return_value="docker"))
         self.run = self.enterContext(patch.object(gateway.subprocess, "run", side_effect=self.probe))
         self.images = []
@@ -56,7 +58,9 @@ class DoctorTest(unittest.TestCase):
         path.write_text(value, encoding="utf-8")
 
     def probe(self, args, **kwargs):
-        self.assertEqual(args[:3], ["docker", "--context", gateway.DOCKER_CONTEXT])
+        if args[1:3] == ["context", "inspect"]:
+            return subprocess.CompletedProcess(args, 0, stdout=b"local-test\n", stderr=b"")
+        self.assertEqual(args[:3], ["docker", "--context", "local-test"])
         self.assertIn(args[3:5], (["image", "ls"], ["compose", "version"]))
         self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
         result = "5.0" if args[3] == "compose" else "\n".join(self.images)
@@ -79,9 +83,14 @@ class DoctorTest(unittest.TestCase):
 
     def test_complete_and_missing_image(self):
         self.assertEqual(self.check(True), set())
-        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(self.run.call_count, 3)
         self.images.remove("urban-mcp-sumo:dev")
         self.assertEqual(self.check(False), {"image.sumo"})
+
+    def test_missing_explicit_context_does_not_probe_another_engine(self):
+        with patch.dict(os.environ, {gateway.CONTEXT_ENV: "absent"}):
+            self.assertIn("docker.context", self.check(False))
+        self.assertEqual(self.run.call_count, 1)
 
     def test_no_docker_no_process(self):
         self.which.return_value = None

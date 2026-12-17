@@ -34,9 +34,23 @@ A zero exit code indicates the checked prerequisites are present. Exit code 1 li
 
 These checks do not establish image or dataset integrity, a functioning Python environment inside the Toolkit, a successful live MCP call, or municipal qualification. Use the integration checks below for actual operations. See [the release roadmap](https://github.com/polisplexity/urban-mcp/issues/87) for the clean-install and portability milestones.
 
+## Choose a Docker context
+
+Run `docker context show` in the launch environment. With no Urban MCP override, the gateway uses the name returned by that command. To pin a different local context for the gateway, set `URBAN_MCP_DOCKER_CONTEXT` in the MCP client process environment. For example, to check an existing context named `default` in a POSIX shell, run the following command.
+
+```sh
+URBAN_MCP_DOCKER_CONTEXT=default python -I -B -X utf8 tools/unified_mcp.py doctor --json
+```
+
+In PowerShell, set `$env:URBAN_MCP_DOCKER_CONTEXT = 'default'` for the current process before launching the command. Remove the override with `Remove-Item Env:URBAN_MCP_DOCKER_CONTEXT` to follow Docker again. For a desktop client, configure the environment of its stdio server directly. A shell variable set after the client started will not reconfigure a running server.
+
+Doctor, discovery and tool execution check the name with `docker context inspect`. Invalid or unavailable names fail without silently choosing another engine. Each gateway process pins the selected name at its first Docker operation. Restart the process after a context change. The gateway passes the selection with `--context` and leaves Docker's global setting untouched.
+
+Use a trusted local engine that can access the same host files as the launcher. Compose paths and bind mounts may contain spaces. A remote daemon cannot generally see local files. Run doctor and refresh with the same environment as the client. The Windows run and the limits of POSIX fixture coverage are recorded in the [test record](../MASTER_TEST_RECORD.md).
+
 ## Local dependencies and maintenance
 
-This is an operator configuration. It uses Python 3.11+, the Docker Desktop `desktop-linux` context, prebuilt local images for the 20 Docker services, and a sibling checkout of Urban MCP Toolkit with its own installed `.venv` including Shapely. Keep the gateway script and both checkouts at their configured locations. The package for local walking is the repository's synthetic grid. The temperature ZIP belongs at `.urban-mcp/unified/24REDMET.zip`, and the Hello fixture uses the case's prepared inputs. Keep the dedicated `municipal`, `walking`, `vegetation`, `sumo`, `swmm` and `local` work directories under `.urban-mcp/unified/` outside Git. Original records remain separate. Use case preparation workflows for any changed datasets or methods.
+This is an operator configuration. It uses Python 3.11+, a local Docker context with Compose and Linux containers, prebuilt local images for the 20 Docker services, and a sibling checkout of Urban MCP Toolkit with its own installed `.venv` including Shapely. Keep the gateway script and both checkouts at their configured locations. The package for local walking is the repository's synthetic grid. The temperature ZIP belongs at `.urban-mcp/unified/24REDMET.zip`, and the Hello fixture uses the case's prepared inputs. Keep the dedicated `municipal`, `walking`, `vegetation`, `sumo`, `swmm` and `local` work directories under `.urban-mcp/unified/` outside Git. Original records remain separate. Use case preparation workflows for any changed datasets or methods.
 
 From the repository root, after a reviewed change to the installed tools, run the first command to rediscover the full catalog. Use the second for a single request outside an active MCP session. The final command starts the server used by Codex.
 
