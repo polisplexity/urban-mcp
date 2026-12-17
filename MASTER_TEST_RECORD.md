@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Project layer import · 17 December 2026
+
+An analyst can [stage a local survey or vector file](launcher/README.md#import-project-layers) and inspect its schema through a connected MCP client. The 0.6.0.dev3 wheel with Shapely 2.1.2, pyproj 3.7.2 and pyogrio 0.11.1 passed the offline `tools/check_launcher.py` run with `--geo-wheels` on Windows with Python 3.11 and network-disabled Linux with Python 3.12. Synthetic inputs supplied two CSV points, one GeoJSON feature and one feature from the east layer of a two-layer GeoPackage. The server rejected the missing coordinate mapping and ambiguous package. Explicit requests in the same session succeeded. Each schema reported one missing tag and a digest matching the exact file. After removing the staged files and restarting, all three saved schemas matched the original replies.
+
+Run `python -m unittest discover -s tests -p test_datasets.py` for storage, schema and geometry regressions. The first multi-layer test expected insertion order. The listing returned dataset ID order, so the assertion now checks that order. Cases include duplicate IDs, outside paths, links, size limits, invalid polygons, pagination, changed snapshots and project isolation.
+
+The operator controls the private root and authorizes the complete input, including other GeoPackage layers. Schema and existence checks do not establish provenance, license validity, coordinate accuracy, study-area coverage or independent municipal qualification. No data was reprojected or uploaded.
+
 ## Local study boundaries · 17 December 2026
 
 An analyst can [set a study area](launcher/README.md#set-a-study-area) in an explicitly selected project using a supplied polygon or a local catalog. Launcher 0.6.0.dev2 with Shapely 2.1.2 and pyproj 3.7.2 passed the offline wheel check on Windows with Python 3.11.9 and network-disabled Linux with Python 3.12.14. Two unrelated synthetic triangles shared a name. The direct EPSG:4326 polygon was recorded in degrees. Ambiguous lookup, an empty polygon and missing CRS failed. The exact string code `002` then selected the EPSG:32633 polygon in metres. After restart, the second revision reopened with its hashes and the first remained byte-identical.

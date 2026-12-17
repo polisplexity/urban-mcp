@@ -144,6 +144,49 @@ async def check_boundaries(entry, env, version, work, storage):
     print("Passed direct polygon, ambiguous selector, invalid geometry, missing CRS, code lookup and reopen.")
 
 
+async def check_datasets(entry, env, version, work, storage, python):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require({"import_dataset", "list_project_layers"} <= set(names), "Missing layer tools")
+        projects = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        project = {"project_id": projects["projects"][0]["project_id"]}
+        answer(await rpc("tools/call", name="select_project", arguments=project))
+        staging = storage / project["project_id"] / "inputs" / "staging"
+        staging.mkdir()
+        (staging / "a.csv").write_bytes(b"x,y,tag\n1,2,first\n3,4,\n")
+        feature = dict(type="Feature", geometry=dict(type="Point", coordinates=[1, 2]), properties={"tag": None})
+        (staging / "b.geojson").write_bytes(json.dumps(dict(type="FeatureCollection", features=[feature])).encode())
+        fixture = """
+import numpy as np
+from pyogrio import raw
+import shapely, sys
+for layer in ('west', 'east'):
+    raw.write(sys.argv[1], shapely.to_wkb(shapely.points([[1, 2]])), [np.array([None], dtype=object)],
+              ['tag'], layer=layer, driver='GPKG', geometry_type='Point', crs='EPSG:4326')
+"""
+        subprocess.run([python, "-I", "-c", fixture, staging / "c.gpkg"], env=env, cwd=work, check=True, timeout=30)
+        receipts = []
+        for filename, options, count in (
+            ("a.csv", {"coordinates": dict(x="x", y="y", crs="EPSG:4326")}, 2),
+            ("b.geojson", {}, 1), ("c.gpkg", {"layer": "east"}, 1)
+        ):
+            args = dict(project, dataset_id=filename[0], filename=filename, source_id="Synthetic", license="Example")
+            if options:
+                bad = await rpc("tools/call", name="import_dataset", arguments=args)
+                require(bad.get("isError") is True, "Missing coordinate mapping or ambiguous layer accepted")
+            result = answer(await rpc("tools/call", name="import_dataset", arguments={**args, **options}))
+            receipt = result["layer"]
+            require(receipt["row_count"] == count and receipt["fields"][-1]["missing"] == 1
+                    and receipt["sha256"] == sha256((staging / filename).read_bytes()).hexdigest(),
+                    "Unexpected layer summary")
+            receipts.append(receipt)
+            (staging / filename).unlink()
+    async with client_session(entry, env, version, work) as (rpc, _):
+        answer(await rpc("tools/call", name="select_project", arguments=project))
+        result = answer(await rpc("tools/call", name="list_project_layers", arguments=project))
+        require(result["layers"] == receipts and result["next_offset"] is None, "Reopened layers differ")
+    print("Passed CSV, GeoJSON and GeoPackage import, required mappings, layer selection and restart.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -210,6 +253,7 @@ def check(wheel, root, geo_wheels=None):
         require(geo_wheels.is_dir(), "Expected a local directory of geo dependency wheels")
         pip("install", "--no-index", "--only-binary=:all:", "--find-links", geo_wheels, f"{wheel}[geo]")
         asyncio.run(check_boundaries(project_entry, env, version, work, storage))
+        asyncio.run(check_datasets(project_entry, env, version, work, storage, python))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
@@ -229,7 +273,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--work", type=Path, help="Existing parent for the temporary install")
-    parser.add_argument("--geo-wheels", type=Path, help="Also test project boundaries with local binary wheels")
+    parser.add_argument("--geo-wheels", type=Path, help="Also test boundaries and layer imports with local binary wheels")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.work, prefix="wheel check ") as folder:
         check(args.wheel.resolve(strict=True), Path(folder).resolve(),

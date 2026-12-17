@@ -17,9 +17,17 @@ def unique_fields(pairs):
     return record
 
 
-def read_record(path, limit):
+def read_bytes(path, limit):
     info = path.lstat()
     if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit
             or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
         raise ValueError("Expected a bounded, unlinked project file.")
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) != info.st_size:
+        raise ValueError("Project file size changed.")
+    return data
+
+
+def read_record(path, limit):
+    return json.loads(read_bytes(path, limit).decode("utf-8"), object_pairs_hook=unique_fields)
