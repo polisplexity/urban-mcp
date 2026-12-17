@@ -92,7 +92,9 @@ def main():
     setup = commands.add_parser("setup", help="Print validated stdio settings without changing any client files")
     setup.add_argument("--client", choices=("codex", "json"), required=True)
     setup.add_argument("--dry-run", action="store_true", help="Also report validation on stderr")
-    for command in ("version", "refresh", "serve", "call"):
+    call = commands.add_parser("call")
+    call.add_argument("--output", type=Path, help="Save successful structured content to a new JSON file")
+    for command in ("version", "refresh", "serve"):
         commands.add_parser(command)
     args = parser.parse_args()
     if args.command == "version":
@@ -125,7 +127,8 @@ def main():
                 return asyncio.run(gateway.refresh(modules))
             server = gateway.load_gateway(modules)
             server.server_version = __version__
-        action = gateway.serve_stdio if args.command == "serve" else gateway.dispatch_once
-        return asyncio.run(action(server))
+        if args.command == "serve":
+            return asyncio.run(gateway.serve_stdio(server))
+        return asyncio.run(gateway.dispatch_once(server, args.output))
     except (KeyError, RuntimeError, ValueError, TypeError, gateway.RemoteError) as exc:
         sys.exit(str(exc))

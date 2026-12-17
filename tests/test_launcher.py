@@ -9,7 +9,7 @@ import tempfile
 import tomllib
 import unittest
 
-from tools.check_launcher import response_result
+from tools.check_launcher import answer, clean_environment, response_result
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -115,6 +115,39 @@ class LauncherTest(unittest.TestCase):
         for arguments in ({"path": "example.json"}, {"profile": None}, {"profile": {}}):
             request = dict(name="starter_load_summary", arguments=arguments)
             self.assertTrue(json.loads(self.cli("call", request=request, code=1))["isError"])
+
+    def test_export_recovers_and_never_replaces_existing_results(self):
+        output = self.folder / "first result.json"
+        args = ("call", "--output", output.name)
+        request = dict(name="starter_load_summary", arguments={"profile": {}})
+        self.assertTrue(json.loads(self.cli(*args, request=request, code=1))["isError"])
+        self.assertFalse(output.exists())
+        request["arguments"] = {}
+        response = json.loads(self.cli(*args, request=request))
+        saved = output.read_bytes()
+        self.assertEqual(json.loads(saved), response["structuredContent"])
+        self.assertEqual(json.loads(saved)["coincident_peak_kw"], 8)
+        self.assertEqual(self.cli(*args, request={"name": "urban_catalog"}, code=1), "")
+        self.assertEqual(output.read_bytes(), saved)
+
+    def test_export_destination_belongs_to_local_operator(self):
+        request = dict(name="starter_load_summary", arguments={"output": "unrequested.json"})
+        self.assertTrue(json.loads(self.cli("call", request=request, code=1))["isError"])
+        self.assertFalse((self.folder / "unrequested.json").exists())
+        self.cli("call", "--output", "absent/out.json", request={"name": "urban_catalog"}, code=1)
+        self.assertFalse((self.folder / "absent").exists())
+
+    def test_smoke_requires_successful_structured_content(self):
+        for result in ({"content": [{"type": "text", "text": "ok"}]}, {"structuredContent": {}},
+                       {"structuredContent": [1]}, {"structuredContent": {"value": 8}, "isError": True}):
+            with self.subTest(result=result), self.assertRaises(RuntimeError):
+                answer(result)
+
+    def test_smoke_home_starts_empty(self):
+        env = clean_environment(self.folder)
+        self.assertEqual(list(Path(env["HOME"]).iterdir()), [])
+        self.assertEqual(env["PIP_CONFIG_FILE"], os.devnull)
+        self.assertTrue({"URBAN_MCP_MODULES", "PYTHONPATH", "VIRTUAL_ENV", "PIP_INDEX_URL"}.isdisjoint(env))
 
     def test_runtime_selection_is_explicit(self):
         self.env["URBAN_MCP_MODULES"] = "bim"

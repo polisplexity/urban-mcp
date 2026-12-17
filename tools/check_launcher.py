@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-import venv
 
 
 def require(ok, reason):
@@ -24,6 +23,12 @@ def response_result(reply, pending_id):
             and isinstance(reply.get("result"), dict) and "error" not in reply and "method" not in reply,
             "Malformed or out-of-order MCP response")
     return reply["result"]
+
+
+def answer(result):
+    require(result.get("isError", False) is False and isinstance(result.get("structuredContent"), dict)
+            and result["structuredContent"], "Expected a successful structured tool answer")
+    return result["structuredContent"]
 
 
 async def session(entry, env, version, work):
@@ -52,48 +57,60 @@ async def session(entry, env, version, work):
         names = [tool["name"] for tool in (await rpc("tools/list"))["tools"]]
         require(names == ["urban_catalog", "starter_load_summary"], "Unexpected starter tools")
         sample = await rpc("tools/call", name="starter_load_summary", arguments={})
-        values = sample["structuredContent"]
-        require(values["synthetic_example"] and values["coincident_peak_kw"] == 8
+        values = answer(sample)
+        require(values["synthetic_example"] is True and values["coincident_peak_kw"] == 8
                 and values["energy_kwh"] == 6.5, "Unexpected sample result")
         profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W", interval_minutes=60,
                        series={"a": [300, 150], "b": [400]})
         invalid = await rpc("tools/call", name="starter_load_summary", arguments={"profile": profile})
-        require(invalid.get("isError") is True, "Invalid series accepted")
+        require(invalid.get("isError") is True and "structuredContent" not in invalid, "Invalid series accepted")
         profile["series"]["b"].append(750)
-        valid = await rpc("tools/call", name="starter_load_summary", arguments={"profile": profile})
-        values = valid["structuredContent"]
-        require(not values["synthetic_example"] and values["coincident_peak_kw"] == 0.9
-                and values["energy_kwh"] == 1.6, "Could not recover in the same session")
+        request = dict(name="starter_load_summary", arguments={"profile": profile})
+        values = answer(await rpc("tools/call", **request))
+        require(values["synthetic_example"] is False and values["coincident_peak_kw"] == 0.9
+                and values["energy_kwh"] == 1.6 and values["peak_utc"] == "2026-01-01T01:00:00Z",
+                "Could not recover in the same session")
     finally:
         proc.stdin.close()
         await asyncio.wait_for(proc.wait(), 10)
     require(proc.returncode == 0, "Server exit failed")
+    return request, values
+
+
+def clean_environment(root):
+    """Keep platform essentials and isolate user settings, caches and temporary files."""
+    home = root / "empty home"
+    home.mkdir()
+    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT") if key in os.environ}
+    env.update(PATH=os.defpath, PYTHONNOUSERSITE="1", PIP_CONFIG_FILE=os.devnull)
+    for key in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR"):
+        env[key] = str(home)
+    return env
 
 
 def check(wheel, root):
-    env = os.environ.copy()
-    for key in ("PYTHONPATH", "PYTHONHOME", "URBAN_MCP_MODULES"):
-        env.pop(key, None)
+    require(wheel.is_file() and wheel.suffix == ".whl", "Expected a local wheel file")
+    env = clean_environment(root)
     work = root / "operator data"
     work.mkdir()
     marker = work / "study.json"
     marker.write_bytes(b'{"example":true}')
-    env["PYTHONNOUSERSITE"] = "1"
+    expected = {marker: marker.read_bytes()}
     prefix = root / "clean environment"
-    venv.EnvBuilder(with_pip=True).create(prefix)
+    subprocess.run([sys.executable, "-I", "-m", "venv", prefix], cwd=work, env=env, check=True, timeout=90)
     scripts = prefix / ("Scripts" if os.name == "nt" else "bin")
     python = scripts / ("python.exe" if os.name == "nt" else "python")
     command = scripts / ("urban-mcp.exe" if os.name == "nt" else "urban-mcp")
 
-    def run(*args):
-        return subprocess.check_output(args, cwd=work, env=env, timeout=90).decode().strip()
+    def run(*args, data=None):
+        return subprocess.check_output(args, input=data, cwd=work, env=env, timeout=90).decode().strip()
 
     def pip(*args):
         run(python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-cache-dir", *args)
 
     def preserved():
-        require(list(work.iterdir()) == [marker] and marker.read_bytes() == b'{"example":true}',
-                "Operator workspace changed")
+        require(set(work.iterdir()) == set(expected) and all(path.read_bytes() == data
+                for path, data in expected.items()), "Operator workspace changed")
 
     pip("install", "--no-index", "--no-deps", wheel)
     version = run(command, "version").split()[1]
@@ -105,9 +122,16 @@ def check(wheel, root):
         entry = parse(preview)[table]["urban_mcp"]
         require(Path(entry["command"]) == command and entry["args"] == ["serve"] and "env" not in entry,
                 "Unexpected starter command")
-        asyncio.run(session(entry, env, version, work))
+        request, values = asyncio.run(session(entry, env, version, work))
         preserved()
-        print(f"Passed {client} settings, launch, starter operation and same-session recovery.")
+        output = work / f"{client} demand.json"
+        result = run(command, "call", "--output", output.name, data=json.dumps(request).encode())
+        require(output.is_file() and not output.is_symlink(), "Missing export file")
+        exported = output.read_bytes()
+        require(json.loads(exported) == answer(json.loads(result)) == values, "Export differs from live answer")
+        expected[output] = exported
+        preserved()
+        print(f"Passed {client} launch, starter operation, recovery and JSON export.")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
     preserved()
     require(json.loads(run(command, "doctor", "--json"))["ok"], "Replacement failed")

@@ -16,6 +16,10 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python tools/validate.py
       - run: python -m unittest discover -s tests
+      - name: Install the wheel offline and compare exported results with live MCP calls
+        run: |
+          python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
+          python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-*.whl
       - run: python tools/reference_case.py --fetch-for-review
       # Fetch the pinned public Python image without inheriting runner registry credentials.
       - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile preflight run --rm --build preflight
