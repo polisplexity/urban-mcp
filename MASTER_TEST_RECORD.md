@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Corridor outcomes by scheduled departure · 16 December 2026
+
+[`sumo_departure_profile`](cases/two-city-sumo/departures.md) groups an existing comparison without running another simulation. In [Bologna](cases/two-city-sumo/evidence/bologna/departures-20261216.json), all 59 incomplete pairs fall in the last five minutes. The mean increase of 213.89 seconds in that interval covers 149 of 208 vehicles. In [Ingolstadt](cases/two-city-sumo/evidence/ingolstadt/departures-20261216.json), one completed pair with a teleport warning drops out of the first interval and two incomplete pairs drop out of the second. Each run retains 577 signal program warnings, 20 native teleports and two simulated collisions.
+
+A read-only stdio replay against completed SUMO 1.28.0 runs used Python 3.12.14, MCP SDK 1.25.0 and Pydantic 2.12.5. It exercised both cities with intervals of 1, 5, 7, 10 and 30 minutes. Both rejected invalid intervals, an unsafe identifier and an unrelated baseline. The [tests](tests/test_sumo_departures.py) reconstruct the five-minute tables from the November CSVs and exercise empty intervals, arrival exclusions, boundaries and changed metrics. The [full suite](urban_mcp_sumo/checks.py) also checks the new tool against freshly simulated vehicle records.
+
+This fourteenth tool has separate protocol evidence. No new agent evaluation, field observation or calibration was performed. The historical host records retain their original scope.
+
 ## Pedestrian count planning and interval summaries · 16 December 2026
 
 [Two walking tools](cases/two-city-walking/pedestrian-counts.md) address different municipal questions. With a budget of three candidate links, `walking_count_sites` covers 22 of 45 eligible school-object routes in [Helsinki](cases/two-city-walking/evidence/helsinki/count-sites-20261216.json) and 9 of 22 in [Amsterdam](cases/two-city-walking/evidence/amsterdam/count-sites-20261216.json). The counts come from modeled routes in central areas. No observed flow is available at these sites. The separate `walking_passage_summary` example records 18 synthetic crossings in 45 minutes of observation. Missing time leaves the full-hour total unknown.

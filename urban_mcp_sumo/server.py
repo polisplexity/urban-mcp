@@ -7,11 +7,13 @@ from threading import RLock
 import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import StrictInt
 import traci
 
 # The MIT original checkout is installed unmodified at /opt/sumo-mcp/src.
 import server as upstream
-from . import data, engine
+from . import data, departures, engine
 from .compat import install_traci_stderr
 
 install_traci_stderr()
@@ -203,6 +205,14 @@ async def run_sumo_scenario(city: str, run_id: str, scenario: str = "baseline") 
 async def compare_sumo_runs(city: str, baseline_id: str, scenario_id: str) -> dict:
     """Compare baseline/works30 with identical data/method/seed/horizon and scheduled corridor cohort. Report completion states, paired-completed denominator and excluded censored trips. Every per-vehicle state and strict 30 s flag remains in paged comparison.csv; not a between-city ranking or observed causal effect."""
     return await execute(engine.compare, city, baseline_id, scenario_id)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False, idempotentHint=True))
+async def sumo_departure_profile(city: str, baseline_id: str, scenario_id: str, interval_minutes: StrictInt = 5) -> dict:
+    """After compare_sumo_runs, group corridor trips by scheduled departure in 1 to 30 minute intervals.
+    Includes incomplete trips, teleport exclusions and eligible works-minus-baseline changes in insertion,
+    network and elapsed seconds. Times use the historical model clock. Does not start a simulation."""
+    return await execute(departures.profile, city, baseline_id, scenario_id, interval_minutes)
 
 
 @mcp.tool()

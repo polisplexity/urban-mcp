@@ -1,0 +1,178 @@
+{
+  "city": "bologna",
+  "target_edge_id": "204a[0]",
+  "interval_minutes": 5,
+  "comparison_sha256": "fbeaa87e64921df41953ab8bfd876119bcbfdb7ee310bbfe679d8e184e04bcc9",
+  "input_manifest_sha256": "222f6219f89468e1c1e3d775a0fbf767cbe5f3916278fef1642b10bb1e15ee3d",
+  "seed": 37,
+  "scheduled_demand": 8772,
+  "evaluation_departures": 4400,
+  "corridor_total": {
+    "from_s": 900,
+    "until_s": 2700,
+    "scheduled": 1348,
+    "baseline_states": {
+      "arrived": 1330,
+      "unfinished": 18
+    },
+    "works_states": {
+      "arrived": 1289,
+      "unfinished": 59
+    },
+    "excluded_incomplete": 59,
+    "excluded_completed_with_teleport": 0,
+    "eligible": 1289,
+    "increased_over_30s": 991,
+    "decreased_over_30s": 37,
+    "mean_elapsed_delta_s": 126.994569,
+    "mean_insertion_delta_s": 25.373157,
+    "mean_in_network_delta_s": 101.621412
+  },
+  "windows": [
+    {
+      "from_s": 900,
+      "until_s": 1200,
+      "scheduled": 221,
+      "baseline_states": {
+        "arrived": 221
+      },
+      "works_states": {
+        "arrived": 221
+      },
+      "excluded_incomplete": 0,
+      "excluded_completed_with_teleport": 0,
+      "eligible": 221,
+      "increased_over_30s": 109,
+      "decreased_over_30s": 11,
+      "mean_elapsed_delta_s": 52.330317,
+      "mean_insertion_delta_s": 14.122172,
+      "mean_in_network_delta_s": 38.208145
+    },
+    {
+      "from_s": 1200,
+      "until_s": 1500,
+      "scheduled": 233,
+      "baseline_states": {
+        "arrived": 233
+      },
+      "works_states": {
+        "arrived": 233
+      },
+      "excluded_incomplete": 0,
+      "excluded_completed_with_teleport": 0,
+      "eligible": 233,
+      "increased_over_30s": 158,
+      "decreased_over_30s": 10,
+      "mean_elapsed_delta_s": 83.609442,
+      "mean_insertion_delta_s": 24.695279,
+      "mean_in_network_delta_s": 58.914163
+    },
+    {
+      "from_s": 1500,
+      "until_s": 1800,
+      "scheduled": 211,
+      "baseline_states": {
+        "arrived": 211
+      },
+      "works_states": {
+        "arrived": 211
+      },
+      "excluded_incomplete": 0,
+      "excluded_completed_with_teleport": 0,
+      "eligible": 211,
+      "increased_over_30s": 171,
+      "decreased_over_30s": 4,
+      "mean_elapsed_delta_s": 131.014218,
+      "mean_insertion_delta_s": 35.336493,
+      "mean_in_network_delta_s": 95.677725
+    },
+    {
+      "from_s": 1800,
+      "until_s": 2100,
+      "scheduled": 231,
+      "baseline_states": {
+        "arrived": 231
+      },
+      "works_states": {
+        "arrived": 231
+      },
+      "excluded_incomplete": 0,
+      "excluded_completed_with_teleport": 0,
+      "eligible": 231,
+      "increased_over_30s": 192,
+      "decreased_over_30s": 7,
+      "mean_elapsed_delta_s": 130.199134,
+      "mean_insertion_delta_s": 22.012987,
+      "mean_in_network_delta_s": 108.186147
+    },
+    {
+      "from_s": 2100,
+      "until_s": 2400,
+      "scheduled": 244,
+      "baseline_states": {
+        "arrived": 244
+      },
+      "works_states": {
+        "arrived": 244
+      },
+      "excluded_incomplete": 0,
+      "excluded_completed_with_teleport": 0,
+      "eligible": 244,
+      "increased_over_30s": 221,
+      "decreased_over_30s": 5,
+      "mean_elapsed_delta_s": 176.47541,
+      "mean_insertion_delta_s": 27.290984,
+      "mean_in_network_delta_s": 149.184426
+    },
+    {
+      "from_s": 2400,
+      "until_s": 2700,
+      "scheduled": 208,
+      "baseline_states": {
+        "arrived": 190,
+        "unfinished": 18
+      },
+      "works_states": {
+        "arrived": 149,
+        "unfinished": 59
+      },
+      "excluded_incomplete": 59,
+      "excluded_completed_with_teleport": 0,
+      "eligible": 149,
+      "increased_over_30s": 140,
+      "decreased_over_30s": 0,
+      "mean_elapsed_delta_s": 213.892617,
+      "mean_insertion_delta_s": 31.080537,
+      "mean_in_network_delta_s": 182.812081
+    }
+  ],
+  "baseline_model_quality": {
+    "native_teleport_events": 0,
+    "native_collisions": 0,
+    "native_emergency_stops": 0,
+    "native_emergency_braking": 0,
+    "incompatible_signal_program_warning_count": 0,
+    "teleport_start_log_events": 0,
+    "corridor_cohort_teleport_warning_vehicles": 0,
+    "fresh_field_validation_available": false,
+    "calibration_revalidated": false,
+    "forecast_admitted": false,
+    "interpretation": "Native model events and legacy compatibility warnings require review; no current forecast, physical safety or calibrated intervention claim is admitted. Teleport-identified completed trips are excluded from paired comparison.",
+    "teleport_log_reconciles_native_events": true
+  },
+  "works_model_quality": {
+    "native_teleport_events": 0,
+    "native_collisions": 0,
+    "native_emergency_stops": 0,
+    "native_emergency_braking": 0,
+    "incompatible_signal_program_warning_count": 0,
+    "teleport_start_log_events": 0,
+    "corridor_cohort_teleport_warning_vehicles": 0,
+    "fresh_field_validation_available": false,
+    "calibration_revalidated": false,
+    "forecast_admitted": false,
+    "interpretation": "Native model events and legacy compatibility warnings require review; no current forecast, physical safety or calibrated intervention claim is admitted. Teleport-identified completed trips are excluded from paired comparison.",
+    "teleport_log_reconciles_native_events": true
+  },
+  "limits": "Scheduled model seconds, start inclusive and end exclusive. Published routes do not establish actual traversals. Works minus baseline. Eligible elapsed times include insertion delay. Exclude incomplete pairs first, then completed pairs with a teleport warning. Historical simulation only. No new calibration or current forecast."
+}

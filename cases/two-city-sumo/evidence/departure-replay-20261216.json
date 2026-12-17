@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-16",
+  "scope": "Local replay with read-only pinned model inputs and container networking disabled. Includes scheduled departure profiles. Historical host observations retain their original tool list and task.",
+  "base_commit": "514b6d444a780ec22c13299e58168e3a769ff1f1",
+  "source_sha256": {
+    "checks.py": "d18561958c884e046f360e17d40a4c817943b18b55f5f3229596e9aacf542d86",
+    "compat.py": "05a096845c2c0695fe87d557fb69bff3ab424d6f78eda48910231470a6271d49",
+    "data.py": "54ac6da2430612772fb3c3a2ddb95f48a479b213280383f4ea95ef9e90540051",
+    "departures.py": "77cbbfb5ec7b3f710afa693df3cca91691e66f8ff23484a69c3172ebf3be5b14",
+    "engine.py": "f7676ad94accf9b8c1b715081f48add0b04e1a5911adc8d820b2048b66297671",
+    "server.py": "35e51197c75e1c9bd05bfaa6dcc8f05104e373d21603a192eeca372fd4f0ffa6",
+    "test_contracts.py": "bdfa4cf4e5ca1326324405f378ba5217b444e73c679804d2ed990188c16642a6",
+    "__init__.py": "6a33bc23e1e37a2fc61fe1e18f531c703f6244ba41b4e954591472c79b6347ec",
+    "__main__.py": "5a3f17ad67faa8e4f9574f529eb48cdc5dc84845fbcb7012e9b2c813f6aacca1"
+  },
+  "recipe_sha256": "17bff20f00b8afa22588ec05a5f22603bc308c3f0a2916f32e000e5b8b6f606a",
+  "image": "sha256:bc27277f9d907bf68401e41304f6a74e88287f3d842220cc7d3b5ee7985f1a8a",
+  "python": "3.12.14",
+  "versions": {
+    "eclipse-sumo": "1.28.0",
+    "sumolib": "1.28.0",
+    "traci": "1.28.0",
+    "mcp": "1.25.0",
+    "pydantic": "2.12.5",
+    "matplotlib": "3.11.2"
+  },
+  "new_host_runs": false,
+  "independent_review": false,
+  "synthetic_contracts": 12,
+  "isolated_original_method_checks": 7,
+  "cities": {
+    "bologna": {
+      "checks_passed": 100,
+      "tools_exercised": [
+        "compare_sumo_runs",
+        "control_simulation",
+        "get_sumo_info",
+        "harvest_sumo_data",
+        "prepare_sumo_case",
+        "query_simulation_state",
+        "read_sumo_artifact",
+        "read_sumo_source",
+        "render_sumo_map",
+        "run_analysis",
+        "run_sumo_scenario",
+        "sumo_departure_profile",
+        "sumo_network_info",
+        "sumo_status"
+      ],
+      "input_manifest_sha256": "222f6219f89468e1c1e3d775a0fbf767cbe5f3916278fef1642b10bb1e15ee3d",
+      "implementation_sha256": "f7676ad94accf9b8c1b715081f48add0b04e1a5911adc8d820b2048b66297671",
+      "calibration_revalidated": false,
+      "forecast_admitted": false,
+      "matching_artifact_sha256": {
+        "baseline-cohort.csv": "6252d60c5d0d87cf1e78a2bc926e04902118e676712e85bc25777cc4602d5d11",
+        "baseline-all-vehicles.csv": "7e63b087c2a60af49708911f7ec90be5cfd8474a763cd74bc023608c40320115",
+        "baseline-sumo-errors.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "works-cohort.csv": "8bfda8fa5e09abc5b84ae2d5695b76fc2ce54b3e81331310558164943acd5981",
+        "works-all-vehicles.csv": "b09304f52c6ca781524a6ef24f595865ec430889c3bcd251c531cd5db8aca669",
+        "works-sumo-errors.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "comparison.csv": "fbeaa87e64921df41953ab8bfd876119bcbfdb7ee310bbfe679d8e184e04bcc9",
+        "map.png": "14379cb67bda891ea3b7408a2cf6e6398c2a799c0e853f4d43feba8a17b14b02"
+      },
+      "report_sha256": {
+        "baseline": "48e198b565d4b9076ddf4cd73a7da788dd3f6fb94868d445fa9ca594bbb538a6",
+        "works30": "515328149661f89157e075f8286c6aa81c97cf46be45e718cb116bea14988f52",
+        "comparison": "17f5fc3f981eee924ad2ca8405b71cc05a459113cab5da03ad2d26463412599b"
+      },
+      "mcp_report_sha256": {
+        "baseline": "48e198b565d4b9076ddf4cd73a7da788dd3f6fb94868d445fa9ca594bbb538a6",
+        "works30": "515328149661f89157e075f8286c6aa81c97cf46be45e718cb116bea14988f52",
+        "comparison": "17f5fc3f981eee924ad2ca8405b71cc05a459113cab5da03ad2d26463412599b"
+      },
+      "native_batch_budget_s": 300,
+      "scenario_call_budget_s": 420,
+      "departure_profile_sha256": "6c69d81e0a69bedc7663acc77d44931e653b1e400f4ebab42233adfc54c27b2c"
+    },
+    "ingolstadt": {
+      "checks_passed": 89,
+      "tools_exercised": [
+        "compare_sumo_runs",
+        "control_simulation",
+        "get_sumo_info",
+        "harvest_sumo_data",
+        "prepare_sumo_case",
+        "query_simulation_state",
+        "read_sumo_artifact",
+        "read_sumo_source",
+        "render_sumo_map",
+        "run_analysis",
+        "run_sumo_scenario",
+        "sumo_departure_profile",
+        "sumo_network_info",
+        "sumo_status"
+      ],
+      "input_manifest_sha256": "6dfdc367fdfc2f9167e5e44112ca1d9e5b976396cee773a4dc3336f1d1c16956",
+      "implementation_sha256": "f7676ad94accf9b8c1b715081f48add0b04e1a5911adc8d820b2048b66297671",
+      "calibration_revalidated": false,
+      "forecast_admitted": false,
+      "matching_artifact_sha256": {
+        "baseline-cohort.csv": "dfc50337c2de4a55686681051726800a49b87931ab664fd29bebce0309249ffa",
+        "baseline-all-vehicles.csv": "fd1239bcfce5a5437e05b35b2a0729bf89a0653798d5acc716b9abce56e1010b",
+        "baseline-sumo-errors.log": "ffaeac7057b66102fa055e0f3db7b5c2adef21cdcc5be9a5a5dc41c27d5054c2",
+        "works-cohort.csv": "e5269488b1f96929d92a228330a8d7d677806ed6a49af91749ff206e0bbad58c",
+        "works-all-vehicles.csv": "46a30d3f9168401aee179fd35f0448d78e96168f307b89c32d863c45578bbee6",
+        "works-sumo-errors.log": "5d0dd988a2feb5a73ba24e80f6a85ebe1a6dd0cc2fb924e3454df1a162458e70",
+        "comparison.csv": "ce4b431e355128f709561d0567c1d90f288e4288618a845aaffcf498d7bb0f2e",
+        "map.png": "bca104019f18f6f8f1957f9e429de313edf160d09668c76c3a6d5920c1fd5a56"
+      },
+      "report_sha256": {
+        "baseline": "a25667d9b9e6c5271465e428bf8576e5a222cc3659bb0ce2fb3c29a407191375",
+        "works30": "f20d80e70111accb4821cf93bcecb99337777242621bc2991142b590eef58d41",
+        "comparison": "8cb535660661cf6c35470b9e977c8a4084dea1d876c22fc83aab6107e8a7f530"
+      },
+      "mcp_report_sha256": {
+        "baseline": "a25667d9b9e6c5271465e428bf8576e5a222cc3659bb0ce2fb3c29a407191375",
+        "works30": "f20d80e70111accb4821cf93bcecb99337777242621bc2991142b590eef58d41",
+        "comparison": "8cb535660661cf6c35470b9e977c8a4084dea1d876c22fc83aab6107e8a7f530"
+      },
+      "native_batch_budget_s": 600,
+      "scenario_call_budget_s": 720,
+      "departure_profile_sha256": "e8c5540db3cd36e1370feaee03366ab83411c95601c4538d25e7068acd4b390c"
+    }
+  }
+}

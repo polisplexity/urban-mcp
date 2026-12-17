@@ -55,19 +55,30 @@ class SumoEvidenceTests(unittest.TestCase):
                 self.assertEqual(load(folder/(scenario+"-summary.json"))["implementation_sha256"], record["source_sha256"]["engine.py"])
 
     def test_current_sumo_source_and_replay_match_both_published_studies(self):
-        replay = load(CASE/"evidence/local-replay-20261216.json")
+        archived = CASE/"evidence/local-replay-20261216.json"
+        self.assertEqual(sha(archived), "781c771b45455793d14c83943102f77e6cf66d5bcf1ce9ab9c4152fb183a4978")
+        previous = load(archived)
+        replay = load(CASE/"evidence/departure-replay-20261216.json")
         current = {path.name:sha(path) for path in (ROOT/"urban_mcp_sumo").glob("*.py")}
         self.assertEqual(current, replay["source_sha256"])
+        self.assertEqual(current["engine.py"], previous["source_sha256"]["engine.py"])
+        for key in ("recipe_sha256", "new_host_runs", "independent_review", "synthetic_contracts",
+                    "isolated_original_method_checks"):
+            self.assertEqual(previous[key], replay[key])
         self.assertEqual(replay["recipe_sha256"], sha(CASE/"recipe.json"))
         self.assertFalse(replay["new_host_runs"])
         self.assertFalse(replay["independent_review"])
-        for city, count in [("bologna",90),("ingolstadt",83)]:
+        for city, count, extra in [("bologna",90,10),("ingolstadt",83,6)]:
             folder = CASE/"evidence"/city
+            original = previous["cities"][city]
             run = replay["cities"][city]
-            self.assertEqual(run["checks_passed"], count)
+            self.assertEqual(original["checks_passed"], count)
+            self.assertEqual(run["checks_passed"], count + extra)
+            self.assertEqual(run["departure_profile_sha256"], sha(folder/"departures-20261216.json"))
             self.assertEqual(run["native_batch_budget_s"], 600 if city == "ingolstadt" else 300)
             self.assertEqual(run["scenario_call_budget_s"], run["native_batch_budget_s"] + 120)
-            self.assertEqual(set(run["tools_exercised"]), TOOLS)
+            self.assertEqual(set(original["tools_exercised"]), TOOLS)
+            self.assertEqual(set(run["tools_exercised"]), TOOLS | {"sumo_departure_profile"})
             self.assertEqual(run["input_manifest_sha256"], load(CASE/"snapshot.lock.json")[city]["manifest_sha256"])
             self.assertEqual(run["implementation_sha256"], current["engine.py"])
             self.assertFalse(run["forecast_admitted"])
@@ -75,6 +86,7 @@ class SumoEvidenceTests(unittest.TestCase):
             old = load(folder/"native-mcp.json")["artifact_sha256"]
             expected = {k:v for k,v in old.items() if k.endswith((".csv", ".png", "-sumo-errors.log"))}
             self.assertEqual(run["matching_artifact_sha256"], expected)
+            self.assertEqual(original["matching_artifact_sha256"], expected)
             self.assertEqual(run["report_sha256"], run["mcp_report_sha256"])
             self.assertEqual(set(run["report_sha256"]), {"baseline", "works30", "comparison"})
 

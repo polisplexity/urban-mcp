@@ -6,6 +6,11 @@ are limited to **30 km/h** for works? We preserve the original C++ SUMO
 solver, published demand, signals and behavior settings. We add acquisition,
 explicit model binding, a same-seed comparison and reviewable full results.
 
+**When does the delay change?** After `compare_sumo_runs`, call
+[`sumo_departure_profile`](departures.md) to split the same corridor
+cohort into scheduled departure intervals. The Bologna example shows why
+a higher mean near the end of the window needs its completion counts.
+
 [PR #43](https://github.com/polisplexity/urban-mcp/pull/43) is merged into `main` at
 [`aadfde7`](https://github.com/polisplexity/urban-mcp/commit/aadfde719309e62d04fffd3edc100345d425873d).
 Clone or update `main`, record `git rev-parse HEAD`, and use a fresh data mount.
@@ -69,7 +74,7 @@ docker compose --profile sumo run --rm sumo test --city ingolstadt
 Each full test executes baseline/works **twice**: direct native subprocess
 and actual SDK/stdio MCP subprocess. It independently reads original vehicle
 subtrees, native tripinfo, statistics, warnings and complete CSV rows; then
-compares native/MCP summaries, CSVs and PNG bytes. It exercises all 13 tools,
+compares native/MCP summaries, CSVs and PNG bytes. It exercises all 14 tools,
 all resource/prompt families, deliberate rejection boundaries and owned
 process cleanup. Logs and immutable per-run artifacts remain under the data
 mount; `evidence/<city>/latest.json` points to the latest suite. Full Ingolstadt
@@ -96,6 +101,13 @@ executing code, process limits and hashes for each city. It keeps the
 [November native and host evidence](evidence/README.md) tied to the earlier
 revision. Two standard-budget Ingolstadt attempts timed out before the
 extended replay completed. Bologna completed under the default limits.
+
+The [departure profile replay](evidence/departure-replay-20261216.json)
+ran both scenarios natively and through MCP with the same documented
+budgets. All 14 tools ran in each city. Bologna passed 100 checks and
+Ingolstadt passed 89. The five-minute profiles matched the archived
+comparisons, and the earlier CSV, warning log and map hashes still
+matched. Neither replay adds a new host observation or field validation.
 
 Native services have no network; the acquisition and MCP services have a
 bridge for the exact public source fetches. No host port is published. The
