@@ -34,6 +34,8 @@ The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG ma
 
 ## Check consultation coverage
 
+The [LiDAR tools](cases/lidar-heights/README.md) estimate how high building points sit above nearby ground. Inspect a Zürich sample (© swisstopo) by grid cell or profile, vary the ground search radius, or check a small classified point sample of your own.
+
 The [participation tools](cases/participation/README.md) compare online and in-person survey counts in Madrid, preserve a mobile exception and show how much of the archive has both channel counts. Use approved aggregate totals from another consultation to bound the effect of unknown channels and check an invitation response rate when the denominator is known.
 
 ## Compare queue choices at two counters

@@ -1,0 +1,5 @@
+[
+  {"type": "readers.text", "filename": "/sample/points.csv", "separator": ","},
+  {"type": "filters.hag_nn", "count": 1, "allow_extrapolation": true},
+  {"type": "writers.text", "filename": "STDOUT", "order": "X,Y,Z,Classification,HeightAboveGround", "keep_unspecified": false, "precision": 0, "quote_header": false}
+]
