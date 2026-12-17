@@ -13,9 +13,10 @@ so checking size alone would miss a swap.
 [Client source](../../tools/check_inventory_client.mjs)
 
 This is a deterministic test by the project team. Community reproduction
-and review remain open. The client tests six municipal tools. The full
-Python suite separately covers all 19 tools, resources and prompts. Neither
-one evaluates an agent's final answer.
+and review remain open. The client tests six municipal tools. The Python
+suite covered 19 tools at the time of this receipt and now includes the
+[district audit](district-audit.md) as a twentieth tool. Both approaches
+leave evaluation of an agent's final answer to a separate review.
 
 ## Repeat the client test
 
