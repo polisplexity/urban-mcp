@@ -20,7 +20,7 @@ import rasterio
 from rasterio.features import geometry_mask, geometry_window
 from rasterio.windows import Window, bounds as window_bounds
 
-from . import data, engine
+from . import data, engine, patches
 from .interface import public_summary
 from . import interface
 
@@ -34,6 +34,28 @@ def payload(result):
 
 def semantic(summary):
     return {k: v for k, v in summary.items() if k != "run_id"}
+
+
+def reference_sizes(mask, corners):
+    """Visit pixel neighbours directly, without GDAL polygonization or the zone ID raster."""
+    remaining = set(zip(*np.nonzero(mask)))
+    steps = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+    if corners:
+        steps.extend([(1, 1), (-1, -1), (1, -1), (-1, 1)])
+    sizes = []
+    while remaining:
+        stack = [remaining.pop()]
+        count = 0
+        while stack:
+            y, x = stack.pop()
+            count += 1
+            for dy, dx in steps:
+                point = y + dy, x + dx
+                if point in remaining:
+                    remaining.remove(point)
+                    stack.append(point)
+        sizes.append(count)
+    return sorted(sizes, reverse=True)
 
 
 async def run(city):
@@ -57,6 +79,8 @@ async def run(city):
     zones = gpd.read_file(folder/"zones_metric.gpkg").sort_values("zone_index")
     indexed = {r["zone_id"]: r for r in baseline["zones"]}
     mismatches = []
+    probes = {"helsinki": ["101", "301"], "amsterdam": ["WK036399", "WK0363EE", "WK0363ER"]}[city]
+    reference = {}
     # Separate per-polygon windows/masks and np.unique, not the composite label/bincount implementation.
     with rasterio.open(folder/"landcover.tif") as src:
         for zone in zones.itertuples():
@@ -70,6 +94,10 @@ async def run(city):
             land = valid - histogram.get(80, 0)
             vegetated = sum(histogram.get(code, 0) for code in data.recipe()["vegetation_classes"])
             row = indexed[zone.zone_id]
+            mask = inside & np.isin(pixels, data.recipe()["vegetation_classes"])
+            reference[zone.zone_id] = {
+                "edge": reference_sizes(mask, False), "edge_or_corner": reference_sizes(mask, True)
+            }
             share = vegetated/land if land else None
             if row["total_pixels"] != total or row["valid_land_pixels"] != land or row["vegetation_pixels"] != vegetated or row["vegetation_share_of_valid_land"] != share or any(row["class_counts"][str(code)] != histogram.get(int(code),0) for code in row["class_counts"]):
                 mismatches.append(zone.zone_id)
@@ -120,7 +148,7 @@ async def run(city):
             tools = (await client.list_tools()).tools
             names = {t.name for t in tools}
             data.dump(out/"mcp-tools.json", [t.model_dump(mode="json") for t in tools])
-            check("original 13 tools plus eight municipal tools are exposed", len(names) == 21)
+            check("original 13 tools plus nine municipal tools are exposed", len(names) == 22)
 
             async def invoke(name, args=None, error=None):
                 started = time.monotonic()
@@ -137,6 +165,40 @@ async def run(city):
             await invoke("harvest_vegetation_data", {"city":city,"mode":"snapshot"})
             remote_quality = await invoke("prepare_vegetation_data", {"city":city})
             check("native/MCP preparation receipts identical", remote_quality == quality)
+            profiles = {}
+            records = []
+            for zone_id, row in sorted(indexed.items()):
+                profile = await invoke("vegetation_patch_profile", {"city": city, "zone_id": zone_id})
+                if zone_id in probes:
+                    profiles[zone_id] = profile
+                    check("direct and protocol patch responses " + zone_id, profile == patches.profile(city, zone_id))
+                check("patch profile agrees with native analysis " + zone_id,
+                      all(profile[k] == row[k] for k in ("zone_id", "name", "vegetation_share_of_valid_land",
+                          "vegetation_share_of_valid_all", "vegetation_pixels", "water_pixels", "nodata_pixels",
+                          "class_counts", "population", "water_zone", "valid_land_pixels"))
+                      and profile["population_date"] == baseline["population_date"])
+                record = {k: profile[k] for k in ("zone_id", "name", "valid_land_pixels", "water_pixels",
+                          "nodata_pixels", "vegetation_pixels", "vegetation_share_of_valid_land")}
+                for rule, sizes in reference[zone_id].items():
+                    largest = max(sizes, default=0)
+                    land = row["valid_land_pixels"]
+                    check("independent connected pixels " + zone_id + " " + rule,
+                          sum(sizes) == row["vegetation_pixels"] and profile[rule] == {
+                              "patches": len(sizes) if land else None,
+                              "single_pixel_patches": sizes.count(1) if land else None,
+                              "patches_at_least_one_ha": sum(n >= 100 for n in sizes) if land else None,
+                              "largest_pixels": largest if land else None,
+                              "largest_ha": largest / 100 if land else None,
+                              "largest_share_of_vegetation": largest / sum(sizes) if sizes else None,
+                              "largest_share_of_valid_land": largest / land if land else None})
+                    record.update({rule + "_" + k: v for k, v in profile[rule].items()})
+                records.append(record)
+            await invoke("vegetation_patch_profile", {"city": city, "zone_id": "unknown"}, "Unknown zone ID")
+            data.dump(out / "patches.json", [profiles[z] for z in probes])
+            with (out / "patches.csv").open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(records[0]), lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(records)
             classes = await invoke("vegetation_class_catalog")
             check("class catalog includes cropland but excludes water", {c["code"] for c in classes["classes"] if c["included_in_vegetation"]} == set(data.recipe()["vegetation_classes"]) and 80 not in classes["vegetation_classes"])
             remote = await invoke("analyze_vegetation", {"city":city,"run_id":prefix+"-mcp"})

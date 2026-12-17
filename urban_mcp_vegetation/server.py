@@ -16,7 +16,7 @@ from shapely.geometry import shape
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from . import data, engine
+from . import data, engine, patches
 from .interface import public_summary
 
 mcp._mcp_server.instructions = (
@@ -112,6 +112,14 @@ async def vegetation_class_catalog() -> dict:
 async def analyze_vegetation(city: str, run_id: str, threshold: float = 0.2) -> dict:
     """Run exact per-zone accounting; return compact complete low-share ID sets, pooled class/denominator metrics, ranking, population reconciliation and artifact references. Full zone records/class counts remain in paged summary/CSV artifacts, avoiding host truncation. Low means land-share strictly below threshold (0..1), an exploratory scenario. Aggregate population in flagged zones is not population lacking access or exposed to heat. Preserves missing population as null; a water_zone source label does not replace observed valid-land eligibility."""
     return public_summary(await call(engine.analyze, city, run_id, threshold))
+
+
+@mcp.tool()
+async def vegetation_patch_profile(city: str, zone_id: str) -> dict:
+    """After preparation, compare four- and eight-neighbour vegetation patches inside one zone.
+    Use an exact zone_id from zone_metrics.csv. Returns land and water counts, population date,
+    patch counts and largest areas for WorldCover 2021. This measures raster adjacency only."""
+    return await call(patches.profile, city, zone_id)
 
 
 @mcp.tool()
