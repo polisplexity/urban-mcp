@@ -19,6 +19,21 @@ Start with the relevant status before any preparation. Keep research candidates 
 
 Unprefixed GDAL names use inventory files. Duplicate GDAL tools and prompts for vegetation have the prefix `vegetation_`. Duplicate resource schemes use `vegetation-`, for example `vegetation-catalog://workspace/summary/all`. The gateway strips these prefixes before dispatch. Other tool names are unchanged.
 
+## Check the local installation
+
+From the checkout root, use an existing Python 3.11+ interpreter. These commands work before the first successful discovery.
+
+```sh
+python -I -B -X utf8 tools/unified_mcp.py doctor
+python -I -B -X utf8 tools/unified_mcp.py doctor --json
+```
+
+The command checks the full local profile. It lists local image tags in the same Docker context as the launcher, checks the Compose plugin, looks for source files, Toolkit installation metadata, sample files and nonempty workspace inputs, and parses the cached catalog. It never builds, downloads, starts a container, selects a global Docker context or changes the catalog. Docker command output is excluded from the report.
+
+A zero exit code indicates the checked prerequisites are present. Exit code 1 lists missing prerequisites. In JSON, inspect `checks` by stable `id` and use `action` for each failed check. For a new installation, resolve missing runtimes and inputs before running `refresh` to create the catalog. If the engine is unavailable, resolve that first and rerun the command before acting on image failures.
+
+These checks do not establish image or dataset integrity, a functioning Python environment inside the Toolkit, a successful live MCP call, or municipal qualification. Use the integration checks below for actual operations. See [the release roadmap](https://github.com/polisplexity/urban-mcp/issues/87) for the clean-install and portability milestones.
+
 ## Local dependencies and maintenance
 
 This is an operator configuration. It uses Python 3.11+, the Docker Desktop `desktop-linux` context, prebuilt local images for the 20 Docker services, and a sibling checkout of Urban MCP Toolkit with its own installed `.venv` including Shapely. Keep the gateway script and both checkouts at their configured locations. The package for local walking is the repository's synthetic grid. The temperature ZIP belongs at `.urban-mcp/unified/24REDMET.zip`, and the Hello fixture uses the case's prepared inputs. Keep the dedicated `municipal`, `walking`, `vegetation`, `sumo`, `swmm` and `local` work directories under `.urban-mcp/unified/` outside Git. Original records remain separate. Use case preparation workflows for any changed datasets or methods.
