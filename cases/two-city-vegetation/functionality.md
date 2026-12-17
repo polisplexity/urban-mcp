@@ -24,6 +24,7 @@ Original tools retain the pinned upstream numerical implementation, subject to p
 | `analyze_vegetation` | Built | Every zone's class counts, land/all-surface shares, strict flags, missing population and reconciliation; bounded response plus full artifacts |
 | `vegetation_compare` | Built | Same city/data/method with 0.20/0.40 thresholds: exact newly/no-longer-low IDs; changed observations refused |
 | `vegetation_patch_profile` | Built | [Per-zone adjacency](patches.md) under four and eight neighbours on the verified 10 m grid, compared with a direct cell traversal in every zone. |
+| `query_district_window` | Built | [Projected window](district-windows.md) against pinned district services, with paged positive-area intersections, native polygon differences and original MCP clipping. Whole-district population only. |
 | `read_vegetation_artifact` | Built | Allowlist, SHA/bytes and ≤12,000-character pages; reconstructed full summaries equal native; unsafe paths refused |
 | `render_vegetation_map` | Built | Actual classes/zone outlines/lowest shares with attribution; native/MCP PNG equality; receipt does not claim agent visual inspection |
 

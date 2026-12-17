@@ -14,10 +14,53 @@ import zipfile
 
 import numpy as np
 
-from . import data, engine, patches
+from . import data, districts, engine, patches
 
 
 class VegetationContracts(unittest.TestCase):
+    def test_district_bounds_crs_and_pages(self):
+        args = ["helsinki", "EPSG:3067", [1, 2, 3, 4], 0, 25]
+        districts.validate(*args)
+        for index, bad in [(0, "unknown"), (1, "EPSG:28992"), (2, [0, 1, 2]),
+                           (2, [0, 0, math.inf, 1]), (2, [0, 0, True, 1]),
+                           (2, [0, 0, 100001, 1]), (3, True), (4, 0), (4, 26)]:
+            with self.subTest(index=index, value=bad), self.assertRaises(ValueError):
+                districts.validate(*args[:index], bad, *args[index+1:])
+
+    def test_district_source_rejects_partial_or_unrelated_pages(self):
+        row = {"properties": {"gemeentecode": "GM0363", "jaar": 2025, "wijkcode": "A"}}
+        wfs = {"features": [row], "numberMatched": 1,
+               "crs": {"properties": {"name": "urn:ogc:def:crs:EPSG::28992"}}}
+        self.assertEqual(districts.source_ids("amsterdam", wfs), {"A"})
+        for bad in [{"links": [{"rel": "next"}]}, {"numberMatched": 2}, {"numberReturned": 0},
+                    {"crs": {"properties": {"name": "EPSG:4326"}}},
+                    {"features": [row, row], "numberMatched": 2},
+                    {"features": [{"properties": {"gemeentecode": "GM0363", "jaar": 2024}}]}]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                districts.source_ids("amsterdam", {**wfs, **bad})
+        page = {"count": 1, "results": [{"municipality": "helsinki", "origin_id": 101}],
+                "next": None, "previous": None}
+        self.assertEqual(districts.source_ids("helsinki", page), {"101"})
+        for bad in [{"next": "page2"}, {"previous": "page1"}, {"count": 2}]:
+            with self.assertRaises(ValueError):
+                districts.source_ids("helsinki", {**page, **bad})
+
+    def test_window_excludes_touch_and_uses_union_for_overlaps(self):
+        import geopandas as gpd
+        from shapely.geometry import box
+
+        zones = gpd.GeoDataFrame({"zone_id": ["B", "A", "C"], "name": ["two", "one", "touch"],
+                                  "population": [10, math.nan, 0]},
+                                 geometry=[box(0, 0, 2, 2), box(1, 0, 4, 2), box(3, 0, 5, 1)])
+        first, last = [districts.intersect(zones, [0, 0, 3, 3], i, 1) for i in (0, 1)]
+        self.assertEqual((first["matched"], first["next_offset"], last["next_offset"]), (2, 1, None))
+        self.assertEqual((first["covered_m2"], first["outside_districts_m2"]), (6, 3))
+        self.assertEqual(first["results"][0]["zone_id"], "A")
+        self.assertIsNone(first["results"][0]["whole_district_population"])
+        self.assertFalse(first["results"][0]["whole_district"])
+        self.assertTrue(last["results"][0]["whole_district"])
+        self.assertEqual(last["results"][0]["whole_district_population"], 10)
+
     def test_diagonal_adjacency_changes_patches_without_changing_land_share(self):
         pixels = np.array([[10, 80, 0], [50, 40, 50], [0, 80, 30]], dtype="uint8")
         result = patches.measure(pixels, np.ones_like(pixels, dtype=bool))

@@ -6,6 +6,11 @@ The implementation reuses [JordanGunn/gdal-mcp](https://github.com/JordanGunn/gd
 
 **How continuous is the vegetation?** Use [`vegetation_patch_profile`](patches.md) to compare the number and size of connected groups of cells in one zone. The two rules use exactly the same vegetation pixels.
 
+**Which districts overlap a study area?** Use [`query_district_window`](district-windows.md)
+to measure the part of each district inside a rectangle. The tested
+centre windows cover 12 km² each. Amsterdam returns 29 districts and
+Helsinki five. Population values refer to the full districts.
+
 ## Reproduce without an agent account
 
 Use Linux or WSL with Docker Engine/Compose. PR #42 is merged; reproduce from `main` and record the exact commit. Do not overwrite earlier workspaces or evidence. The [integration receipt](../../docs/integration/2026-11-10-vegetation-main.json) separates merged-source checks from the original versioned host observations.
@@ -33,6 +38,11 @@ docker compose --profile vegetation run --rm --entrypoint env vegetation -u GDAL
 For an existing checkout, first preserve any local changes, then run `git switch main` and `git pull --ff-only origin main`. The snapshot test commands above reproduce the committed observation, rather than acquiring a newer municipal boundary/population revision. Agent tests remain opt-in and use existing private host authentication.
 
 The [November archive](evidence/README.md) records 110 Helsinki and 131 Amsterdam checks and 12 synthetic tests. The earlier December [local suite](../../urban_mcp_vegetation/checks.py) passed **131 checks in Helsinki and 173 in Amsterdam**, exercising 21 tools and every resource and prompt family. The [patch replay](evidence/patch-replay-20261216.json) adds a complete comparison of both adjacency rules for all zones, with 270 and 621 checks across 22 tools. There are 17 [synthetic tests](../../urban_mcp_vegetation/test_contracts.py) and 69 original-server regressions. Amsterdam has more zones and needs more pages. The native reference counts class values within each polygon window independently of the production label grid. For both thresholds the suite reads complete paged summaries, both CSVs and the report through stdio. Use fresh prepared data after changing the engine. The archived reports and agent observations remain tied to their original implementation.
+
+The [district window replay](district-windows.md) passed 304 Helsinki
+and 673 Amsterdam checks across 23 tools, plus 20 synthetic contracts
+and 69 original-server tests. See the [receipts](evidence/README.md)
+for the verified queries and the recovered reprojection mismatch.
 
 ### Reading the threshold report
 

@@ -31,8 +31,11 @@ def keyed(path):
 class PatchEvidence(unittest.TestCase):
     def test_separate_protocol_record_and_preserved_host_scope(self):
         replay = read(EVIDENCE / "patch-replay-20261216.json")
-        self.assertEqual(replay["source_sha256"],
-                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        current = read(EVIDENCE / "district-replay-20261216.json")
+        self.assertEqual(current["previous_patch_replay_sha256"], digest(EVIDENCE / "patch-replay-20261216.json"))
+        for name, expected in replay["source_sha256"].items():
+            if name not in {"checks.py", "server.py", "test_contracts.py"}:
+                self.assertEqual(expected, digest(ROOT / "urban_mcp_vegetation" / name))
         self.assertEqual(replay["recipe_sha256"], digest(CASE / "recipe.json"))
         self.assertFalse(replay["new_host_runs"])
         self.assertFalse(replay["independent_review"])
@@ -45,6 +48,36 @@ class PatchEvidence(unittest.TestCase):
             self.assertEqual(report["input_manifest_sha256"], read(CASE / "snapshot.lock.json")[city]["manifest_sha256"])
             self.assertEqual(report["patches_csv_sha256"], digest(folder / "patches-20261216.csv"))
             self.assertEqual(report["examples_sha256"], digest(folder / "patches-20261216.json"))
+
+    def test_district_replay_preserves_patches_and_reconciles_pages(self):
+        current = read(EVIDENCE / "district-replay-20261216.json")
+        previous = read(EVIDENCE / "patch-replay-20261216.json")
+        self.assertEqual(current["source_sha256"],
+                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        self.assertEqual(current["recipe_sha256"], digest(CASE / "recipe.json"))
+        self.assertFalse(current["new_host_runs"])
+        self.assertFalse(current["independent_review"])
+        for city, checks, count in [("helsinki", 304, 34), ("amsterdam", 673, 111)]:
+            folder = EVIDENCE / city
+            record = current["cities"][city]
+            old = previous["cities"][city]
+            self.assertEqual(record["tools_exercised"], sorted(old["tools_exercised"] + ["query_district_window"]))
+            self.assertEqual(record["checks_passed"], checks)
+            self.assertEqual(record["patches_csv_sha256"], old["patches_csv_sha256"])
+            self.assertEqual(record["patches_json_sha256"], old["examples_sha256"])
+            receipt = folder / "district-windows-20261216.json"
+            self.assertEqual(record["district_windows_sha256"], digest(receipt))
+            evidence = read(receipt)
+            self.assertEqual(record["input_manifest_sha256"], evidence["source"]["manifest_sha256"])
+            self.assertEqual(record["input_manifest_sha256"], old["input_manifest_sha256"])
+            self.assertEqual(evidence["source"]["source_districts"], count)
+            self.assertEqual(evidence["windows"]["full"]["whole_districts"], count)
+            self.assertEqual(evidence["windows"]["outside"]["matched"], 0)
+            for row in evidence["windows"].values():
+                args = row["arguments"]
+                self.assertEqual(row["offsets"], list(range(0, row["matched"], args["limit"])) or [0])
+                x0, y0, x1, y1 = args["bounds"]
+                self.assertAlmostEqual(row["covered_m2"] + row["outside_districts_m2"], (x1-x0)*(y1-y0), places=2)
 
     def test_all_zones_have_unchanged_coverage_and_consistent_patch_areas(self):
         for city, count, increased in [("helsinki", 34, 33), ("amsterdam", 111, 87)]:

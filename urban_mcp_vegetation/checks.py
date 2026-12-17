@@ -58,6 +58,106 @@ def reference_sizes(mask, corners):
     return sorted(sizes, reverse=True)
 
 
+async def check_windows(city, invoke, check, out, work, metric, zones):
+    """Compare every page to source polygons and the original metric clip."""
+    import hashlib
+    from shapely.geometry import box, shape
+
+    cfg = data.city_config(city)
+    crs = cfg["analysis_crs"]
+    raw = data.root() / "inputs" / city / "raw"
+    if city == "amsterdam":
+        original = gpd.read_file(raw / "wijken.geojson").set_index("wijkcode").to_crs(4326)
+    else:
+        records = json.loads((raw / "districts-0001.json").read_bytes())["results"]
+        original = gpd.GeoDataFrame(geometry=[shape(r["boundary"]) for r in records],
+                                    index=[str(r["origin_id"]) for r in records], crs=4326)
+    native = original.to_crs(crs).geometry.sort_index()
+    zone_meta = zones.set_index("zone_id")
+    extents = {
+        "helsinki": {
+            "center": [383700, 6670600, 387700, 6673600], "edge": [373000, 6669000, 383000, 6679000],
+            "full": [375000, 6644000, 404000, 6687000], "outside": [372000, 6669000, 373000, 6670000],
+        },
+        "amsterdam": {
+            "center": [119800, 485500, 123800, 488500], "edge": [127000, 485000, 137000, 495000],
+            "full": [109000, 476000, 137000, 495000], "outside": [105000, 479000, 106000, 480000],
+        },
+    }[city]
+    evidence, all_rows, comparison = {}, {}, {}
+    for label, bounds in extents.items():
+        window = box(*bounds)
+        remaining = native.difference(window).area
+        areas = native.area - remaining
+        expected = areas[areas > 0.001]
+        args = {"city": city, "crs": crs, "bounds": bounds, "limit": 4 if label == "center" else 25}
+        rows = []
+        offsets = list(range(0, len(expected), args["limit"])) or [0]
+        for index, offset in enumerate(offsets):
+            page = await invoke("query_district_window", {**args, "offset": offset})
+            if index == 0:
+                first = page
+            check("district page / " + label + " / " + str(offset), (
+                page["offset"] == offset and page["matched"] == len(expected)
+                and page["next_offset"] == (offsets[index+1] if index+1 < len(offsets) else None)
+                and page["source"] == first["source"] and page["bounds"] == bounds
+                and page["crs"] == crs and page["city"] == city
+                and len(page["results"]) == min(args["limit"], len(expected)-offset)
+            ))
+            rows.extend(page["results"])
+        ids = [r["zone_id"] for r in rows]
+        check("ordered district IDs from original source / " + label, ids == list(expected.index))
+        check("district areas and metadata / " + label, all(
+            abs(r["area_in_window_m2"] - expected[k]) < 0.01
+            and abs(r["share_of_district"] - expected[k] / native[k].area) < 1e-7
+            and r["whole_district"] == (remaining[k] == 0)
+            and r["name"] == zone_meta.loc[k, "name"]
+            and r["whole_district_population"] == (
+                None if math.isnan(zone_meta.loc[k, "population"]) else int(zone_meta.loc[k, "population"]))
+            for k, r in zip(ids, rows, strict=True)))
+        covered = native.union_all().intersection(window).area
+        check("district union and uncovered area / " + label, (
+            abs(first["covered_m2"] - covered) < 0.01
+            and abs(first["outside_districts_m2"] + covered - window.area) < 0.01
+        ))
+        if label == "center":
+            path = work / "center-districts.gpkg"
+            await invoke("vector_clip", {"uri": str(metric), "output": str(path), "bounds": bounds})
+            clipped = gpd.read_file(path).set_index("zone_id")
+            # The existing reprojection test starts from a second GeoJSON export.
+            # Isolate its coordinate drift from the clipping operation itself.
+            projected = gpd.read_file(metric).set_index("zone_id")
+            same_input = projected.loc[ids].intersection(window).area
+            check("original clip agrees with native clipping of its reprojected input",
+                  sorted(clipped.index) == ids and np.allclose(clipped.area.sort_index(), same_input,
+                                                               rtol=0, atol=0.01))
+            direct = work / "prepared-center.gpkg"
+            await invoke("vector_clip", {"uri": str(engine.paths(city) / "zones_metric.gpkg"),
+                                         "output": str(direct), "bounds": bounds})
+            prepared_clip = gpd.read_file(direct).set_index("zone_id")
+            check("original clip of the prepared layer agrees with the source calculation",
+                  sorted(prepared_clip.index) == ids and np.allclose(prepared_clip.area.sort_index(), expected,
+                                                                     rtol=0, atol=0.01))
+            diff = (clipped.area - prepared_clip.area).abs()
+            comparison = {"extra_round_trip_max_abs_change_m2": round(float(diff.max()), 6),
+                          "changed_over_0_01_m2": int((diff > 0.01).sum())}
+        all_rows[label] = rows
+        evidence[label] = {
+            "arguments": args, "offsets": offsets, "matched": len(rows),
+            "whole_districts": sum(r["whole_district"] for r in rows),
+            "covered_m2": first["covered_m2"], "outside_districts_m2": first["outside_districts_m2"],
+            "rows_sha256": hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "largest": max(rows, key=lambda r: r["area_in_window_m2"], default=None),
+        }
+    for bad, message in [({"crs": "EPSG:4326"}, "Use EPSG:"), ({"limit": 26}, "limit"),
+                         ({"bounds": [0, 3, 1, 1]}, "width"), ({"offset": -1}, "offset"),
+                         ({"bounds": [0, 0, True, 1]}, "not of type 'number'")]:
+        await invoke("query_district_window", {**args, **bad}, error=message)
+    data.dump(out / "district-windows.json", {"source": first["source"], "windows": evidence,
+                                               "center_clip_comparison": comparison})
+    data.dump(out / "district-window-rows.json", all_rows)
+
+
 async def run(city):
     prefix = "check-" + uuid4().hex[:8]
     evidence = {"city": city, "transport": "MCP SDK real stdio subprocess", "checks": [], "tools_exercised": [], "failures": []}
@@ -148,7 +248,9 @@ async def run(city):
             tools = (await client.list_tools()).tools
             names = {t.name for t in tools}
             data.dump(out/"mcp-tools.json", [t.model_dump(mode="json") for t in tools])
-            check("original 13 tools plus nine municipal tools are exposed", len(names) == 22)
+            check("original 13 tools plus ten municipal tools are exposed", len(names) == 23)
+            district_tool = next(t for t in tools if t.name == "query_district_window")
+            check("district window is read only", district_tool.annotations.readOnlyHint is True)
 
             async def invoke(name, args=None, error=None):
                 started = time.monotonic()
@@ -259,6 +361,7 @@ async def run(city):
             await invoke("vector_reproject", {"uri":str(vector),"output":str(metric),"dst_crs":crs})
             metric_zones = gpd.read_file(metric)
             check("original reprojection agrees with native projected geometries", metric_zones.geometry.geom_equals_exact(source_zones.to_crs(crs).geometry,1e-6).all())
+            await check_windows(city, invoke, check, out, work, metric, zones)
             buffers = work/"buffers.gpkg"
             await invoke("vector_buffer", {"uri":str(metric),"output":str(buffers),"distance":100})
             buffer_zones = gpd.read_file(buffers)

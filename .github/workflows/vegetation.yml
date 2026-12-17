@@ -31,6 +31,8 @@ jobs:
         run: docker compose --profile vegetation run --rm --entrypoint python vegetation /opt/urban-mcp/tools/audit_vegetation_upstream.py --output /data/evidence/upstream-audit.json
       - name: Native per-zone oracle and all original/municipal MCP operations
         run: docker compose --profile vegetation run --rm vegetation test --city ${{ matrix.city }}
+      - name: Compare district windows with the pinned feature service replay
+        run: diff -u "cases/two-city-vegetation/evidence/${{ matrix.city }}/district-windows-20261216.json" ".urban-mcp/vegetation/evidence/${{ matrix.city }}/district-windows.json"
       - name: Verify every zone and both pixel adjacency rules
         run: |
           for format in csv json; do

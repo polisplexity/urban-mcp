@@ -9,6 +9,7 @@ import anyio
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
 import pyogrio
+from pydantic import StrictFloat, StrictInt
 import rasterio
 from pyproj import CRS
 from shapely.geometry import shape
@@ -16,7 +17,7 @@ from shapely.geometry import shape
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from . import data, engine, patches
+from . import data, districts, engine, patches
 from .interface import public_summary
 
 mcp._mcp_server.instructions = (
@@ -24,6 +25,7 @@ mcp._mcp_server.instructions = (
     "prepare_vegetation_data, vegetation_class_catalog, analyze_vegetation; inspect full CSV/JSON with "
     "read_vegetation_artifact paging. vegetation_compare is threshold sensitivity, never temporal change. "
     "Land cover is WorldCover 2021, population is aggregate 2025 with its own date/rounding. "
+    "Use query_district_window for district overlap in a local metric rectangle. "
     "Report land-share and all-surface denominators, water, NoData, all zone IDs and population reconciliation. "
     "Never infer current canopy, park access, heat/air temperature, NDVI, resident pixel locations or causality. "
     "Original raster_stats means describe numeric class codes, not physical vegetation. raster_query is a "
@@ -120,6 +122,18 @@ async def vegetation_patch_profile(city: str, zone_id: str) -> dict:
     Use an exact zone_id from zone_metrics.csv. Returns land and water counts, population date,
     patch counts and largest areas for WorldCover 2021. This measures raster adjacency only."""
     return await call(patches.profile, city, zone_id)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True})
+async def query_district_window(city: str, crs: str, bounds: list[StrictFloat],
+                                offset: StrictInt = 0, limit: StrictInt = 10) -> dict:
+    """Find districts with positive area in a rectangle after locked snapshot preparation.
+
+    Supply [west, south, east, north] in metres using EPSG:28992 for Amsterdam
+    or EPSG:3067 for Helsinki. Each side must be 1 to 100000 m. Follow next_offset
+    until null with the same query (limit 1 to 25). Population covers whole districts.
+    """
+    return await call(districts.query, city, crs, bounds, offset, limit)
 
 
 @mcp.tool()
