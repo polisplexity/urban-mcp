@@ -8,6 +8,11 @@ shows how to preview a call for one category from the workspace status.
 The [operation record](operations/inventory_by_district.json) separates
 the two optional arguments from the required source and prepared data.
 
+**Check the assignments.** Call [`audit_district_assignments`](district-audit.md)
+with the same service IDs after preparation. For all services it explains
+why the district counts sum to 12,397. All 26 remaining points fall outside
+the supplied polygons. The audit leaves the inventory unchanged.
+
 ## Reproduce from main in Docker
 
 The [acquisition review](../../docs/data/acquisition-review.md) explains how
@@ -134,6 +139,6 @@ Sources and rights: [Service Map / CC BY 4.0](https://www.hel.fi/palvelukarttaws
 
 ## Contribute
 
-The real MCP suite discovers and tests all 19 exposed tools, resource/prompt families and invalid inputs. It compares IDs, geometries, pixels, statistics and municipal outputs with native calls. CI restores the pinned snapshot; it does not run live city acquisition or model-host tests on every PR.
+The stdio suite exercises 20 tools, resource and prompt families, and invalid inputs. The original admission covered 19 tools. The [district audit](district-audit.md) is a separate diagnostic. CI restores the pinned snapshot and checks IDs, geometries, pixels, statistics and municipal outputs against native calls. It does not run live city acquisition or model-host tests on every PR.
 
 Useful contributions include independent reproduction, source/transformation review, an additional parameter/driver check, clearer errors, specialist indicator review or another municipal case. A new city needs its own recipe, source IDs, preparation and acceptance evidence. Update the [master record](../../MASTER_TEST_RECORD.md), preserve useful failures and follow [CONTRIBUTING.md](../../CONTRIBUTING.md).

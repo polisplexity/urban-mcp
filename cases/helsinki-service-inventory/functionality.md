@@ -26,6 +26,13 @@ El perfil municipal añade validación de CRS proyectado en metros para buffers/
 | `inventory_by_district` | Urban MCP + GeoPandas | Agregar registros distintos por distrito, adjuntar población/tasas, emitir CSV/GeoJSON/HTML; comparación nativa/MCP y servicio desconocido rechazado. |
 | `read_case_artifact` | Urban MCP | Recuperar tabla/resumen con huella; rechazar rutas fuera del caso. |
 
+### Additional diagnostic
+
+[`audit_district_assignments`](district-audit.md) checks each selected
+unit against the source polygons with a separate point-in-polygon algorithm.
+The stdio suite compares the result with GEOS and all 34 inventory rows.
+This twentieth tool has no host evaluation in the original admission.
+
 The [operation review](../../docs/rfcs/0001-inventory-operation.md)
 checks the live inventory schema against the declared defaults, reads the
 prepared fields and compares results for omitted, null, empty and repeated

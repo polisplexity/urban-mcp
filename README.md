@@ -13,6 +13,7 @@ The [review guide](docs/local-candidate-review.md) identifies the changes over `
 ## Executable cases on main
 
 - [Helsinki service inventory](cases/helsinki-service-inventory/README.md): registered public-library and health-station locations against 2025 district population; original GDAL MCP plus municipal preparation/inventory operations, with Codex/Hermes evidence.
+  - [Audit district assignments](cases/helsinki-service-inventory/district-audit.md) checks the inventory point by point and identifies unassigned records, shared edges and disagreements. The new MCP tool has separate native and protocol evidence.
 - [Helsinki and Amsterdam walking access](cases/two-city-walking/README.md): mapped school-to-library routes, snap/disconnection accounting and a declared link-closure scenario. Includes an OSMnx MCP source audit, a separately implemented adapter, harvested ODbL snapshots and Docker/native/MCP checks in two cities.
 - [Current walking diagnostics](cases/two-city-walking/issue-39.md): exact per-school threshold transitions and per-path closed-edge membership, with a versioned blind task and four reviewed Codex/Hermes observations. Numerical artifacts, answer JSON and broader prose have separate verdicts.
 - [Helsinki and Amsterdam historical vegetation](cases/two-city-vegetation/README.md): WorldCover 2021 categorical zone shares with 2025 aggregate population, source harvesting/snapshots, audited original GDAL MCP, complete paged results and four reviewed host observations.

@@ -29,5 +29,7 @@ jobs:
           node --test tests/inventory_client.test.mjs
           node tools/check_inventory_client.mjs .urban-mcp/helsinki .urban-mcp/helsinki-node
       - run: docker compose --profile municipal run --rm inventory test
+      - name: Compare the six district audits with the pinned Helsinki evidence
+        run: diff -u cases/helsinki-service-inventory/evidence/district-audit-20261216.json .urban-mcp/helsinki/evidence/district-audit.json
       - name: Original server regression suite with its expected empty-workspace environment
         run: docker compose --profile municipal run --rm --entrypoint env inventory -u GDAL_MCP_WORKSPACES python -m pytest /opt/gdal-mcp/test -q -o cache_dir=/tmp/pytest-cache

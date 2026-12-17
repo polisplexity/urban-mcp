@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 import csv
+import hashlib
 import io
 import json
 import math
@@ -21,8 +22,9 @@ import numpy as np
 from pydantic import AnyUrl
 import rasterio
 from rasterio.windows import Window, bounds as window_bounds
+import shapely
 
-from urban_mcp_case import analysis, sources
+from urban_mcp_case import analysis, district_audit, sources
 
 
 def payload(result):
@@ -32,6 +34,42 @@ def payload(result):
     if isinstance(data, dict) and set(data) == {"result"}:
         data = data["result"]
     return data
+
+
+def reference_memberships(points):
+    """Compare all source pairs with GEOS, without the spatial index or CSV rounding."""
+    folder, receipt = sources.active_folder()
+    districts = sorted(sources.rows_for(folder, receipt, "districts"), key=lambda d: str(d["origin_id"]))
+    ids = np.array([str(d["origin_id"]) for d in districts])
+    wanted = {p["unit_id"] for p in points}
+    units = [u for u in sources.rows_for(folder, receipt, "units") if u["id"] in wanted]
+    xy = shapely.points([u["location"]["coordinates"] for u in units])
+    areas = shapely.from_geojson([json.dumps(d["boundary"]) for d in districts])
+    within = shapely.within(xy[:, None], areas)
+    covered = shapely.covered_by(xy[:, None], areas)
+    edges = covered & ~within
+    projected_xy = gpd.GeoSeries(xy, crs=4326).to_crs(3067).to_numpy()
+    projected_areas = gpd.GeoSeries(areas, crs=4326).to_crs(3067).to_numpy()
+    projected = shapely.within(projected_xy[:, None], projected_areas)
+    reference = {u["id"]: (ids[inside].tolist(), ids[edge].tolist())
+                 for u, inside, edge in zip(units, within, edges, strict=True)}
+    return reference, {
+        "snapshot": receipt["snapshot"], "source_manifest_sha256": sources.digest(folder / "harvest.json"),
+        "method": "GEOS within and covered_by on original EPSG:4326 coordinates",
+        "geos": shapely.geos_version_string, "shapely": shapely.__version__, "geopandas": gpd.__version__,
+        "pairs": int(within.size), "interior_pairs": int(within.sum()), "boundary_pairs": int(edges.sum()),
+        "outside_points": int((~covered.any(axis=1)).sum()),
+        "changed_interior_pairs_after_epsg3067": int((projected != within).sum()),
+        "district_order": ids.tolist(), "selections": {},
+    }
+
+
+def reference_digest(selected, reference):
+    trace = hashlib.sha256()
+    for key, stored in sorted(selected.items()):
+        row = [key, stored, *reference[key]]
+        trace.update((json.dumps(row, separators=(",", ":")) + "\n").encode())
+    return trace.hexdigest()
 
 
 async def run():
@@ -54,6 +92,8 @@ async def run():
             evidence["protocol_version"] = initial.protocolVersion
             tools = (await client.list_tools()).tools
             sources.write_json(out / "mcp-tools.json", [t.model_dump(mode="json") for t in tools])
+            diagnostic = next(t for t in tools if t.name == "audit_district_assignments")
+            record("district audit is advertised as read only", diagnostic.annotations.readOnlyHint is True)
             contract = json.loads((sources.CASE / "operations/inventory_by_district.json").read_bytes())
             schema = next(t.inputSchema for t in tools if t.name == contract["operation"])
             properties = schema["properties"]
@@ -99,6 +139,7 @@ async def run():
                     await invoke("service_catalog", expected_error=True, expected_message="Prepared asset changed")
                     await invoke("inventory_by_district", {"service_ids": [813], "run_id": "incomplete"},
                                  expected_error=True, expected_message="Prepared asset changed")
+                    await invoke("audit_district_assignments", expected_error=True, expected_message="Prepared asset changed")
                 finally:
                     held.rename(generated)
             restored = await invoke("municipal_status")
@@ -144,6 +185,7 @@ async def run():
                 and set(fields["districts.geojson"]) <= set(districts.columns)
                 and all(set(fields["services.json"]) <= row.keys() for row in catalog_rows)
             ))
+            reference, audit_record = reference_memberships(points)
             # Keep explicit run names so checking defaults never overwrites a host's "agent" results.
             for label, ids, selection in [
                 ("library", exact, {"service_ids": exact}),
@@ -178,6 +220,26 @@ async def run():
                     and counts.keys() <= population.keys() and len(rows) == len(population)
                     and observed_rows == expected_rows
                 ), expected)
+                check = await invoke("audit_district_assignments", selection)
+                if label == "all":
+                    record("native and stdio district audits agree", check == district_audit.audit())
+                audited = check["districts"]
+                digest = reference_digest(selected, reference)
+                record(label + " / audit agrees with unit-level GEOS predicates and inventory CSV", (
+                    check["assignments_sha256"] == digest and check["selected_service_ids"] == ids
+                    and check["selected_point_units"] == len(selected) and check["mismatch_count"] == 0
+                    and check["assigned_point_units"] == sum(counts.values())
+                    and check["outside"] + check["boundary_only"] + check["multiple_interiors"] == unassigned
+                    and [d["district_id"] for d in audited] == audit_record["district_order"]
+                    and all(d["prepared_count"] == d["audited_count"] == observed_rows[d["district_id"]][1]
+                            for d in audited)
+                ))
+                audit_record["selections"][label] = {
+                    "arguments": selection, "reference_sha256": digest, "inventory_csv_sha256": artifact["sha256"],
+                    **{k: check[k] for k in ("selected_point_units", "assigned_point_units", "outside", "boundary_only",
+                                             "multiple_interiors", "touches_boundary", "mismatch_count", "assignments_sha256")},
+                    "audited_counts": [d["audited_count"] for d in audited],
+                }
             # Boundary exercise on known IDs only. These groups have no municipal interpretation.
             limit = contract["arguments"]["service_ids"]["max_distinct"]
             known = sorted({row["id"] for row in catalog_rows})[:limit + 1]
@@ -190,6 +252,10 @@ async def run():
             await invoke("inventory_by_district", {"service_ids": known, "run_id": "too-many"},
                          expected_error=True, expected_message=f"at most {limit} existing numeric IDs")
             await invoke("inventory_by_district", {"service_ids": [999999999], "run_id": "invalid"}, expected_error=True, expected_message="unknown IDs")
+            for invalid in (known, [999999999]):
+                await invoke("audit_district_assignments", {"service_ids": invalid},
+                             expected_error=True, expected_message=f"at most {limit} existing numeric IDs")
+            await invoke("audit_district_assignments", {"service_ids": ["813"]}, expected_error=True)
             await invoke("read_case_artifact", {"run_id": "../outside"}, expected_error=True, expected_message="run_id")
             await invoke("service_catalog", {"limit": 1000}, expected_error=True, expected_message="limit")
             await invoke("vector_info", {"uri": "missing.geojson"}, expected_error=True, expected_message="Cannot open vector")
@@ -297,6 +363,9 @@ async def run():
     evidence["tools_exercised"] = sorted(set(evidence["tools_exercised"]))
     evidence["status"] = "passed" if not evidence["failures"] else "failed"
     sources.write_json(out / "mcp-check.json", evidence)
+    audit_record.update({"tool": diagnostic.name, "transport": evidence["transport"],
+                         "suite": evidence["status"], "agent_tested": False})
+    sources.write_json(out / "district-audit.json", audit_record)
     return evidence
 
 

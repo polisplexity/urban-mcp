@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Helsinki district assignment audit · 16 December 2026
+
+[`audit_district_assignments`](cases/helsinki-service-inventory/district-audit.md) explains a gap in the registry totals. Of 12,455 units, 32 lacked a usable point. The remaining 12,423 included 12,397 in a unique district and 26 outside the supplied polygons. No point lay on an exact edge or inside multiple districts. The [independent predicate](urban_mcp_case/district_audit.py) agreed with every prepared assignment. The spatial join uses EPSG:4326. The [source review](docs/data/acquisition-review.md) now distinguishes it from the EPSG:3067 metric derivatives.
+
+The [six selections](cases/helsinki-service-inventory/evidence/district-audit-20261216.json) matched the GEOS membership digests and all 34 district counts per call. Python 3.12.14, GeoPandas 1.1.1, Shapely 2.1.2, GEOS 3.13.1, FastMCP 2.12.3 and MCP 1.14.0 reproduced the [locked snapshot](cases/helsinki-service-inventory/snapshot.lock.json). The native and stdio suite passed 118 checks across 20 tools, including expected rejections for missing data, unknown IDs, excess IDs and a string ID. All 69 original server tests passed. A separate Windows Node.js 24.13.0 client matched both original inventory tables.
+
+The [boundary fixtures](tests/test_district_audit.py) are synthetic. The original host evidence covers the earlier inventory task. No host evaluated the new diagnostic. Computational agreement cannot establish field accuracy, calibration or independent third-city qualification.
+
 ## Hello SUMO input check and four host exercises · 16 December 2026
 
 Before a transport analyst runs a simulation, [`check_sumo_hello_inputs`](cases/sumo-reference-hello/trip.md#check-the-inputs) checks the six synthetic files and reports the required units. The [stdio rehearsal](cases/sumo-reference-hello/evidence/handoff-20261216.json) exercised the same blind task setup with MCP SDK 1.25.0 and SUMO 1.28.0. One trip reproduced the original model results. Missing demand and a CSV with departures in minutes stopped before simulation. A separate real connection attempt reached the original solver with a missing configuration. Its error text became an explicit MCP error with no output XML. All four sessions released their processes and scratch files.

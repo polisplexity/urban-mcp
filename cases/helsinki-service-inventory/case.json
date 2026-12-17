@@ -26,7 +26,8 @@
     "districts": "Service Map boundary GeoJSON, origin_id -> district_id; exact within predicate with ambiguity/unmatched accounting",
     "population": "PxWeb JSON-stat2 2025, age ALL; selected 34 district codes [4:7] -> district_id; municipal total reconciled separately",
     "native": "GDAL-MCP original Python-native operations plus municipal GeoPandas recipe",
-    "mcp": "same admitted files through original GDAL tools and six explicitly added municipal tools",
+    "mcp": "original GDAL tools and six municipal operations in the admission record, plus a separately tested read-only diagnostic",
+    "assignment_crs": "EPSG:4326",
     "analysis_crs": "EPSG:3067",
     "raster": "100 m centre-cell rasterization of categorical district IDs, NoData 0; not population"
   },
@@ -36,6 +37,13 @@
   "expected_result_status": "verified",
   "ready_to_run": true,
   "blockers": [],
+  "diagnostic_tools": [
+    {
+      "name": "audit_district_assignments",
+      "evidence": "evidence/district-audit-20261216.json",
+      "scope": "Helsinki native and stdio comparison only, outside the original host evaluation"
+    }
+  ],
   "mcp_tools": [
     "harvest_municipal_sources",
     "inventory_by_district",

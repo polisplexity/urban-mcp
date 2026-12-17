@@ -8,12 +8,13 @@ import anyio
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
 import pyogrio
+from pydantic import StrictInt
 from pyproj import CRS
 
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from urban_mcp_case import analysis, sources
+from urban_mcp_case import analysis, district_audit, sources
 
 # FastMCP 2.12.3 exposes a read-only instructions property. The underlying
 # pinned MCP Server stores the initialization field used by every host.
@@ -21,7 +22,8 @@ mcp._mcp_server.instructions = (
     "Urban MCP Helsinki municipal case. Start with municipal_status, then "
     "harvest_municipal_sources(mode='snapshot') if inputs are missing, "
     "prepare_municipal_data, service_catalog(search='public librar'), and "
-    "inventory_by_district. Inspect returned dataset paths and artifacts. "
+    "inventory_by_district. Use audit_district_assignments to check the district counts and boundary cases. "
+    "Inspect returned dataset paths and artifacts. "
     "Data acquisition is separate from scientific verification. Counts do not "
     "prove service quality or walking accessibility. Use EPSG:3067 for metres. "
     "The categorical district-ID raster is not population data. "
@@ -82,6 +84,17 @@ async def service_catalog(search: str = "", limit: int = 20) -> dict:
 async def inventory_by_district(service_ids: list[int] | None = None, run_id: str = "agent") -> dict:
     """Count distinct geolocated registry units by exact district polygon and service IDs; attach 2025 population and counts per 10000 residents. Empty IDs selects all units. Save CSV, GeoJSON, offline HTML and evidence. Counts do not establish accessibility or adequacy."""
     return await call(analysis.inventory, service_ids, run_id)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True})
+async def audit_district_assignments(service_ids: list[StrictInt] | None = None) -> dict:
+    """Check Helsinki's prepared point assignments against the original district polygons.
+
+    After preparation, supply up to 100 distinct service IDs (any match) or omit for all points.
+    Compares each unit and all district counts. Reports shared boundaries, multiple
+    interiors and outside points without assigning them by proximity. Read only.
+    """
+    return await call(district_audit.audit, service_ids)
 
 
 @mcp.tool()
