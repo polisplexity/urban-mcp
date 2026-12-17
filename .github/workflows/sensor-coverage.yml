@@ -1,0 +1,23 @@
+name: Hamburg count coverage native and MCP
+on:
+  push:
+    paths: ['urban_mcp_sensor/**', 'adapters/sensor_coverage/**', 'adapters/land_use/runtime.lock.txt', 'cases/sensor-coverage/**', 'tests/test_sensor_coverage.py', '.github/workflows/sensor-coverage.yml']
+  pull_request:
+    paths: ['urban_mcp_sensor/**', 'adapters/sensor_coverage/**', 'adapters/land_use/runtime.lock.txt', 'cases/sensor-coverage/**', 'tests/test_sensor_coverage.py', '.github/workflows/sensor-coverage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sensor-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify extracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_sensor_coverage.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/sensor-coverage
+        run: |
+          docker compose build sensor
+          docker compose run --rm --no-deps -T sensor test > "$RUNNER_TEMP/sensor-coverage.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/sensor-coverage.json"
