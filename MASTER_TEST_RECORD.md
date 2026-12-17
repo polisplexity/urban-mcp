@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## What happens to heating when office lighting falls? · 17 December 2026
+
+The [Chicago reference office](cases/building-energy/README.md) tests weekday lighting at 90%, 75%, 60% and 45% of installed power during the 08:00 to 17:00 period. At 60%, annual electricity falls by 4,047.05 kWh and gas input rises by 1,202.14 kWh relative to 90%. Each alternative changes 2,268 hourly lighting values. These are typical-year simulations of a reference building.
+
+EnergyPlus version 25.2.0, Python 3.12.14 and MCP SDK 1.30.0 passed the [native and stdio comparison](cases/building-energy/evidence/stdio.json) for all 48 monthly peak days. The initial Linux image needed libX11.so.6. Each completed run had zero severe errors and 315 to 352 warnings, including low-temperature coil operation and possible frost. The [local cross-check](cases/building-energy/evidence/cross-check.json) matched hourly meter records to 245,280 SQLite values. Both SQLite completion flags nevertheless reported FALSE. That discrepancy remains open. The native end markers reported success. No calibration, host-agent evaluation or independent qualification is implied.
+
 ## Which Metro stops overlap a selected historical shaking intensity? · 17 December 2026
 
 The [Valley of Mexico overlay](cases/shaking-exposure/README.md) matches 195 line-stop records from a 2026 SEMOVI resource with the USGS ShakeMap Atlas for 19 September 2017. At a descriptive MMI cutoff of 7, 18 matched or exceeded it, including 11 of 20 on line 12. The enclosing node range straddled that cutoff in 21 cases. All records were covered. Transfers count separately by line. This cannot establish damage, safety or event-day operations.

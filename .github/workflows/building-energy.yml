@@ -1,0 +1,25 @@
+name: Office reference energy native and MCP
+on:
+  push:
+    paths: ['urban_mcp_office/**', 'adapters/office/**', 'adapters/land_use/runtime.lock.txt', 'cases/building-energy/**', 'tests/test_office.py', '.github/workflows/building-energy.yml']
+  pull_request:
+    paths: ['urban_mcp_office/**', 'adapters/office/**', 'adapters/land_use/runtime.lock.txt', 'cases/building-energy/**', 'tests/test_office.py', '.github/workflows/building-energy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  building-energy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify offline contracts
+        run: python3 -m unittest discover -s tests -p test_office.py -v
+      - name: Verify upstream archive and build the isolated server
+        run: |
+          python3 -m urban_mcp_office.acquire
+          docker compose -f cases/building-energy/compose.yaml build office
+      - name: Compare annual simulations and all monthly peak days over stdio
+        run: |
+          docker compose -f cases/building-energy/compose.yaml run --rm --no-deps -T office test > "$RUNNER_TEMP/office.json"
+          python3 -m urban_mcp_office.review "$RUNNER_TEMP/office.json"
