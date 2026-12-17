@@ -8,13 +8,13 @@ import anyio
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
 import pyogrio
-from pydantic import StrictInt
+from pydantic import StrictFloat, StrictInt
 from pyproj import CRS
 
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from urban_mcp_case import analysis, district_audit, sources
+from urban_mcp_case import analysis, district_audit, nearby, sources
 
 # FastMCP 2.12.3 exposes a read-only instructions property. The underlying
 # pinned MCP Server stores the initialization field used by every host.
@@ -23,6 +23,7 @@ mcp._mcp_server.instructions = (
     "harvest_municipal_sources(mode='snapshot') if inputs are missing, "
     "prepare_municipal_data, service_catalog(search='public librar'), and "
     "inventory_by_district. Use audit_district_assignments to check the district counts and boundary cases. "
+    "Use nearby_services for straight-line distances from a WGS84 point. "
     "Inspect returned dataset paths and artifacts. "
     "Data acquisition is separate from scientific verification. Counts do not "
     "prove service quality or walking accessibility. Use EPSG:3067 for metres. "
@@ -95,6 +96,18 @@ async def audit_district_assignments(service_ids: list[StrictInt] | None = None)
     interiors and outside points without assigning them by proximity. Read only.
     """
     return await call(district_audit.audit, service_ids)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True})
+async def nearby_services(longitude: StrictFloat, latitude: StrictFloat, service_ids: list[StrictInt],
+                          radius_m: StrictInt = 1000, limit: StrictInt = 10) -> dict:
+    """Find registered Helsinki locations near a WGS84 origin within the district bounds.
+
+    After preparation, choose 1 to 10 exact IDs from service_catalog (any match).
+    Returns up to 20 units by straight-line distance then ID. Radius 1 to 10000
+    metres inclusive, measured in EPSG:3067. Does not estimate walking access.
+    """
+    return await call(nearby.search, longitude, latitude, service_ids, radius_m, limit)
 
 
 @mcp.tool()

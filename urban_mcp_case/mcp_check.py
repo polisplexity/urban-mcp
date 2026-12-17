@@ -72,6 +72,75 @@ def reference_digest(selected, reference):
     return trace.hexdigest()
 
 
+async def check_nearby(invoke, record, justify, out, work, metric):
+    """Compare the MCP responses to source points and an upstream extent query."""
+    folder, receipt = sources.active_folder()
+    registry = sources.rows_for(folder, receipt, "units")
+    center = {"longitude": 24.94, "latitude": 60.17, "service_ids": [813], "radius_m": 1200}
+    examples = {
+        "libraries": center,
+        "health": {**center, "service_ids": [703]},
+        "union": {**center, "service_ids": [813, 703, 813], "limit": 2},
+        "empty": {**center, "radius_m": 1},
+        "defaults": {"longitude": 24.938158, "latitude": 60.17397, "service_ids": [813]},
+        "unassigned": {"longitude": 24.84754, "latitude": 60.221367,
+                       "service_ids": [459, 494], "radius_m": 1},
+    }
+    responses = {}
+    for key, args in examples.items():
+        result = await invoke("nearby_services", args)
+        if result is None:
+            raise RuntimeError("Nearby query failed: " + key)
+        responses[key] = result
+        ids = set(args["service_ids"])
+        selected = [u for u in registry if ids.intersection(u.get("services", []))]
+        coords = {u["id"]: u["location"]["coordinates"] for u in selected if u.get("location")}
+        origin = shapely.Point(args["longitude"], args["latitude"])
+        ref = gpd.GeoSeries([origin] + [shapely.Point(*v) for v in coords.values()], crs=4326).to_crs(3067)
+        distances = ref.iloc[1:].distance(ref.iloc[0])
+        hits = sorted((d, uid) for uid, d in zip(coords, distances, strict=True)
+                      if d <= args.get("radius_m", 1000))
+        limit = args.get("limit", 10)
+        record("nearby / native point distances and coverage / " + key, (
+            result["selected_registry_units"] == len(selected)
+            and result["selected_point_units"] == len(coords)
+            and result["excluded_without_point"] == len(selected) - len(coords)
+            and result["within_radius"] == len(hits) and result["truncated"] == (len(hits) > limit)
+            and [(r["distance_m"], r["unit_id"], [r["longitude"], r["latitude"]]) for r in result["results"]]
+            == [(round(d, 3), uid, coords[uid]) for d, uid in hits[:limit]]
+        ))
+    edge = responses["unassigned"]
+    record("nearby / unassigned point with two matching IDs counted once", (
+        edge["excluded_without_point"] == 1 and edge["within_radius"] == 1
+        and edge["results"][0]["matched_service_ids"] == [459, 494]
+        and edge["results"][0]["district_id"] is None
+    ))
+    for bad, message in [
+        ({"longitude": 60.17, "latitude": 24.94}, "outside Helsinki"),
+        ({"service_ids": []}, "positive integer"), ({"service_ids": [999999]}, "Unknown service"),
+        ({"radius_m": 0}, "radius_m"), ({"limit": 21}, "limit"),
+        ({"service_ids": [True]}, "not of type 'integer'"),
+        ({"radius_m": 1.5}, "not of type 'integer'"),
+        ({"longitude": "24.94"}, "not of type 'number'"),
+    ]:
+        await invoke("nearby_services", {**center, **bad}, expected_error=True, expected_message=message)
+
+    point = gpd.GeoSeries([shapely.Point(center["longitude"], center["latitude"])], crs=4326).to_crs(3067)[0]
+    x, y, radius = point.x, point.y, center["radius_m"]
+    square = work / "library_square.gpkg"
+    args = {"geometry": [x-radius, y-radius, x+radius, y+radius],
+            "purpose": "Compare a square extent with a straight-line radius on registered libraries"}
+    await justify("vector_query", "spatial_query", "justify_query_extent", args, "Bounding box",
+                  "The library layer and extent are in EPSG:3067. The square includes corners outside the disk.")
+    await invoke("vector_query", {"uri": str(metric), "output": str(square), **args})
+    square_ids = sorted(gpd.read_file(square).unit_id.tolist())
+    circle_ids = {row["unit_id"] for row in responses["libraries"]["results"]}
+    record("upstream extent returns an extra library beyond the radius",
+           square_ids == [8154, 45317, 51342] and circle_ids == {8154, 51342})
+    sources.write_json(out / "nearby.json", {"queries": examples, "responses": responses,
+                                             "vector_query_square_unit_ids": square_ids})
+
+
 async def run():
     root = sources.data_root()
     out = root / "evidence"
@@ -94,6 +163,8 @@ async def run():
             sources.write_json(out / "mcp-tools.json", [t.model_dump(mode="json") for t in tools])
             diagnostic = next(t for t in tools if t.name == "audit_district_assignments")
             record("district audit is advertised as read only", diagnostic.annotations.readOnlyHint is True)
+            nearby = next(t for t in tools if t.name == "nearby_services")
+            record("nearby search is advertised as read only", nearby.annotations.readOnlyHint is True)
             contract = json.loads((sources.CASE / "operations/inventory_by_district.json").read_bytes())
             schema = next(t.inputSchema for t in tools if t.name == contract["operation"])
             properties = schema["properties"]
@@ -140,6 +211,8 @@ async def run():
                     await invoke("inventory_by_district", {"service_ids": [813], "run_id": "incomplete"},
                                  expected_error=True, expected_message="Prepared asset changed")
                     await invoke("audit_district_assignments", expected_error=True, expected_message="Prepared asset changed")
+                    await invoke("nearby_services", {"longitude": 24.94, "latitude": 60.17, "service_ids": [813]},
+                                 expected_error=True, expected_message="Prepared asset changed")
                 finally:
                     held.rename(generated)
             restored = await invoke("municipal_status")
@@ -301,6 +374,7 @@ async def run():
             if query:
                 resource = await client.read_resource(AnyUrl(query["query"]["uri"]))
                 record("query result resource", bool(resource.contents))
+            await check_nearby(invoke, record, justify, out, work, metric)
             simplified = work / "districts_simplified.gpkg"
             await invoke("vector_simplify", {"uri": str(root / "prepared/districts_metric.gpkg"), "output": str(simplified), "tolerance": 20.0})
             original = gpd.read_file(root / "prepared/districts_metric.gpkg")

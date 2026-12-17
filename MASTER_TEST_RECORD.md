@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which services fall inside a radius? · 16 December 2026
+
+[`nearby_services`](cases/helsinki-service-inventory/nearby.md) returns two public libraries within 1,200 m of 24.94° E, 60.17° N. The upstream square query also includes a third library 1,541 m away. The [six stdio searches](cases/helsinki-service-inventory/evidence/nearby-20261216.json) matched native registry-point calculations, including an unassigned unit with two matching services.
+
+The Helsinki inventory suite passed 145 checks across 21 tools and the original server passed 69 tests. The first run expected field names in three type errors. The protocol rejected all three inputs by type, so the checks now verify the actual type diagnostics. This replay measures straight-line distances only. Host and independent field evaluations remain open.
+
 ## How much vegetation is in one connected patch? · 16 December 2026
 
 [`vegetation_patch_profile`](cases/two-city-vegetation/patches.md) groups the same mapped cells using shared edges alone or shared edges and corners. In Mellunkylä, the largest patch accounts for 51.02% or 92.65% of mapped vegetation respectively. The land share stays at 61.89%. Among the [34 Helsinki zones](cases/two-city-vegetation/evidence/helsinki/patches-20261216.csv) and [111 Amsterdam zones](cases/two-city-vegetation/evidence/amsterdam/patches-20261216.csv), 120 have a larger maximum patch when diagonal contact counts. No extra land or vegetation was added.
