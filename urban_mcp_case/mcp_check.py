@@ -141,6 +141,89 @@ async def check_nearby(invoke, record, justify, out, work, metric):
                                              "vector_query_square_unit_ids": square_ids})
 
 
+async def check_discovery(invoke, record, root, out):
+    """Compare every page with a separate direct-membership and GeoPackage calculation."""
+    archive = root / "snapshot.zip"
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        held = Path(temp) / archive.name
+        archive.rename(held)
+        try:
+            await invoke("discover_service_data", expected_error=True, expected_message="snapshot.zip")
+        finally:
+            held.rename(archive)
+    source, receipt = sources.active_folder()
+    services = sorted(sources.rows_for(source, receipt, "services"), key=lambda s: s["id"])
+    units = sources.rows_for(source, receipt, "units")
+    layers = gpd.read_file(root / "prepared/units_metric.gpkg")
+    assignments = dict(zip(layers.unit_id, layers.district_id, strict=True))
+    reference = []
+    for s in services:
+        keys = {u["id"] for u in units if s["id"] in u.get("services", [])}
+        assigned = [assignments[i] for i in keys if assignments.get(i)]
+        published = s["unit_count"]["municipality"].get("helsinki")
+        reference.append({
+            "service_id": s["id"], "names": s["name"], "catalogue_count": published,
+            "registry_units": len(keys), "point_units": len(keys & assignments.keys()),
+            "assigned_units": len(assigned), "districts_with_points": len(set(assigned)),
+            "count_disagreement": None if published is None else published != len(keys),
+        })
+
+    rows = []
+    lock = json.loads((sources.CASE / "snapshot.lock.json").read_bytes())
+    for offset in range(0, len(services), 100):
+        page = await invoke("discover_service_data", {"offset": offset, "limit": 100})
+        if not page:
+            raise RuntimeError("Missing service discovery page")
+        if offset == 0:
+            provenance = page["source"]
+        rows.extend(page["results"])
+        record("discovery / page and archive / " + str(offset), (
+            page["offset"] == offset and page["total_matches"] == len(services)
+            and page["next_offset"] == (offset + 100 if offset + 100 < len(services) else None)
+            and page["source"] == provenance and provenance["archive"] == lock
+            and page["results"] == reference[offset:offset+100]
+        ))
+    record("discovery / all categories in order", rows == reference and len(rows) == 1113)
+    libraries = [r for r in reference if r["service_id"] == 813]
+    for term in ("public LIBRAR", " yleiset kirjastot ", "allmänna bibliotek", "813", "999999"):
+        found = await invoke("discover_service_data", {"search": term})
+        record("discovery / exact or multilingual search / " + term,
+               found["results"] == ([] if term == "999999" else libraries)
+               and found["next_offset"] is None)
+    for bad, message in [({"limit": 101}, "limit"), ({"offset": -1}, "offset"),
+                         ({"limit": True}, "not of type 'integer'"), ({"search": "x"*101}, "search")]:
+        await invoke("discover_service_data", bad, expected_error=True, expected_message=message)
+
+    query = "pre-primary education in Finnish"
+    catalogue = await invoke("service_catalog", {"search": query})
+    category = next(s for s in catalogue["results"] if s["names"]["en"] == query)
+    screening = await invoke("discover_service_data", {"search": str(category["id"])})
+    example = screening["results"][0]
+    inventory = await invoke("inventory_by_district", {"service_ids": [category["id"]],
+                                                      "run_id": "protocol-discovery-861"})
+    record("discovery / follow category 861 into district inventory", (
+        example["service_id"] == category["id"] == 861 and example["catalogue_count"] == 465
+        and example["count_disagreement"] is True
+        and example["registry_units"] == example["point_units"] == inventory["selected_point_units"] == 260
+        and example["assigned_units"] == inventory["assigned_point_units"] == 260
+        and example["districts_with_points"] == 34 and inventory["districts_with_zero_registered_units"] == []
+    ))
+    summary = {
+        "source": provenance, "categories": len(rows),
+        "inventory_861": {key: inventory[key] for key in (
+            "selected_service_ids", "selected_point_units", "assigned_point_units", "districts_with_zero_registered_units")},
+        "with_registry_units": sum(r["registry_units"] > 0 for r in rows),
+        "with_points": sum(r["point_units"] > 0 for r in rows),
+        "with_districts": sum(r["assigned_units"] > 0 for r in rows),
+        "missing_catalogue_counts": sum(r["catalogue_count"] is None for r in rows),
+        "different_counts": [r["service_id"] for r in rows if r["count_disagreement"]],
+        "examples": [r for r in rows if r["service_id"] in (494, 703, 813, 861, 878, 962)],
+        "rows_sha256": hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+    }
+    sources.write_json(out / "service-discovery.json", summary)
+    sources.write_json(out / "service-coverage.json", rows)
+
+
 async def run():
     root = sources.data_root()
     out = root / "evidence"
@@ -165,6 +248,8 @@ async def run():
             record("district audit is advertised as read only", diagnostic.annotations.readOnlyHint is True)
             nearby = next(t for t in tools if t.name == "nearby_services")
             record("nearby search is advertised as read only", nearby.annotations.readOnlyHint is True)
+            discovery = next(t for t in tools if t.name == "discover_service_data")
+            record("service discovery is read only", discovery.annotations.readOnlyHint is True)
             contract = json.loads((sources.CASE / "operations/inventory_by_district.json").read_bytes())
             schema = next(t.inputSchema for t in tools if t.name == contract["operation"])
             properties = schema["properties"]
@@ -208,6 +293,7 @@ async def run():
                            stale["inputs"] == "verified" and stale["prepared"] is False
                            and "Prepared asset changed" in stale["blocker"])
                     await invoke("service_catalog", expected_error=True, expected_message="Prepared asset changed")
+                    await invoke("discover_service_data", expected_error=True, expected_message="Prepared asset changed")
                     await invoke("inventory_by_district", {"service_ids": [813], "run_id": "incomplete"},
                                  expected_error=True, expected_message="Prepared asset changed")
                     await invoke("audit_district_assignments", expected_error=True, expected_message="Prepared asset changed")
@@ -218,6 +304,7 @@ async def run():
             restored = await invoke("municipal_status")
             record("preparation recovered after restoring the same bytes",
                    restored["prepared"] is True and restored["snapshot"] == quality["snapshot"])
+            await check_discovery(invoke, record, root, out)
             catalog = await invoke("service_catalog", {"search": "librar", "limit": 100})
             sources.write_json(out / "library-catalog.json", catalog)
             # Select the source's exact general library category, not every book-related service.

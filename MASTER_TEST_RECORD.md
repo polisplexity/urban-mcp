@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which service categories have points? · 16 December 2026
+
+[`discover_service_data`](cases/helsinki-service-inventory/discovery.md) follows a Finnish open data catalogue entry to the locked Helsinki archive. Of 1,113 categories, 794 have direct registrations, 780 have usable points and 779 have district assignments. [Sixteen published counts](cases/helsinki-service-inventory/evidence/service-discovery-20261216.json) differ from direct membership. For Finnish-language pre-primary education the catalogue reports 465. The exact-ID inventory reproduces 260 registrations across all 34 districts. The publisher's counting rules remain unresolved.
+
+The Helsinki replay passed 191 checks across 22 tools and 69 upstream tests. All 12 discovery pages matched a separate native scan. The test also verified refusal without the archive and recovery after restoration. This adds computational evidence only. No new host or independent evaluation took place.
+
 ## Which services fall inside a radius? · 16 December 2026
 
 [`nearby_services`](cases/helsinki-service-inventory/nearby.md) returns two public libraries within 1,200 m of 24.94° E, 60.17° N. The upstream square query also includes a third library 1,541 m away. The [six stdio searches](cases/helsinki-service-inventory/evidence/nearby-20261216.json) matched native registry-point calculations, including an unassigned unit with two matching services.
