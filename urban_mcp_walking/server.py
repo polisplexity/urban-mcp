@@ -4,13 +4,34 @@ from typing import Literal
 
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from pydantic import StrictInt
+from pydantic import StrictBool, StrictFloat, StrictInt
 
-from . import counts, data, engine
+from . import blocks, counts, data, engine
 
 mcp = FastMCP("Urban MCP walking", instructions="Start with walking_status. Choose an explicit city; graph state never switches implicitly. Harvest the pinned snapshot, inspect graph and feature catalog, run a new baseline, then an explicit link closure and compare. Distances include two straight snap connectors which are not verified paths. Denominator is mapped school objects, not people. Read the limits and preserve provenance. Never use vehicle maxspeed as walking speed. Read resources for data receipts and the prompt for a municipal review checklist.")
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+
+
+@mcp.tool(annotations=READ)
+def block_shape_metrics(rings: list[list[list[StrictFloat]]], repair: StrictBool = False) -> dict:
+    """Measure one supplied block, including holes. No city snapshot is required.
+
+    Use GeoJSON Polygon coordinates in WGS84 [longitude, latitude] order, exterior
+    first. Close every ring. Maximum 16 rings, 256 positions, 5 km diagonal.
+    Returns UTM area, perimeter and compactness. Explicit repair may split a polygon.
+    """
+    return blocks.supplied(rings, repair)
+
+
+@mcp.tool(annotations=READ)
+def walking_block_shapes(city: str, limit: StrictInt = 5) -> dict:
+    """After snapshot restoration, summarize possible street blocks inside the 2 km walking core.
+
+    Returns metrics for all retained faces as medians and the largest 1 to 15 examples
+    by area. Street-centreline enclosures have no official boundary status.
+    """
+    return blocks.survey(city, limit)
 
 
 @mcp.tool(annotations=READ)

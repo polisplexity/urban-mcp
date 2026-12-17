@@ -1,0 +1,109 @@
+{
+  "survey": {
+    "city": "helsinki",
+    "analysis_crs": "EPSG:3067",
+    "core_radius_m": 2000,
+    "core_lon_lat": [
+      24.9414,
+      60.1719
+    ],
+    "street_types": [
+      "living_street",
+      "pedestrian",
+      "primary",
+      "residential",
+      "secondary",
+      "tertiary",
+      "unclassified"
+    ],
+    "manifest_sha256": "6a71ce0b324b31b95c0baadffc19cb1d711aa34a44db60d699987796981fe673",
+    "retrieved_at": "2026-11-10T13:26:57.775732+00:00",
+    "license": "ODbL-1.0",
+    "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
+    "unique_segments": 19957,
+    "polygonized_faces": 594,
+    "excluded_by_core": 313,
+    "retained": 281,
+    "median_area_m2": 2460.127,
+    "median_compactness": 0.59058147,
+    "largest": [
+      {
+        "area_rank": 1,
+        "interior_lon_lat": [
+          24.9559489,
+          60.1738175
+        ],
+        "parts": 1,
+        "holes": 0,
+        "area_m2": 279267.3743,
+        "perimeter_m": 2481.1308,
+        "compactness": 0.57007336
+      },
+      {
+        "area_rank": 2,
+        "interior_lon_lat": [
+          24.911714,
+          60.1733188
+        ],
+        "parts": 1,
+        "holes": 0,
+        "area_m2": 102889.0408,
+        "perimeter_m": 1828.6437,
+        "compactness": 0.38665249
+      },
+      {
+        "area_rank": 3,
+        "interior_lon_lat": [
+          24.9188038,
+          60.1789893
+        ],
+        "parts": 1,
+        "holes": 0,
+        "area_m2": 91065.5384,
+        "perimeter_m": 1282.2505,
+        "compactness": 0.6960143
+      },
+      {
+        "area_rank": 4,
+        "interior_lon_lat": [
+          24.9519005,
+          60.1590123
+        ],
+        "parts": 1,
+        "holes": 0,
+        "area_m2": 75327.9018,
+        "perimeter_m": 1207.3832,
+        "compactness": 0.64934499
+      },
+      {
+        "area_rank": 5,
+        "interior_lon_lat": [
+          24.9163165,
+          60.1735225
+        ],
+        "parts": 1,
+        "holes": 0,
+        "area_m2": 67380.3906,
+        "perimeter_m": 1353.4472,
+        "compactness": 0.4622328
+      }
+    ],
+    "formula": "4 * pi * net area / total boundary length squared. Hole edges count in the perimeter.",
+    "limits": "Exploratory faces of selected walking-network street centrelines. Crossings are planar. Missing streets, grades and divided roads can split or merge faces. No cadastral status."
+  },
+  "synthetic_courtyard": {
+    "source": "supplied coordinates",
+    "analysis_crs": "EPSG:32614",
+    "repaired": false,
+    "original_problem": null,
+    "repair_method": null,
+    "parts": 1,
+    "holes": 1,
+    "area_m2": 9600.0,
+    "perimeter_m": 480.0,
+    "compactness": 0.52359878,
+    "formula": "4 * pi * net area / total boundary length squared. Hole edges count in the perimeter.",
+    "limits": "Check the intended boundary and any repaired parts. Shape alone cannot establish use or access."
+  }
+}

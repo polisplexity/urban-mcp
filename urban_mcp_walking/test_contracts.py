@@ -13,7 +13,51 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from . import __main__ as cli, data, local_case, preflight
+import networkx as nx
+from shapely.geometry import Polygon
+
+from . import __main__ as cli, blocks, data, local_case, preflight
+
+
+class BlockContracts(unittest.TestCase):
+    def test_equal_area_different_perimeter(self):
+        def rectangle(w, h):
+            return blocks.measure(Polygon([(0, 0), (w, 0), (w, h), (0, h)]))
+        square, strip = rectangle(100, 100), rectangle(20, 500)
+        self.assertEqual(square["area_m2"], strip["area_m2"])
+        self.assertGreater(square["compactness"], strip["compactness"])
+        self.assertEqual(strip["perimeter_m"], 1040)
+
+    def test_southern_utm_and_bounds(self):
+        ring = [[147, -35], [147.001, -35], [147, -35.001], [147, -35]]
+        self.assertEqual(blocks.supplied([ring])["analysis_crs"], "EPSG:32755")
+        for bad in ([], [ring] * 17, [ring * 65], [[ring[0]] * 4],
+                    [ring, [[147, -35], [147.1, -35], [147, -35.1], [147, -35]]]):
+            with self.subTest(bad=len(bad)), self.assertRaises(ValueError):
+                blocks.supplied(bad, True)
+        for point in ([True, -35], [147, 86], [147, float("nan")], [147, -35, 0], ["147", -35]):
+            with self.subTest(point=point), self.assertRaises(ValueError):
+                blocks.supplied([[ring[0], point, *ring[2:]]])
+
+    def test_repair_cannot_discard_a_spike(self):
+        ring = [[3, 0], [3.001, 0], [3.002, 0], [3.001, 0], [3.001, .001], [3, 0]]
+        with self.assertRaisesRegex(ValueError, "remnants"):
+            blocks.supplied([ring], True)
+
+    def test_whole_faces_without_artificial_core_edges(self):
+        graph = nx.MultiDiGraph()
+        cfg = {"analysis_crs": "EPSG:32631", "center_lon": 3, "center_lat": 0}
+        for i, (x, y) in enumerate([(3, 0), (3.001, 0), (3.001, .001), (3, .001)]):
+            graph.add_node(i, x=x, y=y)
+            graph.add_edge(i, (i+1) % 4, highway="residential")
+            graph.add_edge((i+1) % 4, i, highway="residential")
+        graph.add_edge(0, 2, highway="residential", bridge="yes")
+        graph.add_edge(1, 3, highway="service")
+        faces, totals = blocks.enclosures(graph, cfg, 200)
+        self.assertEqual((len(faces), totals["unique_segments"]), (1, 4))
+        self.assertEqual(blocks.enclosures(graph, cfg, 130)[1]["excluded_by_core"], 1)
+        graph.add_edge(1, 3, highway="tertiary")
+        self.assertEqual(len(blocks.enclosures(graph, cfg, 200)[0]), 2)
 
 
 class LocalPackage(unittest.TestCase):

@@ -6,12 +6,14 @@ The [offline study interface](local-study.md) starts only with `serve-study`. It
 
 ## Additional field planning tools
 
-The historical walking server now exposes 17 operations. The original 15
-retain their admission scope. See [pedestrian counts](pedestrian-counts.md)
-for the two additions, both tested over stdio without a new agent evaluation.
+The historical walking server now exposes 19 operations. The original 15
+retain their admission scope. The [pedestrian counts](pedestrian-counts.md)
+and [block measurements](blocks.md) additions have stdio tests without a new agent evaluation.
 
 | MCP tool | Input and operation | Evidence |
 |---|---|---|
+| `block_shape_metrics` | One WGS84 polygon, optional explicit repair, projected area and perimeter | Synthetic courtyard and self-intersection |
+| `walking_block_shapes` | Polygonize selected street segments within each buffered graph and retain complete faces in the core | Both snapshots and a synthetic edge case |
 | `walking_count_sites` | OSMnx and NetworkX open-network paths, then greedy coverage of distinct school-object routes | Helsinki and Amsterdam native CSV and directed edge membership |
 | `walking_passage_summary` | Supplied counts for one line and direction on a regular UTC grid | Synthetic downtime, recorded zeros, partial and complete windows |
 

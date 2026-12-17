@@ -34,3 +34,5 @@ jobs:
         run: docker compose --profile walking run --rm walking test --city ${{ matrix.city }}
       - name: Check the selected links and separate synthetic passage example
         run: diff -u cases/two-city-walking/evidence/${{ matrix.city }}/count-sites-20261216.json .urban-mcp/walking/evidence/${{ matrix.city }}/count-sites.json
+      - name: Compare street enclosure summaries and synthetic courtyard
+        run: diff -u cases/two-city-walking/evidence/${{ matrix.city }}/block-shapes-20261216.json .urban-mcp/walking/evidence/${{ matrix.city }}/block-shapes.json
