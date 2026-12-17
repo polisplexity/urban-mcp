@@ -6,6 +6,10 @@ Open infrastructure that lets any MCP-capable agent operate urban open-source to
 
 **Final-product qualification is pending.** Promotion requires a [person outside the original implementation/test team to harvest and reproduce a third city](docs/product-qualification.md), after the first two, with reviewed native/MCP and two-host evidence. Integration into `main` preserves development work; the [qualification register](registry/product-qualification.json) records final-product eligibility separately.
 
+## Connect the local tools through one server
+
+The [unified MCP guide](docs/unified-mcp.md) covers the operator setup, the module index, separate data workspaces and repeatable stdio checks. It requires the case runtimes, their prepared inputs and the separate Toolkit checkout. Start with `urban_catalog` to find a tool by module.
+
 ## Review the 16 December 2026 local candidate
 
 The [review guide](docs/local-candidate-review.md) identifies the changes over `31e553e`, the clean-workspace checks and the remaining evidence gaps. The base commit alone lacks the local changes. Start a new walking study with the [input checklist](cases/two-city-walking/local-case.md) and [offline example](cases/two-city-walking/local-study.md). The example uses invented data.
