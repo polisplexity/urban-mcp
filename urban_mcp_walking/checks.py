@@ -21,7 +21,9 @@ import numpy as np
 import osmnx as ox
 from pydantic import AnyUrl
 
-from . import counts, data, engine
+from pyproj import Transformer
+
+from . import blocks, counts, data, engine
 
 
 def payload(result):
@@ -184,6 +186,60 @@ def check_count_sites(plan, rows, paths, graph):
             and (len(plan["sites"]) == plan["site_budget"] or covered == available))
 
 
+def ring_oracle(ring):
+    coords = list(ring.coords)
+    x, y = coords[0]
+    edges = list(zip(coords, coords[1:]))
+    area = abs(math.fsum((a-x)*(d-y) - (b-y)*(c-x) for (a,b),(c,d) in edges)) / 2
+    return area, math.fsum(math.dist(a, b) for a, b in edges)
+
+
+async def check_blocks(city, invoke, check, graph, out):
+    inverse = Transformer.from_crs(32614, 4326, always_xy=True)
+
+    def square(lo, hi):
+        return [list(inverse.transform(500000+x, 2300000+y))
+                for x, y in ((lo, lo), (hi, lo), (hi, hi), (lo, hi), (lo, lo))]
+
+    outer = square(0, 100)
+    supplied = {"rings": [outer, square(40, 60)]}
+    result = await invoke("block_shape_metrics", supplied)
+    check("synthetic courtyard removes area and adds boundary length",
+          result["analysis_crs"] == "EPSG:32614" and result["holes"] == 1 and not result["repaired"]
+          and result["area_m2"] == 9600 and result["perimeter_m"] == 480
+          and abs(result["compactness"] - math.pi / 6) < 1e-8)
+    crossing = {"rings": [[outer[i] for i in (0, 2, 3, 1, 0)]]}
+    await invoke("block_shape_metrics", crossing, error="Invalid block")
+    fixed = await invoke("block_shape_metrics", {**crossing, "repair": True})
+    check("explicit repair retains both synthetic triangles",
+          fixed["parts"] == 2 and fixed["repaired"] and fixed["area_m2"] == 5000)
+    await invoke("block_shape_metrics", {"rings": [outer[:-1]]}, error="closed")
+    await invoke("block_shape_metrics", {**supplied, "repair": 1}, error="repair")
+    await invoke("walking_block_shapes", {"city": city, "limit": 16}, error="limit")
+    remote = await invoke("walking_block_shapes", {"city": city})
+    cfg = data.city_config(city)
+    faces, totals = blocks.enclosures(graph, cfg, data.recipe()["core_radius_m"])
+    check("street enclosure summary matches native computation over the same graph",
+          remote == blocks.survey(city) and totals["retained"] > 0 and len(remote["largest"]) == 5)
+    project = Transformer.from_crs(4326, cfg["analysis_crs"], always_xy=True)
+    x, y = project.transform(*remote["core_lon_lat"])
+    errors, features = [], []
+    for rank, face in enumerate(faces, 1):
+        rings = [face.exterior, *face.interiors]
+        oracle = [ring_oracle(ring) for ring in rings]
+        area = oracle[0][0] - math.fsum(a for a, _ in oracle[1:])
+        length = math.fsum(p for _, p in oracle)
+        metrics = blocks.measure(face)
+        if (abs(metrics["area_m2"] - area) > .0001 or abs(metrics["perimeter_m"] - length) > .0001
+                or abs(metrics["compactness"] - 4 * math.pi * area / length**2) > 1e-7):
+            errors.append(rank)
+        features.append({**metrics, "rings_m_from_center": [
+            [[round(a-x, 2), round(b-y, 2)] for a, b in ring.coords] for ring in rings]})
+    check("shoelace and segment sums match each retained enclosure", not errors, errors)
+    data.dump(out / "block-map.json", {"survey": remote, "faces": features})
+    data.dump(out / "block-shapes.json", {"survey": remote, "synthetic_courtyard": result})
+
+
 async def run(city):
     prefix = "check-" + uuid4().hex[:8]
     evidence = {"city": city, "transport": "MCP SDK stdio subprocess", "checks": [], "tools_exercised": [], "failures": []}
@@ -282,6 +338,9 @@ async def run(city):
             tools = (await client.list_tools()).tools
             data.dump(out / "mcp-tools.json", [t.model_dump(mode="json") for t in tools])
             tool_names = {t.name for t in tools}
+            check("both block tools declare read-only access",
+                  {t.name for t in tools if t.annotations and t.annotations.readOnlyHint}
+                  >= {"block_shape_metrics", "walking_block_shapes"})
 
             async def invoke(name, arguments=None, error=None):
                 started = time.monotonic()
@@ -323,6 +382,7 @@ async def run(city):
             def semantic(result):
                 return {k: v for k, v in result.items() if k != "run_id"}
             check("native/MCP baseline summaries identical", semantic(baseline) == semantic(native))
+            await check_blocks(city, invoke, check, graph, out)
             remote = await invoke("walking_count_sites", {"city": city})
             check("native and MCP field candidates identical", remote == plan)
             await invoke("walking_count_sites", {"city": city, "site_budget": 11}, error="site_budget")

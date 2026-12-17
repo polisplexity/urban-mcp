@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## How large is a block? · 16 December 2026
+
+The [two block tools](cases/two-city-walking/blocks.md) run on the walking server. With no city data mounted, `block_shape_metrics` returned 11,517.03 m² and 429.47 m for the guide's synthetic rectangle. A second example checks the effect of a courtyard. A crossed square fails until the caller explicitly requests repair.
+
+`walking_block_shapes` retained 281 complete street outlines in [Helsinki](cases/two-city-walking/evidence/helsinki/block-shapes-20261216.json) and 665 in [Amsterdam](cases/two-city-walking/evidence/amsterdam/block-shapes-20261216.json). These are exploratory planar faces within two central study disks. Road selection and grade separation can alter the result. Official block boundaries remain unverified.
+
+Python 3.12.14, OSMnx 2.1.1, Shapely 2.2.0, pyproj 3.8.0, FastMCP 3.4.2 and MCP SDK 1.30.0 passed 122 checks in Helsinki and 121 in Amsterdam across 19 tools per city. All 62 offline regressions passed. Independent coordinate sums agree with the measurements on the same 946 faces. This tests arithmetic and protocol behavior. Agent evaluation of the additions and independent third-city qualification remain open.
+
 ## What land cover surrounds a point? · 16 December 2026
 
 [`landcover_radius`](cases/two-city-vegetation/radius.md) compares two ways of selecting cells in 18 historical examples. At 24.922° E, 60.22° N, Helsinki, the centre rule found 5,323 tree-class cells inside a 500 m radius. Positive overlap included 5,447. Their share of valid land fell from 67.86% to 67.65% because the denominator also increased. This is boundary sensitivity on the same WorldCover 2021 grid.

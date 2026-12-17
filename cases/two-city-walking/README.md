@@ -1,5 +1,8 @@
 # School-to-library walking access in Helsinki and Amsterdam
 
+**How large is a block?** [Measure your polygon](blocks.md) with
+`block_shape_metrics` or use `walking_block_shapes` to explore the two street networks.
+
 **Planning a field count?** Use [`walking_count_sites`](pedestrian-counts.md)
 to find links shared by school routes. Use `walking_passage_summary` for
 separate interval counts from one measurement line. The example uses
