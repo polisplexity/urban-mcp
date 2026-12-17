@@ -1,0 +1,23 @@
+name: Historical shaking exposure native and MCP
+on:
+  push:
+    paths: ['urban_mcp_shaking/**', 'adapters/shaking/**', 'adapters/land_use/runtime.lock.txt', 'cases/shaking-exposure/**', 'tests/test_shaking.py', '.github/workflows/shaking-exposure.yml']
+  pull_request:
+    paths: ['urban_mcp_shaking/**', 'adapters/shaking/**', 'adapters/land_use/runtime.lock.txt', 'cases/shaking-exposure/**', 'tests/test_shaking.py', '.github/workflows/shaking-exposure.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shaking-exposure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify extracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_shaking.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/shaking-exposure
+        run: |
+          docker compose build exposure
+          docker compose run --rm --no-deps -T exposure test > "$RUNNER_TEMP/shaking-exposure.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/shaking-exposure.json"

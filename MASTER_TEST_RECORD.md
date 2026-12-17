@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which Metro stops overlap a selected historical shaking intensity? · 17 December 2026
+
+The [Valley of Mexico overlay](cases/shaking-exposure/README.md) matches 195 line-stop records from a 2026 SEMOVI resource with the USGS ShakeMap Atlas for 19 September 2017. At a descriptive MMI cutoff of 7, 18 matched or exceeded it, including 11 of 20 on line 12. The enclosing node range straddled that cutoff in 21 cases. All records were covered. Transfers count separately by line. This cannot establish damage, safety or event-day operations.
+
+Python 3.12.14 and MCP SDK 1.30.0 passed [31 stdio calls](cases/shaking-exposure/evidence/stdio.json) including eight expected errors and recovery. A separate local client checked all 7,735 nodes against the original XML, 195 stop identifiers and labels against the SEMOVI shapefile table and 21 cutoffs. An initial test expected no threshold crossing for two identical Tláhuac points at 7.4. The four original node values span 7.3 to 7.4, so the corrected assertion counts both. This is a computational check of the same sources. Engine qualification, calibration, host trials and independent review remain open.
+
 ## How much warmer was Merced than Pedregal at matched hours? · 17 December 2026
 
 The [REDMET case](cases/urban-temperature/README.md) reads 125,319 reported 2024 air temperatures in the Mexico City network. Only 23 of 28 columns have readings. Eight entire rows are absent. In May, MER averaged 3.19 °C above PED in 416 matched hours across 21 days. The observed 10th to 90th percentile range was 2.4 to 4.0 °C. The 55.91% coverage limits interpretation.

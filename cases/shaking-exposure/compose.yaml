@@ -1,0 +1,16 @@
+name: urban-mcp-shaking
+services:
+  exposure:
+    build:
+      context: ../..
+      dockerfile: adapters/shaking/Dockerfile
+    network_mode: none
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 64
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    stdin_open: true
