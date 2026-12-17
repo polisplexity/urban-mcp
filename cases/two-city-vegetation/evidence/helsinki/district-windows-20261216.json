@@ -1,0 +1,137 @@
+{
+  "source": {
+    "url": "https://api.hel.fi/servicemap/v2/administrative_division/?type=district&municipality=helsinki&geometry=true&page_size=100",
+    "source_crs": "EPSG:4326",
+    "source_pages": 1,
+    "source_districts": 34,
+    "response_sha256": "f0c9777956c16c577d39f718a629734c899dac5d64ca645a5d7fee1f20469de1",
+    "captured_at": "2026-11-10T16:45:58.445663+00:00",
+    "manifest_sha256": "e8516c9db08a78f584cc9156c261dd82581ffe3f23fa0dbf9e9fc00636a7da32",
+    "archive_url": "https://github.com/polisplexity/urban-mcp/releases/download/data-vegetation-20261110/helsinki-vegetation-20261110.zip",
+    "archive_sha256": "eaf5f9789667ede944e47d4476e23b98c18b88fc9b9f0f098b028238f8ee1796",
+    "credits": [
+      {
+        "license": "CC-BY-4.0",
+        "attribution": "City of Helsinki Service Map; City of Helsinki Urban Research and Statistics / Statistics Finland",
+        "terms": "https://www.hel.fi/palvelukarttaws/restpages/index_en.html"
+      }
+    ]
+  },
+  "windows": {
+    "center": {
+      "arguments": {
+        "city": "helsinki",
+        "crs": "EPSG:3067",
+        "bounds": [
+          383700,
+          6670600,
+          387700,
+          6673600
+        ],
+        "limit": 4
+      },
+      "offsets": [
+        0,
+        4
+      ],
+      "matched": 5,
+      "whole_districts": 0,
+      "covered_m2": 12000000.0,
+      "outside_districts_m2": 0,
+      "rows_sha256": "b44bf1e41fdcac4a121f21124a53eaa309adaa0027b5fb5af62cf91617f12f24",
+      "largest": {
+        "zone_id": "103",
+        "name": "Kampinmalmi",
+        "area_in_window_m2": 3961172.822,
+        "share_of_district": 0.52362669,
+        "whole_district": false,
+        "whole_district_population": 46874
+      }
+    },
+    "edge": {
+      "arguments": {
+        "city": "helsinki",
+        "crs": "EPSG:3067",
+        "bounds": [
+          373000,
+          6669000,
+          383000,
+          6679000
+        ],
+        "limit": 25
+      },
+      "offsets": [
+        0
+      ],
+      "matched": 7,
+      "whole_districts": 0,
+      "covered_m2": 26072102.424,
+      "outside_districts_m2": 73927897.576,
+      "rows_sha256": "4fee17c0bd9efdc1c1324be54228a332886a59855c313809cd160b8f6b62e96d",
+      "largest": {
+        "zone_id": "105",
+        "name": "Lauttasaari",
+        "area_in_window_m2": 9271446.507,
+        "share_of_district": 0.91288011,
+        "whole_district": false,
+        "whole_district_population": 25452
+      }
+    },
+    "full": {
+      "arguments": {
+        "city": "helsinki",
+        "crs": "EPSG:3067",
+        "bounds": [
+          375000,
+          6644000,
+          404000,
+          6687000
+        ],
+        "limit": 25
+      },
+      "offsets": [
+        0,
+        25
+      ],
+      "matched": 34,
+      "whole_districts": 34,
+      "covered_m2": 715034970.961,
+      "outside_districts_m2": 531965029.039,
+      "rows_sha256": "f5bc04a958453a2ea449f50c8505aec8759d2d2a5e7ee9f177d60eaea3d59b0d",
+      "largest": {
+        "zone_id": "603",
+        "name": "Laajasalo",
+        "area_in_window_m2": 347525306.522,
+        "share_of_district": 1.0,
+        "whole_district": true,
+        "whole_district_population": 24303
+      }
+    },
+    "outside": {
+      "arguments": {
+        "city": "helsinki",
+        "crs": "EPSG:3067",
+        "bounds": [
+          372000,
+          6669000,
+          373000,
+          6670000
+        ],
+        "limit": 25
+      },
+      "offsets": [
+        0
+      ],
+      "matched": 0,
+      "whole_districts": 0,
+      "covered_m2": 0.0,
+      "outside_districts_m2": 1000000.0,
+      "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "largest": null
+    }
+  },
+  "center_clip_comparison": {
+    "extra_round_trip_max_abs_change_m2": 1e-06,
+    "changed_over_0_01_m2": 0
+  }
+}

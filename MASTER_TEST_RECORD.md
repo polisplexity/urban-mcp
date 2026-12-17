@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which districts overlap a study window? · 16 December 2026
+
+[`query_district_window`](cases/two-city-vegetation/district-windows.md) found 29 districts in the central Amsterdam example and five in Helsinki. Both rectangles cover 12 km². The enclosing examples returned all 111 and 34 districts. Edge and exterior examples preserve uncovered area. No population is allocated to clipped polygons.
+
+The native and stdio suites passed 304 checks in Helsinki and 673 in Amsterdam across 23 tools. Twenty synthetic contracts and 69 upstream tests passed. An extra projection round trip changed 20 Amsterdam centre clips by more than 0.01 m², with a maximum of 0.605 m². Clipping the same input on both paths passed at the original tolerance. No agent or independent qualification claims changed.
+
 ## Which service categories have points? · 16 December 2026
 
 [`discover_service_data`](cases/helsinki-service-inventory/discovery.md) follows a Finnish open data catalogue entry to the locked Helsinki archive. Of 1,113 categories, 794 have direct registrations, 780 have usable points and 779 have district assignments. [Sixteen published counts](cases/helsinki-service-inventory/evidence/service-discovery-20261216.json) differ from direct membership. For Finnish-language pre-primary education the catalogue reports 465. The exact-ID inventory reproduces 260 registrations across all 34 districts. The publisher's counting rules remain unresolved.

@@ -1,5 +1,21 @@
 # Reviewed vegetation evidence
 
+The 16 December [district window comparison](../district-windows.md) records
+four requests in [Amsterdam](amsterdam/district-windows-20261216.json) and
+[Helsinki](helsinki/district-windows-20261216.json). Each receipt includes
+the source request, archive and response digests, page offsets, total area
+and the largest intersection. The workspace file
+`evidence/<city>/district-window-rows.json` contains the ordered rows.
+For each window the digest covers Python JSON with sorted keys, ASCII
+escaping, compact separators and no trailing newline. The full-window
+checks span all 145 districts. This is a native and protocol replay only.
+
+The [district replay](district-replay-20261216.json) pins this revision's
+Python sources and the previous patch receipt. The first repository check
+compared the historical source hashes directly with the new implementation.
+The two receipts now retain both revisions and verify that the patch CSV
+and JSON results stayed byte-identical in each city.
+
 Archived deterministic and host evidence is **v2**, acquired/tested 2026-11-10. All four host tasks launched from source commit `1f3a7b9f4fcb2b3ead1b22b5d4a96823dd430f34` with [agent-task-v2.md](../agent-task-v2.md). No numerical answers were supplied in the task. The source commit and exact task SHA are recorded at process launch. Later documentation/export/review commits are not new LLM experiments.
 
 The [December replay](patch-replay-20261216.json) adds one operation. See [patch counts and areas](../patches.md) for the two new CSV files and five example responses. The earlier host verdicts remain unchanged.
