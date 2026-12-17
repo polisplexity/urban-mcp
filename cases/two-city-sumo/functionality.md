@@ -4,10 +4,11 @@ The [third-city input check](../../docs/tasks/sumo-third-city.md) is a
 standalone maintenance command. It reads a proposed local asset tree and
 does not add an MCP operation or change the runtime city list.
 
-The profile advertises **13 tools**. The independent SDK suite exercises
-every tool, static resource, both resource templates and the prompt. The
-blind host task exercises all tool families and complete paged comparison
-data; it does not claim either host viewed returned PNG receipts.
+The profile advertises **14 tools**. The SDK suite exercises every tool,
+the static resource, both resource templates and the prompt. The original
+blind task covered 13 tools. Its host observations predate the
+[departure profile](departures.md) and do not establish that either host
+viewed a returned PNG.
 
 | Advertised operation | Original behavior retained / missing binding supplied | Verification |
 | --- | --- | --- |
@@ -22,6 +23,7 @@ data; it does not claim either host viewed returned PNG receipts.
 | `sumo_network_info` | Added network/target edge/lane/XY inspection | Original network loader, exact edge geometry and lane speed/permission checks |
 | `run_sumo_scenario` | Added fixed-seed preserved-input baseline and VSS works limit; independent owned native processes | Full native/MCP summaries and all-vehicle/cohort CSVs match; XML/state oracle includes censored/teleport cases |
 | `compare_sumo_runs` | Checks IDs, scheduled departures, completion counts, insertion times and teleport flags. Produces paired CSV, JSON and [Markdown](README.md#read-the-scenario-and-paired-reports) with explicit exclusions | Independent arrival differences, duration plus insertion delay, blank excluded metrics and strict 30 s flags |
+| `sumo_departure_profile` | Group the saved comparison by scheduled departure with explicit exclusions and signed time components | Native trip records, stdio, archived CSVs and synthetic interval boundaries |
 | `read_sumo_artifact` | Bounded CSV, JSON and report pages plus PNG receipts | Reconstructs both run reports, the paired report and the comparison CSV over stdio. Compares hashes and rejects unsafe paths |
 | `render_sumo_map` | Added source network/corridor and completion-state PNG | Native/MCP/host byte identity; separate human image review |
 

@@ -31,5 +31,7 @@ jobs:
         run: docker compose --profile sumo run --rm --entrypoint python sumo -m unittest urban_mcp_sumo.test_contracts -v
       - name: Isolated original-method audit, with synthetic native stubs
         run: docker compose --profile sumo run --rm --entrypoint python sumo-mcp /opt/urban-mcp/tools/audit_sumo_upstream.py --output /data/evidence/upstream-audit.json
-      - name: Native XML oracle and all thirteen MCP operations/resources/prompt
+      - name: Native XML oracle and all MCP operations, resources and prompt
         run: docker compose --profile sumo run --rm sumo test --city ${{ matrix.city }}
+      - name: Reconcile scheduled departure windows with the reviewed historical comparison
+        run: diff -u cases/two-city-sumo/evidence/${{ matrix.city }}/departures-20261216.json .urban-mcp/sumo/evidence/${{ matrix.city }}/departures.json

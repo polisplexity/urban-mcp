@@ -19,13 +19,13 @@ from pydantic import AnyUrl
 import sumolib
 import traci
 
-from . import data, engine
+from . import data, departures, engine
 from .compat import install_traci_stderr
 
 TOOLS = {"get_sumo_info", "control_simulation", "query_simulation_state", "run_analysis",
          "sumo_status", "harvest_sumo_data", "read_sumo_source", "prepare_sumo_case",
          "sumo_network_info", "run_sumo_scenario", "compare_sumo_runs",
-         "read_sumo_artifact", "render_sumo_map"}
+         "read_sumo_artifact", "render_sumo_map", "sumo_departure_profile"}
 
 
 def payload(result):
@@ -159,7 +159,7 @@ async def run(city):
             async with ClientSession(read,write) as session:
                 await session.initialize()
                 listed=await session.list_tools()
-                check("exact scoped thirteen-tool discovery", {t.name for t in listed.tools}==TOOLS)
+                check("exact scoped tool discovery", {t.name for t in listed.tools}==TOOLS)
                 async def call(name,arguments=None,error=False):
                     budget = evidence["scenario_call_budget_s"] if name == "run_sumo_scenario" else 420
                     result=await session.call_tool(name,arguments or {},read_timeout_seconds=__import__("datetime").timedelta(seconds=budget))
@@ -238,6 +238,26 @@ async def run(city):
                             check(scenario+": native/MCP "+name+" byte identical",data.sha(data.root()/"results"/city/result["run_id"]/name)==data.sha(data.root()/"results"/city/native[len(mcp_runs)-1]["run_id"]/name))
                     compared=await call("compare_sumo_runs",{"city":city,"baseline_id":mcp_runs[0]["run_id"],"scenario_id":mcp_runs[1]["run_id"]})
                     check("complete native/MCP comparison identical",semantic(compared)==semantic(comparison))
+                    args = {"city": city, "baseline_id": mcp_runs[0]["run_id"], "scenario_id": mcp_runs[1]["run_id"]}
+                    profile = await call("sumo_departure_profile", args)
+                    direct = departures.profile(city, native[0]["run_id"], native[1]["run_id"])
+                    check("native and MCP departure profiles agree", semantic(profile) == semantic(direct))
+                    for window in profile["windows"]:
+                        keys = [k for k, r in pairs[0].items()
+                                if window["from_s"] <= float(r["scheduled_depart"]) < window["until_s"]]
+                        changes = [expected[k] for k in keys if k in expected]
+                        missing = sum(any(c[k]["state"] != "arrived" for c in pairs) for k in keys)
+                        check(f"scheduled window {window['from_s']} agrees with native trip records",
+                              window["scheduled"] == len(keys) and window["eligible"] == len(changes)
+                              and window["excluded_incomplete"] == missing
+                              and window["excluded_completed_with_teleport"] == len(keys) - missing - len(changes)
+                              and window["increased_over_30s"] == sum(v > 30 for v in changes)
+                              and window["decreased_over_30s"] == sum(v < -30 for v in changes)
+                              and (math.isclose(window["mean_elapsed_delta_s"], sum(changes)/len(changes), abs_tol=1e-6)
+                                   if changes else window["mean_elapsed_delta_s"] is None))
+                    await call("sumo_departure_profile", {**args, "interval_minutes": 0}, error=True)
+                    await call("sumo_departure_profile", {**args, "baseline_id": args["scenario_id"]}, error=True)
+                    data.dump(out / "departures.json", semantic(profile))
                     await pages("read_sumo_artifact", {"city":city,"run_id":mcp_runs[1]["run_id"],"name":"comparison.md"},
                                 data.root()/"results"/city/native[1]["run_id"]/"comparison.md")
                     await pages("read_sumo_artifact",{"city":city,"run_id":mcp_runs[1]["run_id"],"name":"comparison.csv"},data.root()/"results"/city/mcp_runs[1]["run_id"]/"comparison.csv")
@@ -255,7 +275,7 @@ async def run(city):
         except OSError: pass
     check("MCP EOF reaps owned native inspection process",not live,live)
     evidence["tools_exercised"]=sorted(set(evidence["tools_exercised"]))
-    check("quick protocol subset executed" if quick else "all thirteen advertised tool families executed",set(evidence["tools_exercised"])==(TOOLS-{"run_sumo_scenario","compare_sumo_runs","read_sumo_artifact","render_sumo_map"} if quick else TOOLS))
+    check("quick protocol subset executed" if quick else "all advertised tool families executed",set(evidence["tools_exercised"])==(TOOLS-{"run_sumo_scenario","compare_sumo_runs","read_sumo_artifact","render_sumo_map","sumo_departure_profile"} if quick else TOOLS))
     evidence["passed"]=not evidence["failures"]
     data.dump(out/(prefix+".json"),evidence)
     data.dump(out/"latest.json",evidence)
