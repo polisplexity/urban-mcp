@@ -32,6 +32,10 @@ The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pu
 
 The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG map and a KML layer from the same district observations in Amsterdam and Helsinki. Look up a zone at a point or compare mapped vegetation and the tree class for 2021. Extrusion height represents a percentage of land pixels.
 
+## Compare queue choices at two counters
+
+The [Mesa experiment](cases/queue-choice/README.md) compares random line choice, joining the shorter line and sharing a single line. Supply quarter-hour arrival counts or try a profile based on Hamburg bicycle detections. Change service time and arrival timing, inspect waits by quarter or compare 20 seeds. All queue behavior is hypothetical.
+
 ## Check sensor timing before using a peak count
 
 The [sensor coverage server](cases/sensor-coverage/README.md) compares bicycle detections with result timestamps for a week in Hamburg. Inspect each quarter hour, find the busiest rolling window or audit a short count series from your own sensor. Missing observations remain distinct from recorded zeros.

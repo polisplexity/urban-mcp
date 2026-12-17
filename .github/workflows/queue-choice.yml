@@ -1,0 +1,23 @@
+name: Mesa queue choice native and MCP
+on:
+  push:
+    paths: ['urban_mcp_queue/**', 'urban_mcp_sensor/**', 'cases/sensor-coverage/observations.csv', 'cases/sensor-coverage/ATTRIBUTION.md', 'adapters/queue_choice/**', 'adapters/land_use/runtime.lock.txt', 'cases/queue-choice/**', 'tests/test_queue_choice.py', '.github/workflows/queue-choice.yml']
+  pull_request:
+    paths: ['urban_mcp_queue/**', 'urban_mcp_sensor/**', 'cases/sensor-coverage/observations.csv', 'cases/sensor-coverage/ATTRIBUTION.md', 'adapters/queue_choice/**', 'adapters/land_use/runtime.lock.txt', 'cases/queue-choice/**', 'tests/test_queue_choice.py', '.github/workflows/queue-choice.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  queue-choice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify extracts and arithmetic offline
+        run: python3 -m unittest discover -s tests -p test_queue_choice.py -v
+      - name: Verify the isolated server against the recorded stdio response
+        working-directory: cases/queue-choice
+        run: |
+          docker compose build queues
+          docker compose run --rm --no-deps -T queues test > "$RUNNER_TEMP/queue-choice.json"
+          diff -u evidence/stdio.json "$RUNNER_TEMP/queue-choice.json"

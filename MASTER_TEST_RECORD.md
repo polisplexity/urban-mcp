@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## How does line choice change simulated waits? · 17 December 2026
+
+The [two-counter experiment](cases/queue-choice/README.md) uses a morning profile of 264 Hamburg bicycle detections as hypothetical visits. With 60-second service and spread arrivals, mean waits over 20 paired seeds were 202.554 seconds for random choice and 88.369 for shorter-line choice. A deterministic shared line gave 85.205 seconds. Changing the within-quarter arrival assumption changes the result substantially.
+
+Python 3.12.14, Mesa 3.3.1 and MCP SDK 1.30.0 reproduced [45 calls](cases/queue-choice/evidence/stdio.json) including ten expected errors and recovery. A separate client verified 3,300 rule runs against a workload calculation across 264 calls. The source measures passages only. No queue, behavior, host-agent outcome, calibration or independent validation was observed.
+
 ## How much does result timing change a bicycle peak? · 17 December 2026
 
 The [Hamburg case](cases/sensor-coverage/README.md) binds a municipal SensorThings 1.1 stream to 672 quarter hours from 7 to 13 December 2026. The full series has 3,793 detections. Only 155 results met a test budget of 15 minutes after interval end. The maximum rolling hour changed from 122 to 62 detections when all four results had to meet the budget. Result timestamps cannot establish first availability.
