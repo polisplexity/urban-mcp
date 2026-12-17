@@ -1,12 +1,12 @@
 # Declared operation coverage
 
-The profile advertises **27 tools: 18 reused function families and nine additions**.
+The profile advertises **28 tools** with 18 reused function families and ten additions.
 All native/stdio tools, eight resource families and the prompt are exercised in
 both city suites. Host operation, page/query/JSON and prose verdicts remain
 separate in [the evidence index](evidence/agents.json). This table is a bounded
 tested contract, not admission of every SWMM feature or every parameter choice.
 
-The full Hermes runs cover every tool family but omit live subcatchment
+The full Hermes runs cover the original 27 tool families but omit live subcatchment
 `runoff`. Separate narrowly scoped runs validate live rainfall/runoff values
 against direct PySWMM in both cities; see [the supplement](evidence/live-observations.json).
 This does not turn the original full-task verdicts into passes.
@@ -30,6 +30,7 @@ This does not turn the original full-task verdicts into passes.
 | inspect_swmm_case | Added | Scope, original IDs/units, transformations, exact paths and quality URI |
 | run_swmm_scenario | Added binding around original batch | Full 72-hour run, native warnings/continuity, every node/outfall row, immutable original run ID and exact resource URIs |
 | compare_swmm_runs | Added | Full paired node IDs, listed zeros and inclusive ≥10 m³ transitions. Checks city, scenario, run, source, SI/CMS units, pre-close balances, table hashes, counts and summed node volumes before comparison. |
+| swmm_overflow_screen | Added | [Read-only threshold sensitivity](overflow.md) on the paired tables. Keeps every listed node, duration and peak, including rows with rounded zero volume. |
 | read_swmm_artifact | Added | Full node/outfall/comparison CSV/JSON paging with original byte hashes; ≤12,000 characters per page |
 | read_swmm_resource | Added bridge | Seven original resource families plus municipal quality, bounded pages, exact URI/expected-error guidance |
 

@@ -58,7 +58,11 @@ damage or population exposure is inferred. Each [map receipt](evidence/odense/ma
 binds the original input and CSV/quality hashes; [Utrecht receipt](evidence/utrecht/map-receipt.json).
 Model data remain CC BY 4.0 with publisher attribution.
 
-## What the tests demonstrate
+## What the November tests demonstrate
+
+The [December overflow screen](overflow.md) adds threshold sensitivity
+and a comparison of listed rows. The counts below describe the original
+experiment and host observations.
 
 Both city suites pass **176 / 160** checks across the original EPA CLI oracle,
 complete report-derived node/outfall CSVs and actual SDK/stdio MCP calls. All

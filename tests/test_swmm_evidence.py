@@ -53,9 +53,16 @@ class SwmmEvidence(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(prompt.encode()).hexdigest(),process['submitted_prompt_sha256'])
 
     def test_current_swmm_source_and_replay_match_both_historical_networks(self):
-        replay=load(CASE/'evidence/local-replay-20261216.json')
+        previous=CASE/'evidence/local-replay-20261216.json'
+        self.assertEqual(sha(previous),'5532a9b776e99ab1b5ead3adf2f8d4cdef8594688609aa397f79a0f44028e7b3')
+        original=load(previous)
+        replay=load(CASE/'evidence/overflow-replay-20261216.json')
         current={p.name:sha(p) for p in (ROOT/'urban_mcp_swmm').glob('*.py')}
         self.assertEqual(replay['source_sha256'],current)
+        self.assertEqual(original['source_sha256']['engine.py'],current['engine.py'])
+        for k in ('recipe_sha256','max_workers','new_host_runs','independent_review','epa_cli_sha256',
+                  'synthetic_contracts','unchanged_original_tests','isolated_original_method_checks'):
+            self.assertEqual(replay[k],original[k])
         self.assertEqual(replay['recipe_sha256'],sha(CASE/'recipe.json'))
         self.assertEqual(replay['max_workers'],2)
         self.assertIs(replay['new_host_runs'],False)
@@ -64,19 +71,24 @@ class SwmmEvidence(unittest.TestCase):
         for city,count in [('odense',181),('utrecht',165)]:
             folder=CASE/'evidence'/city
             run=replay['cities'][city]
-            self.assertEqual(run['checks_passed'],count)
+            earlier=original['cities'][city]
+            self.assertEqual(earlier['checks_passed'],count)
+            self.assertEqual(run['checks_passed'],count+14)
+            self.assertEqual(run['overflow_screen_sha256'],sha(folder/'overflow-20261216.json'))
             self.assertEqual(run['implementation_sha256'],current['engine.py'])
             self.assertEqual(run['input_manifest_sha256'],lock[city]['manifest_sha256'])
             old=load(folder/'native-mcp.json')
             tools={c['tool'] for c in old['calls'] if not c['is_error']}
             self.assertEqual(len(tools),27)
-            self.assertEqual(run['tools_exercised'],sorted(tools))
+            self.assertEqual(earlier['tools_exercised'],sorted(tools))
+            self.assertEqual(run['tools_exercised'],sorted(tools | {'swmm_overflow_screen'}))
             files=['rainfall.csv','comparison.csv']
             for scenario in ['baseline','capacity75']:
                 files.extend(scenario+'-'+name for name in ['nodes.csv','outfalls.csv'])
                 summary=load(folder/(scenario+'-summary.json'))
                 self.assertEqual(run['native_output_sha256'][scenario],summary['output_sha256'])
             self.assertEqual(run['matching_csv_sha256'],{name:sha(folder/name) for name in files})
+            self.assertEqual(run['matching_csv_sha256'],earlier['matching_csv_sha256'])
             for key in ['product_qualified','calibration_revalidated','forecast_admitted']:
                 self.assertIs(run[key],False)
 

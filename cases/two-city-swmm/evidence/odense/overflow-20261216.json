@@ -1,0 +1,292 @@
+{
+  "city": "odense",
+  "wet_day": "2018-08-12",
+  "forcing_mm_72h": 31.0,
+  "conduit_id": "G75F65Y_G75S541_l1",
+  "allow_ponding": "YES",
+  "baseline": {
+    "listed_nodes": 17,
+    "listed_zero_m3": 12,
+    "reported_node_sum_m3": 245.0,
+    "system_flooding_loss_m3": 245.0,
+    "routing_error_percent": 0.322,
+    "runoff_error_percent": -0.003,
+    "warnings": 15,
+    "nodes_sha256": "882c4db636ccbd6c5dfa357a6db338b40b7b7122bac4b9b1e59d6f4c4ee79316"
+  },
+  "capacity75": {
+    "listed_nodes": 14,
+    "listed_zero_m3": 9,
+    "reported_node_sum_m3": 245.0,
+    "system_flooding_loss_m3": 245.0,
+    "routing_error_percent": 0.323,
+    "runoff_error_percent": -0.003,
+    "warnings": 15,
+    "nodes_sha256": "8db10fb3559c2f1992849208409638347a081e3936d40abcecd253008856d05c"
+  },
+  "nodes": 1020,
+  "threshold_m3": 10,
+  "listed": {
+    "both": 14,
+    "baseline_only": 3,
+    "capacity75_only": 0,
+    "neither": 1003
+  },
+  "at_or_above": {
+    "both": 2,
+    "baseline_only": 0,
+    "capacity75_only": 0,
+    "neither": 1018
+  },
+  "rows": [
+    {
+      "node_id": "G70F100",
+      "listed": "both",
+      "at_or_above": "both",
+      "baseline": {
+        "volume_m3": 220,
+        "hours": 3.2,
+        "peak_m3_s": 0.068
+      },
+      "capacity75": {
+        "volume_m3": 220,
+        "hours": 3.2,
+        "peak_m3_s": 0.069
+      }
+    },
+    {
+      "node_id": "G70F030",
+      "listed": "both",
+      "at_or_above": "both",
+      "baseline": {
+        "volume_m3": 22,
+        "hours": 1.24,
+        "peak_m3_s": 0.015
+      },
+      "capacity75": {
+        "volume_m3": 22,
+        "hours": 1.23,
+        "peak_m3_s": 0.02
+      }
+    },
+    {
+      "node_id": "G70S030",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 1,
+        "hours": 0.16,
+        "peak_m3_s": 0.006
+      },
+      "capacity75": {
+        "volume_m3": 1,
+        "hours": 0.16,
+        "peak_m3_s": 0.012
+      }
+    },
+    {
+      "node_id": "G71F010",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 1,
+        "hours": 0.09,
+        "peak_m3_s": 0.03
+      },
+      "capacity75": {
+        "volume_m3": 1,
+        "hours": 0.09,
+        "peak_m3_s": 0.02
+      }
+    },
+    {
+      "node_id": "G71F020",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 1,
+        "hours": 0.06,
+        "peak_m3_s": 0.011
+      },
+      "capacity75": {
+        "volume_m3": 1,
+        "hours": 0.06,
+        "peak_m3_s": 0.036
+      }
+    },
+    {
+      "node_id": "G60F060",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.019
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.01
+      }
+    },
+    {
+      "node_id": "G60F070",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.037
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.059
+      }
+    },
+    {
+      "node_id": "G60F090",
+      "listed": "baseline_only",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.039
+      },
+      "capacity75": null
+    },
+    {
+      "node_id": "G60F130",
+      "listed": "baseline_only",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.001
+      },
+      "capacity75": null
+    },
+    {
+      "node_id": "G70F040",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.034
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.034
+      }
+    },
+    {
+      "node_id": "G70F060",
+      "listed": "baseline_only",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.033
+      },
+      "capacity75": null
+    },
+    {
+      "node_id": "G70F070",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.013
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.036
+      }
+    },
+    {
+      "node_id": "G70S010",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.013
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.012
+      }
+    },
+    {
+      "node_id": "G70S020",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.012
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.014
+      }
+    },
+    {
+      "node_id": "G70S040",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.02,
+        "peak_m3_s": 0.007
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.02,
+        "peak_m3_s": 0.008
+      }
+    },
+    {
+      "node_id": "G71F030",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.03,
+        "peak_m3_s": 0.033
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.02,
+        "peak_m3_s": 0.029
+      }
+    },
+    {
+      "node_id": "G71F040",
+      "listed": "both",
+      "at_or_above": "neither",
+      "baseline": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.022
+      },
+      "capacity75": {
+        "volume_m3": 0,
+        "hours": 0.01,
+        "peak_m3_s": 0.025
+      }
+    }
+  ],
+  "reference_threshold_m3": 10,
+  "resolution_m3": 1,
+  "forecast_admitted": false,
+  "calibration_revalidated": false,
+  "product_qualified": false,
+  "limits": "Historical model and regional hourly rain. Null means unlisted. Listed zero is rounded. Thresholds use displayed volumes. Capacity75 means 75% diameter. No surface extent, depth, damage or current condition can be inferred."
+}

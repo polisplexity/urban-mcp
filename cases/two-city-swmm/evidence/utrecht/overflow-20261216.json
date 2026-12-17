@@ -1,0 +1,48 @@
+{
+  "city": "utrecht",
+  "wet_day": "2018-08-25",
+  "forcing_mm_72h": 23.025,
+  "conduit_id": "c_906791",
+  "allow_ponding": "NO",
+  "baseline": {
+    "listed_nodes": 0,
+    "listed_zero_m3": 0,
+    "reported_node_sum_m3": 0.0,
+    "system_flooding_loss_m3": 0.0,
+    "routing_error_percent": -0.134,
+    "runoff_error_percent": -0.098,
+    "warnings": 16,
+    "nodes_sha256": "d04f3b22bfb6c774eedd8bf990ff537168b90a581bf2c1055fc0287fc096fef3"
+  },
+  "capacity75": {
+    "listed_nodes": 0,
+    "listed_zero_m3": 0,
+    "reported_node_sum_m3": 0.0,
+    "system_flooding_loss_m3": 0.0,
+    "routing_error_percent": -0.134,
+    "runoff_error_percent": -0.098,
+    "warnings": 16,
+    "nodes_sha256": "d04f3b22bfb6c774eedd8bf990ff537168b90a581bf2c1055fc0287fc096fef3"
+  },
+  "nodes": 311,
+  "threshold_m3": 10,
+  "listed": {
+    "both": 0,
+    "baseline_only": 0,
+    "capacity75_only": 0,
+    "neither": 311
+  },
+  "at_or_above": {
+    "both": 0,
+    "baseline_only": 0,
+    "capacity75_only": 0,
+    "neither": 311
+  },
+  "rows": [],
+  "reference_threshold_m3": 10,
+  "resolution_m3": 1,
+  "forecast_admitted": false,
+  "calibration_revalidated": false,
+  "product_qualified": false,
+  "limits": "Historical model and regional hourly rain. Null means unlisted. Listed zero is rounded. Thresholds use displayed volumes. Capacity75 means 75% diameter. No surface extent, depth, damage or current condition can be inferred."
+}

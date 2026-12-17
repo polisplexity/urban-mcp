@@ -6,14 +6,14 @@ import inspect
 import functools
 import typing
 from typing import Annotated,Literal
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 from pyswmm_mcp import server as upstream
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pyswmm_mcp.errors import PyswmmMcpError
 from pyswmm_mcp.output_catalog import OUTPUT_ATTRIBUTES
-from . import data,engine
+from . import data,engine,overflow
 
 mcp=MCPServer('urban_mcp_swmm',instructions='Start with swmm_status; harvest a named snapshot and prepare the city. Use baseline/capacity75 municipal runs for the 72-hour comparison, and the explicitly separate five-minute inspection model for interactive/control/hotstart tests. All IDs, paths, units and times must come from returned data. Original simulation_run performs a batch without municipal comparison binding; run_swmm_scenario adds that binding. Read complete comparison CSV pages until next_offset is null. Report network warnings/continuity, hourly regional rain, historic assets and all false admission flags. No field forecast or city-wide flood extent is admitted. Cleanup retention is disabled. Output inspection and interactive creation return counts/samples rather than unbounded ID arrays; retrieve all IDs using model_list_objects. Read resource families with read_swmm_resource. Interleave status between intentional failures for hosts with a failure circuit breaker.')
 
@@ -153,6 +153,14 @@ def run_swmm_scenario(city:str,scenario:str)->dict:
 def compare_swmm_runs(city:str,baseline_run_id:str,scenario_run_id:str)->dict:
     """Compare every original node, ≥10 m³ reported overflow threshold and newly crossing IDs in complete comparison.csv. Preserve zero/rounded values, ponding and continuity limits."""
     return engine.compare(city,baseline_run_id,scenario_run_id)
+
+
+@mcp.tool()
+def swmm_overflow_screen(city:str,baseline_run_id:str,scenario_run_id:str,threshold_m3:StrictInt=10)->dict:
+    """Review all nodes listed in either flooding report after baseline and capacity75 municipal runs.
+    Compare displayed volumes at a positive whole-m³ threshold, durations and peak rates. Null means
+    unlisted. Read-only sensitivity check. Does not change the 10 m³ study or estimate surface extent."""
+    return overflow.review(city,baseline_run_id,scenario_run_id,threshold_m3)
 
 
 @mcp.tool()
