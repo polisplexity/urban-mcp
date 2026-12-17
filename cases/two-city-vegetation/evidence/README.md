@@ -1,6 +1,8 @@
 # Reviewed vegetation evidence
 
-Current deterministic and host evidence is **v2**, acquired/tested 2026-11-10. All four host tasks launched from source commit `1f3a7b9f4fcb2b3ead1b22b5d4a96823dd430f34` with [agent-task-v2.md](../agent-task-v2.md). No numerical answers were supplied in the task. The source commit and exact task SHA are recorded at process launch. Later documentation/export/review commits are not new LLM experiments.
+Archived deterministic and host evidence is **v2**, acquired/tested 2026-11-10. All four host tasks launched from source commit `1f3a7b9f4fcb2b3ead1b22b5d4a96823dd430f34` with [agent-task-v2.md](../agent-task-v2.md). No numerical answers were supplied in the task. The source commit and exact task SHA are recorded at process launch. Later documentation/export/review commits are not new LLM experiments.
+
+The [December replay](patch-replay-20261216.json) adds one operation. See [patch counts and areas](../patches.md) for the two new CSV files and five example responses. The earlier host verdicts remain unchanged.
 
 ## Dossier
 

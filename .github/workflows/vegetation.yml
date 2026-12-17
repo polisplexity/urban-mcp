@@ -31,5 +31,10 @@ jobs:
         run: docker compose --profile vegetation run --rm --entrypoint python vegetation /opt/urban-mcp/tools/audit_vegetation_upstream.py --output /data/evidence/upstream-audit.json
       - name: Native per-zone oracle and all original/municipal MCP operations
         run: docker compose --profile vegetation run --rm vegetation test --city ${{ matrix.city }}
+      - name: Verify every zone and both pixel adjacency rules
+        run: |
+          for format in csv json; do
+            diff -u "cases/two-city-vegetation/evidence/${{ matrix.city }}/patches-20261216.$format" ".urban-mcp/vegetation/evidence/${{ matrix.city }}/patches.$format"
+          done
       - name: Original GDAL MCP regressions in the expected empty-workspace environment
         run: docker compose --profile vegetation run --rm --entrypoint env vegetation -u GDAL_MCP_WORKSPACES python -m pytest /opt/gdal-mcp/test -q -o cache_dir=/tmp/pytest-cache

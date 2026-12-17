@@ -1,0 +1,98 @@
+"""Reconcile the patch profiles with the earlier class and population evidence."""
+import csv
+import hashlib
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CASE = ROOT / "cases/two-city-vegetation"
+EVIDENCE = CASE / "evidence"
+RULES = ("edge", "edge_or_corner")
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def keyed(path):
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    by_id = {row["zone_id"]: row for row in rows}
+    if len(rows) != len(by_id):
+        raise ValueError("Duplicate zone ID")
+    return by_id
+
+
+class PatchEvidence(unittest.TestCase):
+    def test_separate_protocol_record_and_preserved_host_scope(self):
+        replay = read(EVIDENCE / "patch-replay-20261216.json")
+        self.assertEqual(replay["source_sha256"],
+                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        self.assertEqual(replay["recipe_sha256"], digest(CASE / "recipe.json"))
+        self.assertFalse(replay["new_host_runs"])
+        self.assertFalse(replay["independent_review"])
+        for city, checks in [("helsinki", 270), ("amsterdam", 621)]:
+            folder = EVIDENCE / city
+            report = replay["cities"][city]
+            self.assertEqual(report["checks_passed"], checks)
+            old = set(read(folder / "mcp.json")["tools_exercised"])
+            self.assertEqual(report["tools_exercised"], sorted(old | {"vegetation_patch_profile"}))
+            self.assertEqual(report["input_manifest_sha256"], read(CASE / "snapshot.lock.json")[city]["manifest_sha256"])
+            self.assertEqual(report["patches_csv_sha256"], digest(folder / "patches-20261216.csv"))
+            self.assertEqual(report["examples_sha256"], digest(folder / "patches-20261216.json"))
+
+    def test_all_zones_have_unchanged_coverage_and_consistent_patch_areas(self):
+        for city, count, increased in [("helsinki", 34, 33), ("amsterdam", 111, 87)]:
+            folder = EVIDENCE / city
+            rows = keyed(folder / "patches-20261216.csv")
+            old = keyed(folder / "baseline.csv")
+            self.assertEqual(rows.keys(), old.keys())
+            self.assertEqual(len(rows), count)
+            larger = 0
+            for key, row in rows.items():
+                for name in row.keys() & old[key].keys():
+                    self.assertEqual(row[name], old[key][name])
+                self.assertGreater(int(row["edge_patches"]), int(row["edge_or_corner_patches"]))
+                self.assertLessEqual(int(row["edge_largest_pixels"]), int(row["edge_or_corner_largest_pixels"]))
+                larger += int(row["edge_largest_pixels"]) < int(row["edge_or_corner_largest_pixels"])
+                for rule in RULES:
+                    largest = int(row[rule + "_largest_pixels"])
+                    veg = int(row["vegetation_pixels"])
+                    land = int(row["valid_land_pixels"])
+                    self.assertLessEqual(largest + int(row[rule + "_patches"]) - 1, veg)
+                    self.assertEqual(float(row[rule + "_largest_ha"]), largest / 100)
+                    self.assertEqual(float(row[rule + "_largest_share_of_valid_land"]), largest / land)
+                    self.assertEqual(float(row[rule + "_largest_share_of_vegetation"]), largest / veg)
+            self.assertEqual(larger, increased)
+            summary = read(EVIDENCE / "patch-replay-20261216.json")["cities"][city]
+            self.assertEqual(summary["larger_maximum_with_corner_contact"], larger)
+            self.assertEqual(summary["fewer_patches_with_corner_contact"], count)
+
+    def test_examples_preserve_dates_credits_and_unknown_population(self):
+        replay = read(EVIDENCE / "patch-replay-20261216.json")
+        for city in ("helsinki", "amsterdam"):
+            folder = EVIDENCE / city
+            old = keyed(folder / "baseline.csv")
+            rows = keyed(folder / "patches-20261216.csv")
+            for profile in read(folder / "patches-20261216.json"):
+                key = profile["zone_id"]
+                expected = old[key]["population"]
+                self.assertEqual(profile["population"], int(expected) if expected else None)
+                self.assertEqual(profile["landcover_year"], 2021)
+                self.assertEqual(profile["population_date"], read(CASE / "recipe.json")["cities"][city]["population_date"])
+                self.assertEqual(profile["patch_method_sha256"], replay["source_sha256"]["patches.py"])
+                self.assertIn("ESA WorldCover", profile["attribution"][0])
+                for rule in RULES:
+                    for metric, value in profile[rule].items():
+                        self.assertEqual(rows[key][rule + "_" + metric], str(value))
+        water = read(EVIDENCE / "amsterdam/patches-20261216.json")[0]
+        self.assertEqual(water["zone_id"], "WK036399")
+        self.assertIsNone(water["population"])
+        self.assertTrue(water["water_zone"])
+        self.assertEqual(water["valid_land_pixels"], 16297)
+        self.assertEqual(water["vegetation_share_of_valid_land"], 4247 / 16297)

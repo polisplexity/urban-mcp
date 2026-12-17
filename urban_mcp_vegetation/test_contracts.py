@@ -12,10 +12,42 @@ from unittest.mock import patch
 import warnings
 import zipfile
 
-from . import data, engine
+import numpy as np
+
+from . import data, engine, patches
 
 
 class VegetationContracts(unittest.TestCase):
+    def test_diagonal_adjacency_changes_patches_without_changing_land_share(self):
+        pixels = np.array([[10, 80, 0], [50, 40, 50], [0, 80, 30]], dtype="uint8")
+        result = patches.measure(pixels, np.ones_like(pixels, dtype=bool))
+        self.assertEqual((result["water_pixels"], result["nodata_pixels"]), (2, 2))
+        self.assertEqual(result["vegetation_share_of_valid_land"], 3/5)
+        self.assertEqual(result["edge"]["patches"], 3)
+        self.assertEqual(result["edge_or_corner"]["largest_pixels"], 3)
+        self.assertEqual(result["edge_or_corner"]["largest_share_of_vegetation"], 1)
+
+    def test_patch_holes_zone_edges_and_one_hectare_equality(self):
+        pixels = np.full((10, 11), 10, dtype="uint8")
+        inside = np.ones_like(pixels, dtype=bool)
+        inside[:, -1] = False
+        self.assertEqual(patches.measure(pixels, inside)["edge"]["patches_at_least_one_ha"], 1)
+        pixels[3, 2] = 80
+        result = patches.measure(pixels, inside)
+        self.assertEqual(result["edge"]["largest_ha"], .99)
+        self.assertEqual(result["edge"]["patches_at_least_one_ha"], 0)
+        inside[:, 4] = False
+        self.assertEqual(patches.measure(pixels, inside)["edge_or_corner"]["patches"], 2)
+
+    def test_no_land_is_unknown_but_valid_bare_land_has_zero_patches(self):
+        for code in (80, 0, 60):
+            pixels = np.full((2, 2), code, dtype="uint8")
+            result = patches.measure(pixels, np.ones_like(pixels, dtype=bool))
+            for rule in ("edge", "edge_or_corner"):
+                self.assertIsNone(result[rule]["largest_share_of_vegetation"])
+                self.assertEqual(result[rule]["patches"], 0 if code == 60 else None)
+                self.assertEqual(result[rule]["largest_share_of_valid_land"], 0 if code == 60 else None)
+
     def test_water_does_not_dilute_the_land_denominator(self):
         result = engine.counts_to_metrics({10: 2, 50: 2, 80: 6, 0: 2}, [10, 20, 30, 40, 90, 95, 100])
         self.assertEqual(result["vegetation_share_of_valid_land"], .5)

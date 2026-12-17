@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## How much vegetation is in one connected patch? · 16 December 2026
+
+[`vegetation_patch_profile`](cases/two-city-vegetation/patches.md) groups the same mapped cells using shared edges alone or shared edges and corners. In Mellunkylä, the largest patch accounts for 51.02% or 92.65% of mapped vegetation respectively. The land share stays at 61.89%. Among the [34 Helsinki zones](cases/two-city-vegetation/evidence/helsinki/patches-20261216.csv) and [111 Amsterdam zones](cases/two-city-vegetation/evidence/amsterdam/patches-20261216.csv), 120 have a larger maximum patch when diagonal contact counts. No extra land or vegetation was added.
+
+The [offline replay](cases/two-city-vegetation/evidence/patch-replay-20261216.json) used Rasterio 1.4.3 with GDAL 3.9.3, GeoPandas 1.1.1, Shapely 2.1.2, FastMCP 2.12.3 and MCP SDK 1.14.0. The [suite](urban_mcp_vegetation/checks.py) exercised 22 tools, resources and prompts in each city. It compared the service with a separate traversal of the cells inside each original polygon. Helsinki passed 270 checks and Amsterdam passed 621. Both retained the earlier baseline and sensitivity CSVs. All 17 synthetic contracts and 69 upstream regressions passed. Unknown IDs were rejected. Water, missing data, all-bare and diagonal cases are tested separately.
+
+These results describe WorldCover 2021 within fixed boundaries. They cannot establish habitat connectivity or assign 2025 residents to patches. The previous host verdicts, including failed prose reviews, remain tied to the earlier 21 tools. There is no new agent evaluation, field validation or independent third-city review.
+
 ## Overflow at individual sewer nodes · 16 December 2026
 
 [`swmm_overflow_screen`](cases/two-city-swmm/overflow.md) shows where an unchanged system total can hide differences in the two flooding reports. At [Odense](cases/two-city-swmm/evidence/odense/overflow-20261216.json) node `G70F030`, reported volume stays at 22 m³ and the peak rises from 15 to 20 L/s. Three rounded-zero listings disappear. [Utrecht](cases/two-city-swmm/evidence/utrecht/overflow-20261216.json) retains all 311 nodes in the denominator and has no listed rows. Neither model has a new crossing at 10 m³.
