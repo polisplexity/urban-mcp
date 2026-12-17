@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## How much does result timing change a bicycle peak? · 17 December 2026
+
+The [Hamburg case](cases/sensor-coverage/README.md) binds a municipal SensorThings 1.1 stream to 672 quarter hours from 7 to 13 December 2026. The full series has 3,793 detections. Only 155 results met a test budget of 15 minutes after interval end. The maximum rolling hour changed from 122 to 62 detections when all four results had to meet the budget. Result timestamps cannot establish first availability.
+
+Python 3.12.14 and MCP SDK 1.30.0 reproduced [88 calls](cases/sensor-coverage/evidence/stdio.json) including 12 expected errors and recovery. A separate local caller checked 14,112 interval classifications and 58,894 candidate windows against the API page. The observation and result clocks remain separate. No agent verdict, operational uptime, calibration or independent validation follows.
+
 ## Which Madrid stations recorded a change at night? · 17 December 2026
 
 The [noise case](cases/environmental-noise/README.md) covers 744 monthly records from Madrid in 2024 and 2025. The October comparison retained 30 of 31 station codes. RF-01 rose from 62.6 to 71.3 dB for Ln. RF-18 changed label, so its difference is withheld. The initial preflight caught an ordering error at that change. The case preserves one missing station-month.
