@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Project creation and selection · 17 December 2026
+
+An analyst can [create and reopen studies](launcher/README.md#create-and-reopen-projects) in a private local directory with launcher 0.6.0.dev1. The wheel check ran on Windows with Python 3.11.9 and on network-disabled Linux with Python 3.12.14. Creation left the selection unchanged, invalid IDs failed and a fresh stdio process listed the original records without inheriting a selection. Explicit reselection returned identical metadata. Reinstallation and uninstall preserved both manifests.
+
+Two simultaneous Windows stdio clients using the BIM runtime created different IDs for the same label and kept separate selections. An inventory request still returned 15 slabs from the [Esplan sample](cases/bim-footprints/ATTRIBUTION.md) and left project data directories empty. Filesystem regressions covered 18 concurrent creations, a forced ID collision, identical filenames in two studies, linked directories, malformed or misbound metadata and invalid dates. An initial test left the BIM selection set without passing its required runtime. Supplying the runtime let the fixture exercise the missing project root directly.
+
+The operator grants access to a whole root. Connection-local selection is not user authentication. The tests assume a trusted local filesystem and cover no adversarial concurrent changes, project layer imports, new municipal datasets or independent third-city qualification.
+
 ## Clean installation through export · 17 December 2026
 
 An analyst can [save a structured demand result](launcher/README.md#calculate-and-export) with `urban-mcp call --output`. The local command refuses to replace existing files. The starter's MCP tool has no filesystem argument. A clean source export built wheel 0.5.0.dev6 with the pip cache disabled. Its SHA-256 matched the offline build. No package was published.

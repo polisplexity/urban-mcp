@@ -161,3 +161,20 @@ class LauncherTest(unittest.TestCase):
         (folder / "bim.json").write_text(json.dumps(catalog), encoding="utf8")
         result = self.cli("--runtime", str(self.runtime), "call", request={"name": "urban_catalog"})
         self.assertEqual(json.loads(result)["structuredContent"]["modules"], {"bim": {"tools": ["test_tool"]}})
+        storage = self.folder / "project storage"
+        self.cli("--runtime", self.runtime, "--projects-root", storage, "call", code=1,
+                 request={"name": "list_projects"})
+        self.assertFalse(storage.exists())
+        storage.mkdir()
+        args = ("--runtime", self.runtime, "--projects-root", storage)
+        settings = self.cli(*args, "setup", "--client", "codex", launcher=self.executable())
+        entry = tomllib.loads(settings)["mcp_servers"]["urban_mcp"]
+        self.assertEqual(entry["args"], [*map(str, args), "serve"])
+        self.assertEqual(entry["env"], {"URBAN_MCP_MODULES": "bim"})
+        self.assertFalse(list(storage.iterdir()))
+        result = self.cli(*args, "call", request={"name": "urban_catalog"})
+        self.assertEqual(set(json.loads(result)["structuredContent"]["modules"]), {"bim", "projects"})
+        reply = self.cli(*args, "call", request={"name": "create_project", "arguments": {"name": "Hill"}})
+        pid = json.loads(reply)["structuredContent"]["project"]["project_id"]
+        self.assertTrue((storage / pid / "project.json").is_file())
+        self.assertEqual(json.loads((folder / "bim.json").read_bytes()), catalog)

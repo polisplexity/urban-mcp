@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from . import __version__, profiles, settings, unified_mcp as gateway
+from .projects import Projects
 
 EXAMPLE = Path(__file__).with_name("example.json")
 EXAMPLE_SHA = "64773039ea6f2387a664b14af2d94230b1e41f9c736bbbeef6294422ee7b3ef7"
@@ -56,10 +57,10 @@ class Starter(gateway.Gateway):
              "This is interval arithmetic only. No grid simulation, calibration or forecast.")
     server_version = __version__
 
-    def __init__(self):
+    def __init__(self, projects=None):
         record = dict(tools=[TOOL], resources=[], resourceTemplates=[], prompts=[], instructions=self.guide,
                       server={"name": "urban-mcp", "version": __version__})
-        super().__init__({"starter": record}, ("starter",))
+        super().__init__({"starter": record}, ("starter",), projects)
 
     async def forward(self, key, method, params):
         try:
@@ -87,6 +88,7 @@ def main():
     parser = argparse.ArgumentParser(prog="urban-mcp")
     parser.add_argument("--version", action="version", version=f"urban-mcp {__version__}")
     parser.add_argument("--runtime", type=Path, help="Absolute path to a trusted provisioned Urban MCP runtime")
+    parser.add_argument("--projects-root", type=Path, help="Existing private directory for local MCP projects")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor").add_argument("--json", action="store_true")
     setup = commands.add_parser("setup", help="Print validated stdio settings without changing any client files")
@@ -107,8 +109,10 @@ def main():
         if args.runtime is not None and (not args.runtime.is_absolute() or not (args.runtime / "cases").is_dir()):
             parser.error("--runtime requires an absolute Urban MCP directory containing cases/")
         modules = gateway.profile(selection)
+        projects = Projects(args.projects_root) if args.projects_root is not None else None
         if args.command == "setup":
-            text = settings.render(args.client, sys.argv[0], args.runtime, modules if selection is not None else None)
+            text = settings.render(args.client, sys.argv[0], args.runtime,
+                                   modules if selection is not None else None, args.projects_root)
             sys.stdout.buffer.write(text.encode("utf-8"))
             if args.dry_run:
                 print("Executable and settings verified. No files changed or server launched.", file=sys.stderr)
@@ -116,7 +120,7 @@ def main():
         if args.runtime is None:
             if args.command == "doctor":
                 return starter_doctor(args.json)
-            server = Starter()
+            server = Starter(projects)
         else:
             gateway.ROOT = args.runtime.resolve()
             gateway.DATA = gateway.ROOT / ".urban-mcp" / "unified"
@@ -125,7 +129,7 @@ def main():
                 return gateway.doctor(args.json, modules)
             if args.command == "refresh":
                 return asyncio.run(gateway.refresh(modules))
-            server = gateway.load_gateway(modules)
+            server = gateway.load_gateway(modules, projects)
             server.server_version = __version__
         if args.command == "serve":
             return asyncio.run(gateway.serve_stdio(server))

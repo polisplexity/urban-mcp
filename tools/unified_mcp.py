@@ -95,9 +95,9 @@ def catalog_path(modules):
     return CATALOG.parent / "profiles" / ("-".join(modules) + ".json")
 
 
-def load_gateway(modules):
+def load_gateway(modules, projects=None):
     try:
-        return Gateway.from_catalog(json.loads(catalog_path(modules).read_bytes()), modules)
+        return Gateway.from_catalog(json.loads(catalog_path(modules).read_bytes()), modules, projects)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
         raise RuntimeError("Run refresh for the selected Urban MCP modules.") from exc
 
@@ -404,7 +404,7 @@ class Gateway:
     server_version = "1.0.0"
 
     @classmethod
-    def from_catalog(cls, data, modules):
+    def from_catalog(cls, data, modules, projects=None):
         for key in modules:
             record = data[key]
             if (not all(isinstance(record[f], list) for f in FAMILIES.values())
@@ -412,13 +412,18 @@ class Gateway:
                     or not isinstance(record["instructions"], str)
                     or any(not isinstance(t["inputSchema"], dict) for t in record["tools"])):
                 raise ValueError(f"Invalid discovery for {key}")
-        return cls(data, modules)
+        return cls(data, modules, projects)
 
-    def __init__(self, data, modules=SERVICES):
+    def __init__(self, data, modules=SERVICES, projects=None):
         if set(data) != set(modules):
             raise ValueError("Catalog does not match selected modules")
-        self.data = data
         self.services = {k: Service(k) for k in modules}
+        self.projects = projects
+        if projects is not None:
+            modules = (*modules, "projects")
+            data = {**data, "projects": projects.catalog()}
+            self.guide += " " + data["projects"]["instructions"]
+        self.data = data
         self.slots = asyncio.Semaphore(4)
         self.routes = {f: {} for f in FAMILIES.values()}
         self.public = {f: [] for f in FAMILIES.values()}
@@ -444,10 +449,10 @@ class Gateway:
 
     def index(self, args):
         key = args.get("module")
-        if args and (set(args) != {"module"} or key not in self.services):
+        if args and (set(args) != {"module"} or key not in self.data):
             raise ValueError("Unknown module")
         info = {"tool_count": len(self.public["tools"]), "guide": self.guide, "modules": {}}
-        for k in [key] if key else self.services:
+        for k in [key] if key else self.data:
             record = {f: [name for name, (owner, _) in table.items() if owner == k]
                       for f, table in self.routes.items() if key or f == "tools"}
             if key:
@@ -516,6 +521,8 @@ class Gateway:
         if family == "tools" and name == "urban_catalog":
             return self.index(args)
         key, real = self.routes[family][name]
+        if key == "projects":
+            return self.projects.call(real, args)
         return await self.forward(key, method, {"name": real, "arguments": args})
 
     async def close(self):

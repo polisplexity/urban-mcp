@@ -1,6 +1,7 @@
 """Exercise an actual wheel in a disposable environment with no source imports."""
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 from hashlib import sha256
 import json
 import os
@@ -31,7 +32,8 @@ def answer(result):
     return result["structuredContent"]
 
 
-async def session(entry, env, version, work):
+@asynccontextmanager
+async def client_session(entry, env, version, work):
     proc = await asyncio.create_subprocess_exec(
         entry["command"], *entry["args"], cwd=work, env=env,
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
@@ -55,6 +57,15 @@ async def session(entry, env, version, work):
         require(hello["serverInfo"]["version"] == version, "Server and CLI versions differ")
         await rpc("notifications/initialized")
         names = [tool["name"] for tool in (await rpc("tools/list"))["tools"]]
+        yield rpc, names
+    finally:
+        proc.stdin.close()
+        await asyncio.wait_for(proc.wait(), 10)
+    require(proc.returncode == 0, "Server exit failed")
+
+
+async def session(entry, env, version, work):
+    async with client_session(entry, env, version, work) as (rpc, names):
         require(names == ["urban_catalog", "starter_load_summary"], "Unexpected starter tools")
         sample = await rpc("tools/call", name="starter_load_summary", arguments={})
         values = answer(sample)
@@ -70,11 +81,33 @@ async def session(entry, env, version, work):
         require(values["synthetic_example"] is False and values["coincident_peak_kw"] == 0.9
                 and values["energy_kwh"] == 1.6 and values["peak_utc"] == "2026-01-01T01:00:00Z",
                 "Could not recover in the same session")
-    finally:
-        proc.stdin.close()
-        await asyncio.wait_for(proc.wait(), 10)
-    require(proc.returncode == 0, "Server exit failed")
     return request, values
+
+
+async def check_projects(entry, env, version, work):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require({"create_project", "list_projects", "select_project"} <= set(names), "Missing project tools")
+        info = answer(await rpc("tools/call", name="urban_catalog", arguments={"module": "projects"}))
+        require(info["modules"]["projects"]["server"]["version"] == version, "Incorrect project catalog")
+        first = answer(await rpc("tools/call", name="create_project", arguments={"name": "Río"}))
+        require(first["selected_project_id"] is None, "Implicit selection on creation")
+        pid = first["project"]["project_id"]
+        chosen = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        require(chosen["selected_project_id"] == pid, "Selection failed")
+        second = answer(await rpc("tools/call", name="create_project", arguments={"name": "Hill"}))
+        require(second["selected_project_id"] == pid, "Creation switched project")
+        bad = await rpc("tools/call", name="select_project", arguments={"project_id": "../inputs"})
+        require(bad.get("isError") is True, "Invalid ID accepted")
+        listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        require(listing["selected_project_id"] == pid and len(listing["projects"]) == 2,
+                "Unexpected projects after failed selection")
+    async with client_session(entry, env, version, work) as (rpc, _):
+        reopened = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        require(reopened["selected_project_id"] is None and reopened["projects"] == listing["projects"],
+                "Restart changed metadata or inherited a selection")
+        again = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        require(again == chosen, "Reopened project differs")
+    print("Passed project creation, selection, invalid ID recovery and restart.")
 
 
 def clean_environment(root):
@@ -132,10 +165,20 @@ def check(wheel, root):
         expected[output] = exported
         preserved()
         print(f"Passed {client} launch, starter operation, recovery and JSON export.")
+    storage = root / "project storage"
+    storage.mkdir()
+    settings = run(command, "--projects-root", storage, "setup", "--client", "json")
+    project_entry = json.loads(settings)["mcpServers"]["urban_mcp"]
+    require(Path(project_entry["command"]) == command
+            and project_entry["args"] == ["--projects-root", str(storage), "serve"], "Unexpected project command")
+    asyncio.run(check_projects(project_entry, env, version, work))
+    manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
+    require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
     preserved()
     require(json.loads(run(command, "doctor", "--json"))["ok"], "Replacement failed")
     pip("uninstall", "-y", "urban-mcp")
+    require(all(path.read_bytes() == data for path, data in manifests.items()), "Uninstall changed project metadata")
     require(not command.exists(), "Launcher still installed")
     require(run(python, "-I", "-c", "import importlib.util;print(importlib.util.find_spec('urban_mcp_launcher'))")
             == "None", "Package still installed")

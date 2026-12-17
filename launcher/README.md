@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.5.0.dev6-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev1-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.5.0.dev6-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev1-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.5.0.dev6-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev1-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -46,6 +46,40 @@ Both commands print a UTF-8 snippet to standard output. The dry run also reports
 Copy the `[mcp_servers.urban_mcp]` section into the Codex configuration or merge the `urban_mcp` object into your client's `mcpServers` map. Keep existing entries for other servers. If `urban_mcp` already exists, review and replace only that entry, including any old environment settings. Keep the command and arguments separate. The output contains local paths and belongs outside version control. Regenerate it if you move or reinstall the executable in a different location.
 
 Reconnect the client and ask it to find the peak shared demand in the synthetic example. It should discover `urban_catalog` and `starter_load_summary`. The wheel check exercises both commands with a programmatic stdio client. Other JSON layouts and client-specific policy settings may require manual adaptation.
+
+## Create and reopen projects
+
+To enable local projects, create a dedicated private directory outside the installation and source checkout. Give the launcher its absolute path with `--projects-root` before the command. The following examples use your home directory. Choose a new folder that only you control.
+
+PowerShell
+
+```powershell
+$projects = Join-Path $HOME 'Urban studies'
+New-Item -ItemType Directory -Path $projects
+urban-mcp --projects-root "$projects" setup --client codex --dry-run
+```
+
+POSIX shell
+
+```sh
+projects="$HOME/Urban studies"
+mkdir -m 700 "$projects"
+urban-mcp --projects-root "$projects" setup --client json --dry-run
+```
+
+Use the generated entry in your client and reconnect. Both client formats work with either shell. The directory must already exist and be writable. Setup and discovery leave its contents untouched. The option works with the offline starter and alongside `--runtime`. Omitting it leaves the project tools disabled.
+
+| MCP tool | Arguments | Result |
+|---|---|---|
+| `create_project` | `{"name":"North district"}` | Versioned metadata and a new `project.project_id`. Names may repeat. |
+| `list_projects` | `{}` | Metadata for this root, the current `selected_project_id` and an `unavailable_count` for unreadable project entries. |
+| `select_project` | The `project_id` string from the chosen record, in an object with that key | Reopens that project and selects it for this connection. |
+
+For example, ask your AI to create two studies, list them and select the first by its returned ID. Create and list leave the selection alone. An invalid selection returns an error and preserves the last selection. Every new connection starts with no selection, including each standalone `call`. Reopen by ID after reconnecting. A name is a display label of 1 to 80 printable characters without surrounding whitespace.
+
+Each project directory uses a generated 32-character lowercase hexadecimal ID. Its `project.json` stores schema version 1, the matching ID, display name and UTC creation time. The separate `inputs`, `prepared` and `outputs` directories start empty. Preserve the entire directory when backing up a study. Inconsistent records and linked project directories are rejected. Inspect unavailable entries locally before restoring from backup.
+
+Every client with this root can list its project metadata and explicitly select any of its projects. Use separate roots and OS permissions for separate trust groups. Keep the local filesystem under operator control during use. These tools do not protect against another process replacing files during a request. Selection does not redirect existing case workspaces or the command-line export destination. Study boundaries and layer imports are separate roadmap items.
 
 ## Calculate and export
 
@@ -109,4 +143,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.5.0.dev6-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev1-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
