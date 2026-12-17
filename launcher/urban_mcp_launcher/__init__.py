@@ -1,2 +1,2 @@
 """Urban MCP development launcher."""
-__version__ = "0.6.0.dev2"
+__version__ = "0.6.0.dev3"
