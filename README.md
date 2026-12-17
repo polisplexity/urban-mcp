@@ -32,6 +32,10 @@ The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pu
 
 The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG map and a KML layer from the same district observations in Amsterdam and Helsinki. Look up a zone at a point or compare mapped vegetation and the tree class for 2021. Extrusion height represents a percentage of land pixels.
 
+## Check consultation coverage
+
+The [participation tools](cases/participation/README.md) compare online and in-person survey counts in Madrid, preserve a mobile exception and show how much of the archive has both channel counts. Use approved aggregate totals from another consultation to bound the effect of unknown channels and check an invitation response rate when the denominator is known.
+
 ## Compare queue choices at two counters
 
 The [Mesa experiment](cases/queue-choice/README.md) compares random line choice, joining the shorter line and sharing a single line. Supply quarter-hour arrival counts or try a profile based on Hamburg bicycle detections. Change service time and arrival timing, inspect waits by quarter or compare 20 seeds. All queue behavior is hypothetical.

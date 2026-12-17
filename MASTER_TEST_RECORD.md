@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which consultation responses can be compared by channel? · 17 December 2026
+
+The [Madrid consultation case](cases/participation/README.md) covers 50,649 survey responses from 2004 to 2013. Fourteen of 19 consultations have both online and in-person counts. Of their 44,614 responses, 6,555 were online (14.693%). The publisher identifies 882 Centro responses as mobile. Four other consultations have blank online counts. No population turnout or individual preferences follow from these figures.
+
+Python 3.12.14 and MCP SDK 1.30.0 reproduced [412 calls](cases/participation/evidence/stdio.json) including ten expected errors and recovery. A separate client checked 55 periods and 342 ordered comparisons against the municipal workbook, plus 220 synthetic audits. DataStore returned 404 for the inactive resource. Both file downloads succeeded. No person-level processing, host trial or independent qualification was performed.
+
 ## How does line choice change simulated waits? · 17 December 2026
 
 The [two-counter experiment](cases/queue-choice/README.md) uses a morning profile of 264 Hamburg bicycle detections as hypothetical visits. With 60-second service and spread arrivals, mean waits over 20 paired seeds were 202.554 seconds for random choice and 88.369 for shorter-line choice. A deterministic shared line gave 85.205 seconds. Changing the within-quarter arrival assumption changes the result substantially.

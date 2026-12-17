@@ -1,0 +1,101 @@
+{
+  "calls": {
+    "audit_consultation": 10,
+    "compare_consultations": 344,
+    "consultation_channels": 58
+  },
+  "expected_errors": [
+    "year range",
+    "year range",
+    "different YYYY-MM",
+    "different YYYY-MM",
+    "valid integer",
+    "integer response counts",
+    "exceed responses",
+    "both invitation counts",
+    "closed invitation group",
+    "closed invitation group"
+  ],
+  "last_pair": {
+    "comparable": true,
+    "credit": "Ayuntamiento de Madrid. Selected consultation totals, normalized dates and corrected the Centro mobile channel per publisher note.",
+    "interpretation": "Difference in online share in percentage points. Dates, district labels, recruitment and access may differ.",
+    "left": {
+      "excluded": null,
+      "in_person": 4352,
+      "label": "Fuencarral-El Pardo",
+      "mobile": null,
+      "month": "2013-09",
+      "online": 900,
+      "online_percent": 17.136,
+      "responses": 5252
+    },
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "right": {
+      "excluded": null,
+      "in_person": 4311,
+      "label": "Hortaleza",
+      "mobile": null,
+      "month": "2013-10",
+      "online": 958,
+      "online_percent": 18.182,
+      "responses": 5269
+    },
+    "right_minus_left_pp": 1.045,
+    "scope": "Survey responses only. No population denominator, unique respondent count, preference, individual consent or representativeness established.",
+    "snapshot": "19b4e66d402319aa7968376c255af5c0061d6732119066324c093c64b691efa4",
+    "source": "https://datos.madrid.es/dataset/205908-0-consultas-ciudadanas"
+  },
+  "madrid": {
+    "comparable_consultations": 14,
+    "comparable_responses": 44614,
+    "consultations": 19,
+    "credit": "Ayuntamiento de Madrid. Selected consultation totals, normalized dates and corrected the Centro mobile channel per publisher note.",
+    "excluded_responses": 6035,
+    "first_year": 2004,
+    "in_person_comparable": 38059,
+    "last_year": 2013,
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "mean_consultation_percent": 13.841,
+    "online_comparable": 6555,
+    "pooled_online_percent": 14.693,
+    "response_coverage_percent": 88.085,
+    "responses": 50649,
+    "scope": "Survey responses only. No population denominator, unique respondent count, preference, individual consent or representativeness established.",
+    "snapshot": "19b4e66d402319aa7968376c255af5c0061d6732119066324c093c64b691efa4",
+    "source": "https://datos.madrid.es/dataset/205908-0-consultas-ciudadanas",
+    "years_without_records": [
+      2012
+    ]
+  },
+  "mcp": "1.30.0",
+  "mobile_exception": {
+    "excluded": "mobile_in_source_online_column",
+    "in_person": null,
+    "label": "Centro",
+    "mobile": 882,
+    "month": "2004-06",
+    "online": null,
+    "online_percent": null,
+    "responses": 882
+  },
+  "protocol": "2025-11-25",
+  "python": "3.12.14",
+  "recovered": true,
+  "synthetic": {
+    "channel_coverage_percent": 90.0,
+    "in_person": 90,
+    "invitation_response_percent": 35.0,
+    "invited": 500,
+    "online": 70,
+    "online_lower_percent": 35.0,
+    "online_percent": null,
+    "online_upper_percent": 45.0,
+    "other": 20,
+    "responses": 200,
+    "scope": "Bounds allocate unknown modes to non-online or online. No sampling uncertainty estimate. Invitation counts require one closed group and deduplicated people. No inference of consent, preference or representativeness.",
+    "source": "operator supplied aggregate counts",
+    "unclassified": 20,
+    "unique_respondents": 175
+  }
+}
