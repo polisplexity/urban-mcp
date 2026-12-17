@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Which Madrid stations recorded a change at night? · 17 December 2026
+
+The [noise case](cases/environmental-noise/README.md) covers 744 monthly records from Madrid in 2024 and 2025. The October comparison retained 30 of 31 station codes. RF-01 rose from 62.6 to 71.3 dB for Ln. RF-18 changed label, so its difference is withheld. The initial preflight caught an ordering error at that change. The case preserves one missing station-month.
+
+Python 3.12.14 and MCP SDK 1.30.0 reproduced the [187-call suite](cases/environmental-noise/evidence/stdio.json) including ten expected errors and recovery. A separate caller checked 34,224 station comparisons against the municipal CSV and four synthetic energy averages. This is monitoring and interval arithmetic only. NoiseModelling, source attribution, calibration, host trials and independent qualification remain outside the result.
+
 ## Did the four Konstanz sites reach their peaks together? · 17 December 2026
 
 The [electric load comparison](cases/electric-load/README.md) uses September 2016 grid imports from Open Power System Data and CoSSMic. Among 640 common hours, the highest simultaneous mean was 282.870 kW and the separate maxima summed to 306.264 kW. Including 80 differences affected by interpolation markers changes the latter to 310.514 kW. No shared feeder, capacity or savings is inferred.

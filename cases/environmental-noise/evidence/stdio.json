@@ -1,0 +1,55 @@
+{
+  "calls": {
+    "combine_laeq": 7,
+    "noise_change": 50,
+    "noise_month": 98,
+    "noise_station": 32
+  },
+  "expected_errors": [
+    "YYYY-MM",
+    "Choose Ld",
+    "Unknown station",
+    "chronological",
+    "UTC start",
+    "matching durations",
+    "positive whole seconds",
+    "finite LAeq",
+    "valid integer",
+    "valid number"
+  ],
+  "mcp": "1.30.0",
+  "october": [
+    {
+      "after_db": 71.3,
+      "before_db": 62.6,
+      "delta_db": 8.7,
+      "excluded": null,
+      "name_after": "Paseo de Recoletos",
+      "name_before": "Paseo de Recoletos",
+      "station": "RF-01"
+    },
+    {
+      "after_db": 49.5,
+      "before_db": 49.0,
+      "delta_db": null,
+      "excluded": "station_label_changed",
+      "name_after": "Farolillo",
+      "name_before": "General Ricardos ubicaci\u00f3n antigua",
+      "station": "RF-18"
+    }
+  ],
+  "protocol": "2025-11-25",
+  "python": "3.12.14",
+  "recovered": true,
+  "scope": "Madrid monthly summaries and synthetic intervals only. No model or host trial.",
+  "snapshot": "68a72a6112ea5981f54f40c9771ed99f3ef325cecf10a5727bd16082ed1aef7c",
+  "synthetic": {
+    "end_exclusive_utc": "2025-02-01T01:00:00Z",
+    "intervals": 2,
+    "laeq_db": 64.107772,
+    "scope": "Consecutive A-weighted intervals at one receiver assumed. No gaps or overlaps allowed. The caller must verify timing, units and calibration. No compliance assessment.",
+    "seconds": 3600,
+    "source": "operator supplied",
+    "start_utc": "2025-02-01T00:00:00Z"
+  }
+}
