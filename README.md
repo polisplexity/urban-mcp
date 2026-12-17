@@ -33,7 +33,9 @@ Start with [`check_sumo_hello_inputs`](cases/sumo-reference-hello/trip.md#check-
 The [Odense/Utrecht SWMM drainage-capacity case](cases/two-city-swmm/README.md)
 is available on `main` after [PR #45](https://github.com/polisplexity/urban-mcp/pull/45).
 It joins published hydraulic models with observed DMI/KNMI rain and reuses the
-original PySWMM MCP. Both cities exercise all 27 tools, eight resource families
+original PySWMM MCP. The [overflow screen](cases/two-city-swmm/overflow.md)
+shows which nodes cross a chosen threshold and where the reported peak rate
+changes despite identical displayed volumes. Both cities exercise all 28 tools, eight resource families
 and the prompt. The November suites passed 176/160 checks. The [December
 replay](cases/two-city-swmm/evidence/local-replay-20261216.json) passed 181/165.
 All four recorded November host runs reproduce numerical artifacts. Both

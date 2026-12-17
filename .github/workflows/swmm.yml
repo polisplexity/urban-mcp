@@ -31,8 +31,10 @@ jobs:
         run: docker compose --profile swmm run --rm --entrypoint python -e PYSWMM_MCP_TEST_MODEL=/opt/fixture/model_full_features.inp swmm -m unittest discover -s /opt/pyswmm-mcp/tests -v
       - name: Isolated original alternative-method audit, not full alternative servers
         run: docker compose --profile swmm run --rm --entrypoint python swmm-harvest /opt/urban-mcp/tools/audit_swmm_upstream.py --output /data/evidence/upstream-audit.json
-      - name: Original EPA CLI oracle and all 27 actual stdio MCP operations
+      - name: Original EPA CLI oracle and all advertised stdio MCP operations
         run: docker compose --profile swmm run --rm swmm test --city ${{ matrix.city }}
+      - name: Compare both overflow listings and report diagnostics with the reviewed screen
+        run: diff -u cases/two-city-swmm/evidence/${{ matrix.city }}/overflow-20261216.json .urban-mcp/swmm/evidence/${{ matrix.city }}/overflow.json
       - name: Compare hourly rain in both prepared inputs with the retained event
         run: |
           python3 tools/check_swmm_rain.py \

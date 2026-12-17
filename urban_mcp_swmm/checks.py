@@ -86,7 +86,8 @@ async def run(city):
                     tools=(await client.list_tools()).tools
                     from .server import ORIGINAL_TOOLS
                     expected=set(ORIGINAL_TOOLS)|{'swmm_status','harvest_swmm_data','read_swmm_source','prepare_swmm_case','inspect_swmm_case','run_swmm_scenario','compare_swmm_runs','read_swmm_artifact','read_swmm_resource'}
-                    check('27 actual advertised tools',{t.name for t in tools}==expected)
+                    expected.add('swmm_overflow_screen')
+                    check('exact actual advertised tools',{t.name for t in tools}==expected)
                     schemas={t.name:t.input_schema for t in tools}
                     check('binary vocabulary is an explicit enum','flooding_loss' in str(schemas['output_query_snapshot']) and "'flooding'" not in str(schemas['output_query_snapshot']))
                     async def call(tool,args=None,error=False):
@@ -144,6 +145,29 @@ async def run(city):
                                       and r[label+'_at_or_above_10m3']==str(r['node_id'] in above[scenario])
                                       for label,scenario in [('baseline','baseline'),('scenario','capacity75')])
                               for r in compared))
+                    pair = {k: comparison[k] for k in ('city','baseline_run_id','scenario_run_id')}
+                    for threshold in (10, 1, 23):
+                        args = pair if threshold == 10 else {**pair, 'threshold_m3': threshold}
+                        screen = await call('swmm_overflow_screen', args)
+                        listed = set(flood_tables['baseline']) | set(flood_tables['capacity75'])
+                        by_id = {r['node_id']:r for r in screen['rows']}
+                        check(f'overflow union at {threshold} m3', screen['nodes'] == len(ids_native)
+                              and screen['threshold_m3'] == threshold and by_id.keys() == listed
+                              and len(by_id) == len(screen['rows'])
+                              and screen['listed']['neither'] == len(ids_native) - len(listed))
+                        for scenario, table in flood_tables.items():
+                            check(f'EPA rows and cutoff at {threshold} m3 for {scenario}',
+                                  all(row[scenario] == table.get(k) and
+                                      ((row['at_or_above'] in ('both',scenario+'_only')) ==
+                                       (k in table and table[k]['volume_m3'] >= threshold))
+                                      for k,row in by_id.items())
+                                  and screen[scenario]['listed_nodes'] == len(table)
+                                  and screen[scenario]['listed_zero_m3'] == sum(v['volume_m3']==0 for v in table.values()))
+                        if threshold == 10:
+                            data.dump(evidence.parent/'overflow.json', {k:v for k,v in screen.items()
+                                                                       if k not in ('baseline_run_id','scenario_run_id')})
+                    await call('swmm_overflow_screen', {**pair, 'threshold_m3': 0}, True)
+                    await call('swmm_overflow_screen', {**pair, 'scenario_run_id': pair['baseline_run_id']}, True)
                     for name in ['comparison.csv','comparison.json','nodes.csv','outfalls.csv','summary.json','binding.json']:
                         off=0;text='';rid=mcp_results['capacity75']['run_id'];path=data.root()/'municipal'/rid/name
                         while True:

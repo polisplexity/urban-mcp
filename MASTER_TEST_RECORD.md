@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Overflow at individual sewer nodes · 16 December 2026
+
+[`swmm_overflow_screen`](cases/two-city-swmm/overflow.md) shows where an unchanged system total can hide differences in the two flooding reports. At [Odense](cases/two-city-swmm/evidence/odense/overflow-20261216.json) node `G70F030`, reported volume stays at 22 m³ and the peak rises from 15 to 20 L/s. Three rounded-zero listings disappear. [Utrecht](cases/two-city-swmm/evidence/utrecht/overflow-20261216.json) retains all 311 nodes in the denominator and has no listed rows. Neither model has a new crossing at 10 m³.
+
+The [fresh replay](cases/two-city-swmm/evidence/overflow-replay-20261216.json) used EPA SWMM 5.2.4, PySWMM 2.2.0, swmm-toolkit 0.17.0, swmm-api 0.4.74 and MCP SDK 2.3.0. Both cities exercised 28 tools, eight resource families and the prompt. Odense passed 195 checks and Utrecht passed 179. The SDK results at 1, 10 and 23 m³ matched the separately parsed EPA text tables. Read-only stdio calls on earlier completed pairs also checked 22, 220 and 221 m³, invalid thresholds and mismatched runs. [Synthetic and archived cases](tests/test_swmm_overflow.py) cover new and lost crossings, ties, unlisted rows and reporting precision.
+
+The Windows Python environment lacked the required time zone data and the first rain check stopped with `ZoneInfoNotFoundError`. The same check in the Linux runtime verified all 72 hourly inputs in both scenarios in both cities. The original 27-tool host observations retain their verdicts. There was no new agent assessment, calibration, surface flood simulation or independent third-city validation.
+
 ## Corridor outcomes by scheduled departure · 16 December 2026
 
 [`sumo_departure_profile`](cases/two-city-sumo/departures.md) groups an existing comparison without running another simulation. In [Bologna](cases/two-city-sumo/evidence/bologna/departures-20261216.json), all 59 incomplete pairs fall in the last five minutes. The mean increase of 213.89 seconds in that interval covers 149 of 208 vehicles. In [Ingolstadt](cases/two-city-sumo/evidence/ingolstadt/departures-20261216.json), one completed pair with a teleport warning drops out of the first interval and two incomplete pairs drop out of the second. Each run retains 577 signal program warnings, 20 native teleports and two simulated collisions.

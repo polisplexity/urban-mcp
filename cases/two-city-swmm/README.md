@@ -53,6 +53,11 @@ hourly volume forcing and one-thread setting are explicit transformations.
 
 ## Read a paired result
 
+Use [`swmm_overflow_screen`](overflow.md) to review every listed node,
+including rounded zeros. Check the peak rates and durations at each node
+and explore how a different reporting threshold affects the count.
+The original comparison retains its 10 m³ threshold.
+
 Before interpreting a change in overflow, [compare the two prepared inputs](../../docs/tasks/swmm-third-city.md#compare-the-original-gauge-assignments-and-the-hourly-rain-before-a-run)
 with the source gauge assignments and the retained hourly rain. The
 [two-city check](evidence/rain-binding-20261216.json) caught a swapped
@@ -108,14 +113,17 @@ docker compose --profile swmm run --rm swmm test --city utrecht
 Each full city test runs baseline/scenario with the separately compiled
 original EPA C CLI, then again through the original PySWMM MCP's isolated
 workers over actual stdio. It compares every node/outfall row, native report
-metrics and binary time-series/snapshot values. It exercises all 27 tools,
+metrics and binary time-series/snapshot values. It exercises all 28 tools,
 all eight resource families, the prompt, controls/hotstart, cancellation,
 invalid inputs and recovery. Logs, original reports/binary outputs and
 versioned receipts remain in the data mount. `evidence/<city>/latest.json`
 points to the latest test without erasing failed attempts. Odense can take
 several minutes; each native batch has a 300 s budget and MCP calls 360 s.
 
-The [December local replay](evidence/local-replay-20261216.json) covers 15
+The [overflow replay](evidence/overflow-replay-20261216.json) exercised
+28 tools with 195 checks in Odense and 179 in Utrecht. CI compares the
+default response with the published rows after removing the two run IDs.
+The [earlier December replay](evidence/local-replay-20261216.json) covers 15
 synthetic regressions, 22 unchanged original tests, seven isolated original
 methods and 181/165 city checks for Odense/Utrecht. The [November integration
 record](../../docs/integration/2026-11-11-swmm-main.json) preserves the earlier

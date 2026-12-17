@@ -32,9 +32,11 @@ For walking changes, follow [the two-city case](cases/two-city-walking/README.md
 For SUMO changes, run [both historical-city suites](cases/two-city-sumo/README.md), all advertised MCP tools, resources, the prompt, synthetic contracts and isolated original-source probes. Preserve publisher demand, signal file order, vehicle attributes, seed, processing settings, model time and every censored or teleport-identified row. Review all comparison pages, actual host responses and complete artifact and JSON equality. Check the [departure windows](cases/two-city-sumo/departures.md) against individual scheduled trips. Review prose and recovered failures separately. Historical replay does not establish current calibration. A third city operated by an independent person is still required for final-product qualification.
 
 For SWMM changes, follow [the Odense/Utrecht guide](cases/two-city-swmm/README.md):
-12 synthetic regressions, 22 unchanged original MCP tests, seven explicitly
+15 synthetic regressions, 22 unchanged original MCP tests, seven explicitly
 isolated alternative-method probes, and both native/stdio city suites across
-all 27 tools, eight resource families and the prompt. Preserve model physics,
+all advertised tools, eight resource families and the prompt. Compare the
+[overflow screen](cases/two-city-swmm/overflow.md) with the two EPA flooding
+tables, including rows printed as zero and unlisted nodes. Preserve model physics,
 hourly interval/timezone handling, source rights, full node/outfall denominators,
 report rounding, warnings and balances captured before engine close. Use the
 separate inspection input for live controls/hotstarts/cancellation. Review
