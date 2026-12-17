@@ -1,0 +1,105 @@
+{
+  "calls": {
+    "city_mesh_check": 13,
+    "city_model_compare": 5,
+    "city_model_obj": 10,
+    "city_model_surfaces": 10
+  },
+  "cjio": "0.10.1",
+  "conversions": {
+    "2194/1.2": {
+      "obj_sha256": "000f9d7d47781307415e84399ea05f8ddba784c6c6c665f34c3ff5c5afba30e7",
+      "roof": {
+        "area_m2": 105.050900,
+        "polygons": 1
+      },
+      "volume_m3": 1093.685076
+    },
+    "2194/1.3": {
+      "obj_sha256": null,
+      "roof": {
+        "area_m2": 105.430500,
+        "polygons": 3
+      },
+      "volume_m3": null
+    },
+    "2194/2.2": {
+      "obj_sha256": "381c2cff03f0da0e04503331bdd31071b760ac4e20765defb1fc26167adbba12",
+      "roof": {
+        "area_m2": 156.244700,
+        "polygons": 11
+      },
+      "volume_m3": 1021.600028
+    },
+    "4163/1.2": {
+      "obj_sha256": "335b6ce1513f017cbe5e2899510c4a6cb36219a09d45d802f4441bb318987dc6",
+      "roof": {
+        "area_m2": 57.052700,
+        "polygons": 1
+      },
+      "volume_m3": 785.215808
+    },
+    "4163/1.3": {
+      "obj_sha256": null,
+      "roof": {
+        "area_m2": 57.051400,
+        "polygons": 2
+      },
+      "volume_m3": null
+    },
+    "4163/2.2": {
+      "obj_sha256": null,
+      "roof": {
+        "area_m2": 101.358500,
+        "polygons": 4
+      },
+      "volume_m3": null
+    },
+    "4167/1.2": {
+      "obj_sha256": "a5291b4e1ca5169c609305edf8ee5e344ddf883365890d966a3ea66f37664c29",
+      "roof": {
+        "area_m2": 57.840400,
+        "polygons": 1
+      },
+      "volume_m3": 781.423736
+    },
+    "4167/1.3": {
+      "obj_sha256": "86e10b86f1d8dfe26ebf4a21b66fad0a3523d00c79ca24168d8dcfe41783d421",
+      "roof": {
+        "area_m2": 57.841900,
+        "polygons": 2
+      },
+      "volume_m3": 762.542967
+    },
+    "4167/2.2": {
+      "obj_sha256": "7904c1155e6e682aea8e2147e3c15ac01df712832110d4011a1756fd6d9981b2",
+      "roof": {
+        "area_m2": 100.405100,
+        "polygons": 4
+      },
+      "volume_m3": 726.622101
+    }
+  },
+  "credit": "\u00a9 3DBAG by tudelft3d and 3DGI",
+  "earcut": "2.0.0",
+  "expected_errors": [
+    "Conversion blocked",
+    "Conversion blocked",
+    "Conversion blocked",
+    "Choose 2194",
+    "Choose LoD",
+    "valid string",
+    "zero-based",
+    "Repeated",
+    "Duplicate triangle",
+    "valid integer"
+  ],
+  "mcp": "1.30.0",
+  "numpy": "2.2.6",
+  "openblas_kernel": "Katmai",
+  "protocol": "2025-11-25",
+  "python": "3.12.14",
+  "recovered": true,
+  "scope": "Three Delft buildings. Local protocol only. No agent or host trial.",
+  "snapshot": "a5ec25926f2dfd44e2b5ac7173e15da66df8a089379e105eaec2d38908f844ed"
+}

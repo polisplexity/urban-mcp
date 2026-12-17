@@ -1,0 +1,8 @@
+# Three Delft buildings
+
+© 3DBAG by tudelft3d and 3DGI. [3DBAG](https://3dbag.nl/) data are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [publisher's attribution requirements](https://docs.3dbag.nl/en/copyright/). Keep this credit, link, license and transformation notice with the sample and derived graphics, measurements and exports. Data retain their own license.
+
+- [Exact API query](https://api.3dbag.nl/collections/pand/items?bbox=84330,447470,84420,447580&limit=100), retrieved 17 December 2026. Response size 427,507 bytes. SHA-256 `7902690d683b8b98c188bed44265822c4bf850701dc9576650e9fafe6ad53913`. The live service may change. The first page returned 50 of 116 matches despite a requested limit of 100. No area totals are inferred.
+- The [extractor](../../urban_mcp_city/prepare.py) retains the CityJSON 2.0 header and three CityJSONFeatures in [delft.city.jsonl](delft.city.jsonl), SHA-256 `a5ec25926f2dfd44e2b5ac7173e15da66df8a089379e105eaec2d38908f844ed` with LF endings. It orders JSON keys and keeps only volume, val3dity and point cloud source/year attributes on the parent objects. Feature IDs, parts, geometry, surface semantics, millimetre grid and translation are preserved.
+- [API coordinate reference](https://api.3dbag.nl/api.html) EPSG:7415, Amersfoort / RD New plus NAP height in metres. Each parent reports AHN5, 2023 for its point cloud. This is not a claim about the full collection's acquisition date.
+- The adapter selects one LoD, converts its building part to a triangle mesh with cjio and adds source comments to accepted OBJ exports. Header metadata, parent relationships, semantic surfaces and feature attributes are not native OBJ fields.
