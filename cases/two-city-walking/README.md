@@ -1,5 +1,10 @@
 # School-to-library walking access in Helsinki and Amsterdam
 
+**Planning a field count?** Use [`walking_count_sites`](pedestrian-counts.md)
+to find links shared by school routes. Use `walking_passage_summary` for
+separate interval counts from one measurement line. The example uses
+synthetic counts. The two cities supply the street networks and amenities.
+
 This case tests a real data-to-engine-to-MCP-to-agent workflow in **two central study areas**, with the same analysis recipe. It supports an exploratory municipal question: **which mapped school objects have a modeled route to a mapped library within 1,200 m, and what changes if one network link is removed?** It does not measure residents, pupils, service capacity, verified public admission or wheelchair accessibility.
 
 Start with the project [master test record](../../MASTER_TEST_RECORD.md). See the [municipal findings and maps](findings.md), [upstream audit and implementation decisions](upstream-audit.md), [function coverage](functionality.md), [data recipe](recipe.json), [snapshot locks](snapshot.lock.json) and [blind agent task](agent-task.md). Results and host admission are recorded only after execution, in `evidence/`.

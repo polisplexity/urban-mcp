@@ -32,3 +32,5 @@ jobs:
         run: docker compose --profile walking run --rm --entrypoint python walking -m unittest urban_mcp_walking.test_contracts urban_mcp_walking.test_runtime -v
       - name: Native oracle and all MCP operations (municipal inputs, offline)
         run: docker compose --profile walking run --rm walking test --city ${{ matrix.city }}
+      - name: Check the selected links and separate synthetic passage example
+        run: diff -u cases/two-city-walking/evidence/${{ matrix.city }}/count-sites-20261216.json .urban-mcp/walking/evidence/${{ matrix.city }}/count-sites.json

@@ -1,10 +1,12 @@
 """Agent-neutral MCP surface. No agent SDK, credentials or global graph state."""
 import json
+from typing import Literal
 
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
+from pydantic import StrictInt
 
-from . import data, engine
+from . import counts, data, engine
 
 mcp = FastMCP("Urban MCP walking", instructions="Start with walking_status. Choose an explicit city; graph state never switches implicitly. Harvest the pinned snapshot, inspect graph and feature catalog, run a new baseline, then an explicit link closure and compare. Distances include two straight snap connectors which are not verified paths. Denominator is mapped school objects, not people. Read the limits and preserve provenance. Never use vehicle maxspeed as walking speed. Read resources for data receipts and the prompt for a municipal review checklist.")
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -45,6 +47,24 @@ def walking_snap(city: str, longitude: float, latitude: float) -> dict:
 def walking_accessibility(city: str, run_id: str, threshold_m: float = 1200, speed_kph: float = 4.8, closures: list[dict[str, int]] | None = None) -> dict:
     """School-to-nearest-library network analysis. Export CSV, exact keyed routes, summary and report. Include snap connectors in destination choice and totals. New run_id required. A closure {u,v} removes both directions and all parallel edges; no closures means baseline. Threshold <=1850 m; speed is an explicit scenario assumption, never measured."""
     return engine.analyze(city, run_id, threshold_m, speed_kph, closures)
+
+
+@mcp.tool(annotations=READ)
+def walking_count_sites(city: str, site_budget: StrictInt = 3) -> dict:
+    """Suggest 1 to 10 links for field review on the open graph. Greedily capture additional
+    school-object routes within 1200 m of a library. Returns endpoints and directed edge keys.
+    Sites are candidates only. Route counts cannot establish pedestrian volumes."""
+    return counts.count_sites(city, site_budget)
+
+
+@mcp.tool(annotations=READ)
+def walking_passage_summary(station: str, start_utc: str, interval_minutes: StrictInt,
+                            counts_by_interval: list[StrictInt | None],
+                            source_kind: Literal["synthetic", "operator_supplied"]) -> dict:
+    """Summarize authorized aggregate crossings for one station code, line and direction.
+    Use consecutive intervals of 1, 5, 10, 15, 30 or 60 minutes over at most 24 h, starting
+    YYYY-MM-DDTHH:MMZ. Enter null for missing and 0 for observed zero. No identities or routes."""
+    return counts.passage_summary(station, start_utc, interval_minutes, counts_by_interval, source_kind)
 
 
 @mcp.tool(annotations=READ)

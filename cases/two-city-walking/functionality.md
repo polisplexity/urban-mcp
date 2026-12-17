@@ -4,6 +4,17 @@ The [offline package check](local-case.md) runs on a separate `serve-local` stdi
 
 The [offline study interface](local-study.md) starts only with `serve-study`. It exposes `walking_local_preflight`, `walking_local_accessibility`, `walking_local_compare` and `walking_local_read_artifact`. Only the accessibility tool writes a new run. The [transfer tests](../../urban_mcp_walking/test_transfer.py) check all four tools, complete pages, output hashes and recovery in an isolated workspace. There are no local acquisition tools, resources or prompts. No agent-host evidence is claimed for this interface.
 
+## Additional field planning tools
+
+The historical walking server now exposes 17 operations. The original 15
+retain their admission scope. See [pedestrian counts](pedestrian-counts.md)
+for the two additions, both tested over stdio without a new agent evaluation.
+
+| MCP tool | Input and operation | Evidence |
+|---|---|---|
+| `walking_count_sites` | OSMnx and NetworkX open-network paths, then greedy coverage of distinct school-object routes | Helsinki and Amsterdam native CSV and directed edge membership |
+| `walking_passage_summary` | Supplied counts for one line and direction on a regular UTC grid | Synthetic downtime, recorded zeros, partial and complete windows |
+
 ## Historical interface
 
 The admitted interface has **15 tools**, one static resource, two resource templates and one prompt. All tools run over a real stdio MCP subprocess and are compared with native artifacts/calculations. Current diagnostic checks are in `evidence/issue-39/<city>/mcp.json`; `evidence/<city>/mcp.json` preserves version 1. Host traces are separate evidence: an LLM need not exercise every parameter to establish the deterministic contract.
