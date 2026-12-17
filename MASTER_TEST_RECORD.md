@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Copyable connection settings · 17 December 2026
+
+An analyst can [generate stdio settings](launcher/README.md#generate-client-settings) for an installed launcher without editing a client profile. The [wheel check](tools/check_launcher.py) installed 0.5.0.dev5 in paths containing spaces on Windows with Python 3.11.9 and in a network-disabled Linux container with Python 3.12.14. It parsed the Codex TOML and generic JSON previews, compared them with normal output and launched each command without a shell. Each session discovered the index and starter, returned 8 kW and 6.5 kWh for the synthetic example, rejected an incomplete series and returned 0.9 kW and 1.6 kWh after correction.
+
+The first runtime fixture caught TOML timeouts nested under the environment table. Emitting the environment last fixed the mismatch. A Linux negative test initially retained an invalid module selection before the executable check. The corrected fixture tested those errors separately. Both platforms passed all seven launcher tests, including unchanged mock settings, quoted paths and rejection of mismatched response IDs. The response check assumes one request at a time.
+
+On Windows both generated commands also used a separate BIM runtime and selected only that module. Each returned 15 slabs from the [Esplan sample](cases/bim-footprints/ATTRIBUTION.md). These tests use a programmatic client. They do not establish host-specific configuration acceptance, model behavior or independent municipal qualification.
+
 ## Offline launcher · 17 December 2026
 
 An analyst can [install the development wheel](launcher/README.md) and compare simultaneous electricity demand before provisioning any city modules. Hatchling 1.27.0 built `urban-mcp` 0.5.0.dev4 from a clean Git export. The local SHA-256 matched the working-tree build. The wheel contains the launcher, gateway, interval calculation code, MIT license and synthetic fixture, with no operator files or historical dataset. No package was published.

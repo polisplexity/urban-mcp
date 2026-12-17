@@ -9,6 +9,8 @@ import tempfile
 import tomllib
 import unittest
 
+from tools.check_launcher import response_result
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -27,12 +29,66 @@ class LauncherTest(unittest.TestCase):
         self.env = os.environ.copy()
         self.env.pop("URBAN_MCP_MODULES", None)
 
-    def cli(self, *args, code=0, request=None):
-        script = "import sys; sys.path.insert(0, '.'); from urban_mcp_launcher.cli import main; sys.exit(main())"
-        result = subprocess.run([sys.executable, "-I", "-B", "-S", "-c", script, *args], cwd=self.folder,
-                                input=json.dumps(request), env=self.env, text=True, capture_output=True, timeout=15)
+    def cli(self, *args, code=0, request=None, launcher="urban-mcp"):
+        script = ("import sys; sys.argv.pop(0); sys.path.insert(0, '.'); "
+                  "from urban_mcp_launcher.cli import main; sys.exit(main())")
+        result = subprocess.run([sys.executable, "-I", "-B", "-S", "-X", "utf8", "-c", script, launcher, *args],
+                                cwd=self.folder, input=json.dumps(request), env=self.env,
+                                encoding="utf8", capture_output=True, timeout=15)
         self.assertEqual(result.returncode, code, result.stderr)
         return result.stdout
+
+    def executable(self):
+        directory = "León & O'Brien" if os.name == "nt" else 'León & "East" \\ $HOME'
+        path = self.folder / directory / ("urban-mcp.exe" if os.name == "nt" else "urban-mcp")
+        path.parent.mkdir()
+        path.touch()
+        path.chmod(0o755)
+        return path
+
+    def test_setup_round_trip_keeps_client_settings_and_omits_environment(self):
+        launcher = self.executable()
+        home = self.folder / "client"
+        home.mkdir()
+        self.env.update(CODEX_HOME=str(home), HOME=str(home), USERPROFILE=str(home),
+                        UNRELATED_SETTING="local-only", URBAN_MCP_MODULES="bim, walking")
+        for name in ("config.toml", "settings.json"):
+            (home / name).write_bytes(b"unrelated settings")
+        for client, parse, section in (("codex", tomllib.loads, "mcp_servers"), ("json", json.loads, "mcpServers")):
+            args = ("--runtime", self.runtime, "setup", "--client", client)
+            text = self.cli(*args, "--dry-run", launcher=launcher)
+            self.assertEqual(text, self.cli(*args, launcher=launcher))
+            self.assertNotIn("local-only", text)
+            entry = parse(text)[section]["urban_mcp"]
+            self.assertEqual(entry["command"], str(launcher))
+            self.assertEqual(entry["args"], ["--runtime", str(self.runtime), "serve"])
+            self.assertEqual(entry["env"], {"URBAN_MCP_MODULES": "walking,bim"})
+        self.assertEqual({p.name: p.read_bytes() for p in home.iterdir()},
+                         {"config.toml": b"unrelated settings", "settings.json": b"unrelated settings"})
+        self.assertEqual(list(self.runtime.iterdir()), [self.runtime / "cases"])
+
+    def test_setup_rejects_invalid_paths_and_profiles(self):
+        launcher = self.executable()
+        args = ("setup", "--client", "codex", "--dry-run")
+        directory = self.folder / "directory" / launcher.name
+        directory.mkdir(parents=True)
+        for invalid in (self.folder / launcher.name, directory, self.folder / "unrelated"):
+            self.assertEqual(self.cli(*args, launcher=invalid, code=1), "")
+        self.assertEqual(self.cli("--runtime", ".", *args, launcher=launcher, code=2), "")
+        if os.name != "nt":
+            launcher.chmod(0o644)
+            self.assertEqual(self.cli(*args, launcher=launcher, code=1), "")
+            launcher.chmod(0o755)
+        self.env["URBAN_MCP_MODULES"] = "bim,unknown"
+        self.assertEqual(self.cli("--runtime", self.runtime, *args, launcher=launcher, code=1), "")
+
+    def test_linear_client_rejects_early_stale_and_contradictory_responses(self):
+        reply = {"jsonrpc": "2.0", "id": 1, "result": {}}
+        self.assertEqual(response_result(reply, 1), {})
+        for fields, pending in (({"id": 2}, 1), ({}, 2), ({"id": True}, 1), ({"id": 1.0}, 1),
+                                ({"error": {}}, 1), ({"method": "initialize"}, 1), ({"result": None}, 1)):
+            with self.subTest(fields=fields, pending=pending), self.assertRaises(RuntimeError):
+                response_result({**reply, **fields}, pending)
 
     def test_doctor_and_sample_integrity(self):
         self.assertEqual(self.cli("version"), self.cli("--version"))

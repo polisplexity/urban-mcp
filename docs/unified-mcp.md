@@ -88,6 +88,8 @@ A restarted client reads the updated catalog. Running services start on demand. 
 
 ## Connect one client
 
+If you installed the development wheel, [generate the client settings](../launcher/README.md#generate-client-settings) for your installation. The configuration below starts the gateway directly from the checkout.
+
 For a full installation or a profile including `registry` or `shapely`, install the [Toolkit](https://github.com/polisplexity/urban-mcp-toolkit) in a sibling directory named `urban-mcp-toolkit` with its editable geometry extra. The tested revision was `9b75956`. Keep each runtime in its own environment. Build the images and prepare the licensed inputs using the relevant [case instructions](../README.md#executable-cases-on-main). Docker runs use the local images without pulling. The registry searches research metadata and never installs a candidate.
 
 After discovery, configure one stdio server. Replace both absolute paths with your local Python interpreter and checkout. Keep only this entry for Urban MCP in the client. A Codex TOML example follows.
