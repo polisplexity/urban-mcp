@@ -28,6 +28,8 @@ Original tools retain the pinned upstream numerical implementation, subject to p
 | `query_district_window` | Built | [Projected window](district-windows.md) against pinned district services, with paged positive-area intersections, native polygon differences and original MCP clipping. Whole-district population only. |
 | `read_vegetation_artifact` | Built | Allowlist, SHA/bytes and ≤12,000-character pages; reconstructed full summaries equal native; unsafe paths refused |
 | `render_vegetation_map` | Built | Actual classes/zone outlines/lowest shares with attribution; native/MCP PNG equality; receipt does not claim agent visual inspection |
+| `export_vegetation_atlas` | Built on GDAL KML and GeoPandas | [Flat SVG and 3D KML](atlas.md) of two district metrics, verified against the original conversion and every zone count |
+| `vegetation_map_at_point` | Built on PROJ, GeoPandas and Rasterio | Whole-zone shares and symbols at supplied WGS84 coordinates. Includes outside queries and invalid inputs. |
 
 Vegetation adds resource `vegetation://case`, templates `vegetation://{city}/manifest` and `vegetation://{city}/quality`, and prompt `municipal_vegetation_review`. The deterministic suite also fetches original catalog, per-file metadata, format/CRS/compression/glossary/resampling resource families and all original justification prompts. The original 21-tool schemas and named checks remain in each city's `mcp-tools.json`, `mcp-resources.json`, `mcp-prompts.json`, `mcp.json`. The 22nd tool has separate [protocol evidence](evidence/patch-replay-20261216.json). No new host observation covers it.
 

@@ -17,7 +17,7 @@ from shapely.geometry import shape
 from src.server import mcp
 from src.config import resolve_path
 from src.middleware.paths import validate_path
-from . import data, districts, engine, patches, radius
+from . import atlas, data, districts, engine, patches, radius
 from .interface import public_summary
 
 mcp._mcp_server.instructions = (
@@ -158,6 +158,28 @@ async def vegetation_compare(city: str, baseline_id: str, scenario_id: str) -> d
 async def read_vegetation_artifact(city: str, run_id: str, name: str = "summary.json", offset: int = 0, limit: int = 8000) -> dict:
     """Read allowlisted summary/zone/class CSV/GeoJSON/report text in pages of at most 12000 characters, with SHA-256. Follow next_offset until null for complete evidence; bounded pages prevent host truncation. PNG returns hash/size, not bytes; no arbitrary paths."""
     return await call(engine.read_artifact, city, run_id, name, offset, limit)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True})
+async def vegetation_map_at_point(city: str, longitude: StrictFloat, latitude: StrictFloat,
+                                  metric: str = "vegetation") -> dict:
+    """Read the 2021 map legend and whole-zone value at a WGS84 point after locked snapshot preparation.
+
+    Choose vegetation (includes cropland) or tree. Shared borders can return multiple
+    zones. This is a zone share, not a pixel reading. Heights are symbolic.
+    """
+    return await call(atlas.at_point, city, longitude, latitude, metric)
+
+
+@mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False, "idempotentHint": False})
+async def export_vegetation_atlas(city: str, run_id: str, metric: str = "vegetation") -> dict:
+    """Create a fresh analysis plus printable SVG, 3D KML and legend in a new mounted result directory.
+
+    Prepare the locked snapshot first. Choose vegetation (includes cropland) or tree.
+    Both maps encode 2021 zone shares of valid land. Height is symbolic, never measured.
+    Returns paths, file hashes, band counts, credits and the five lowest shares.
+    """
+    return await call(atlas.export, city, run_id, metric)
 
 
 @mcp.tool()

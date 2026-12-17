@@ -1,5 +1,12 @@
 # Reviewed vegetation evidence
 
+The [atlas](../atlas.md) records both legends and point queries in
+[Helsinki](helsinki/atlas-20261217.json) and [Amsterdam](amsterdam/atlas-20261217.json).
+The [atlas replay](atlas-replay-20261217.json) pins the implementation,
+the previous radius receipt and local export hashes. CI recreates the
+maps from the locked sources and compares the two city receipts.
+The SVG and KML files remain on the mounted volume. Heights are symbolic.
+
 The [radius replay](radius-replay-20261216.json) pins the new sources and
 the previous district receipt. The [Helsinki](helsinki/radius-20261216.json)
 and [Amsterdam](amsterdam/radius-20261216.json) fixtures include the same

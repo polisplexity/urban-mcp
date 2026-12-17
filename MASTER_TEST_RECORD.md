@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Can a map for print and a 3D layer report the same shares? · 17 December 2026
+
+The [vegetation atlas](cases/two-city-vegetation/atlas.md) adds `export_vegetation_atlas` and `vegetation_map_at_point`. Of 34 [Helsinki zones](cases/two-city-vegetation/evidence/helsinki/atlas-20261217.json), two fall below 20% mapped vegetation on valid land. In [Amsterdam](cases/two-city-vegetation/evidence/amsterdam/atlas-20261217.json) the count is 26 of 111. The corresponding tree-class counts are three and 39. Extrusions encode historical land shares. No physical heights are measured.
+
+The two suites checked every SVG ring, KML geometry against original GDAL MCP conversion, colour and symbolic height for both metrics. The first Amsterdam verification failed on whitespace between SVG subpaths. The corrected reader splits and trims each ring before checking vertices. GeoPandas 1.1.1, Shapely 2.1.2, Rasterio 1.4.3 and FastMCP 2.12.3 passed 376 checks in Helsinki and 745 in Amsterdam across 26 tools per city. All 27 synthetic contracts and 69 original server regressions passed. Viewer-specific display, agent evaluation of the additions and independent qualification remain open.
+
 ## Where does developed land account for a larger share? · 17 December 2026
 
 The [England land-use comparison](cases/england-land-use/README.md) uses the April 2022 DLUHC district tables. Manchester recorded 51.09% developed use against Birmingham's 41.42%, despite 5,184.73 fewer developed hectares. A separate 10 ha transfer from vacant to residential land in Manchester raises the residential share by 0.0865 percentage points under a fixed-area assumption. This is arithmetic only. Site availability and development feasibility remain unknown.

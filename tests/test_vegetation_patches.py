@@ -80,12 +80,44 @@ class PatchEvidence(unittest.TestCase):
                 x0, y0, x1, y1 = args["bounds"]
                 self.assertAlmostEqual(row["covered_m2"] + row["outside_districts_m2"], (x1-x0)*(y1-y0), places=2)
 
+    def test_atlas_replay_preserves_prior_receipts_and_maps(self):
+        latest = read(EVIDENCE / "atlas-replay-20261217.json")
+        prior = EVIDENCE / "radius-replay-20261216.json"
+        self.assertEqual(latest["previous_radius_replay_sha256"], digest(prior))
+        self.assertEqual(latest["source_sha256"],
+                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        self.assertEqual(latest["recipe_sha256"], digest(CASE / "recipe.json"))
+        self.assertFalse(latest["new_host_runs"])
+        self.assertFalse(latest["independent_review"])
+        self.assertEqual(latest["operations"], ["export_vegetation_atlas", "vegetation_map_at_point"])
+        for city, checks, zones in [("helsinki", 376, 34), ("amsterdam", 745, 111)]:
+            record = latest["cities"][city]
+            old = read(prior)["cities"][city]
+            self.assertEqual(record["tools_exercised"], sorted(old["tools_exercised"] + latest["operations"]))
+            self.assertEqual(record["checks_passed"], checks)
+            for key in ("input_manifest_sha256", "radius_sha256", "patches_csv_sha256",
+                        "patches_json_sha256", "district_windows_sha256"):
+                self.assertEqual(record[key], old[key])
+            path = EVIDENCE / city / "atlas-20261217.json"
+            self.assertEqual(record["atlas_sha256"], digest(path))
+            evidence = read(path)
+            self.assertEqual(evidence["manifest_sha256"], record["input_manifest_sha256"])
+            for metric, codes in [("tree", [10]), ("vegetation", [10, 20, 30, 40, 90, 95, 100])]:
+                layer = evidence["maps"][metric]
+                self.assertEqual(layer["codes"], codes)
+                self.assertEqual(sum(band["zones"] for band in layer["legend"]), zones)
+                self.assertEqual(set(record["exports"][metric]), {"atlas.svg", "atlas.kml"})
+                for row in [layer["match"], *layer["lowest"]]:
+                    share = row["pixels"] / row["valid_land_pixels"]
+                    self.assertAlmostEqual(row["percent"], share * 100, delta=1e-6)
+                    self.assertAlmostEqual(row["display_m"], share * 2000, delta=1e-6)
+                    self.assertEqual(row["color"], layer["legend"][min(int(share * 5), 4)]["color"])
+
     def test_radius_replay_preserves_prior_results_and_class_denominators(self):
         latest = read(EVIDENCE / "radius-replay-20261216.json")
         prior = EVIDENCE / "district-replay-20261216.json"
         self.assertEqual(latest["previous_district_replay_sha256"], digest(prior))
-        self.assertEqual(latest["source_sha256"],
-                         {p.name: digest(p) for p in (ROOT / "urban_mcp_vegetation").glob("*.py")})
+        self.assertEqual(latest["source_sha256"]["radius.py"], digest(ROOT / "urban_mcp_vegetation/radius.py"))
         self.assertEqual(latest["recipe_sha256"], digest(CASE / "recipe.json"))
         self.assertFalse(latest["new_host_runs"])
         self.assertFalse(latest["independent_review"])

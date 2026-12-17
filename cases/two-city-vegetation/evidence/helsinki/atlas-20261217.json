@@ -1,0 +1,226 @@
+{
+  "city": "helsinki",
+  "zones": 34,
+  "credits": [
+    "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "WorldCover v200 · CC BY 4.0 · Reprojected and aggregated by zone",
+    "City of Helsinki Service Map; City of Helsinki Urban Research and Statistics / Statistics Finland · CC-BY-4.0"
+  ],
+  "manifest_sha256": "e8516c9db08a78f584cc9156c261dd82581ffe3f23fa0dbf9e9fc00636a7da32",
+  "height_rule": "20 display metres per percentage point. Symbolic height only.",
+  "denominator": "Share of valid land pixels in each zone. Water and NoData excluded.",
+  "maps": {
+    "vegetation": {
+      "legend": [
+        {
+          "label": "0 to <20%",
+          "color": "#f5d49b",
+          "zones": 2
+        },
+        {
+          "label": "20 to <40%",
+          "color": "#c2dbae",
+          "zones": 4
+        },
+        {
+          "label": "40 to <60%",
+          "color": "#72ba99",
+          "zones": 12
+        },
+        {
+          "label": "60 to <80%",
+          "color": "#27877e",
+          "zones": 13
+        },
+        {
+          "label": "80 to 100%",
+          "color": "#104e56",
+          "zones": 3
+        },
+        {
+          "label": "No valid land",
+          "color": "#c8cbd2",
+          "zones": 0
+        }
+      ],
+      "point": [
+        24.9414,
+        60.1719
+      ],
+      "match": {
+        "zone_id": "101",
+        "name": "Vironniemi",
+        "pixels": 3794,
+        "valid_land_pixels": 20425,
+        "percent": 18.575275,
+        "band": 0,
+        "color": "#f5d49b",
+        "display_m": 371.505508
+      },
+      "codes": [
+        10,
+        20,
+        30,
+        40,
+        90,
+        95,
+        100
+      ],
+      "lowest": [
+        {
+          "zone_id": "301",
+          "name": "Kallio",
+          "pixels": 3858,
+          "valid_land_pixels": 26876,
+          "percent": 14.354815,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 287.096294
+        },
+        {
+          "zone_id": "101",
+          "name": "Vironniemi",
+          "pixels": 3794,
+          "valid_land_pixels": 20425,
+          "percent": 18.575275,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 371.505508
+        },
+        {
+          "zone_id": "103",
+          "name": "Kampinmalmi",
+          "pixels": 9161,
+          "valid_land_pixels": 43218,
+          "percent": 21.197186,
+          "band": 1,
+          "color": "#c2dbae",
+          "display_m": 423.943727
+        },
+        {
+          "zone_id": "303",
+          "name": "Vallila",
+          "pixels": 7172,
+          "valid_land_pixels": 26109,
+          "percent": 27.469455,
+          "band": 1,
+          "color": "#c2dbae",
+          "display_m": 549.3891
+        },
+        {
+          "zone_id": "304",
+          "name": "Pasila",
+          "pixels": 13109,
+          "valid_land_pixels": 43922,
+          "percent": 29.846091,
+          "band": 1,
+          "color": "#c2dbae",
+          "display_m": 596.921816
+        }
+      ]
+    },
+    "tree": {
+      "legend": [
+        {
+          "label": "0 to <20%",
+          "color": "#f5d49b",
+          "zones": 3
+        },
+        {
+          "label": "20 to <40%",
+          "color": "#c2dbae",
+          "zones": 4
+        },
+        {
+          "label": "40 to <60%",
+          "color": "#72ba99",
+          "zones": 20
+        },
+        {
+          "label": "60 to <80%",
+          "color": "#27877e",
+          "zones": 7
+        },
+        {
+          "label": "80 to 100%",
+          "color": "#104e56",
+          "zones": 0
+        },
+        {
+          "label": "No valid land",
+          "color": "#c8cbd2",
+          "zones": 0
+        }
+      ],
+      "point": [
+        24.9414,
+        60.1719
+      ],
+      "match": {
+        "zone_id": "101",
+        "name": "Vironniemi",
+        "pixels": 2799,
+        "valid_land_pixels": 20425,
+        "percent": 13.703794,
+        "band": 0,
+        "color": "#f5d49b",
+        "display_m": 274.075887
+      },
+      "codes": [
+        10
+      ],
+      "lowest": [
+        {
+          "zone_id": "301",
+          "name": "Kallio",
+          "pixels": 3557,
+          "valid_land_pixels": 26876,
+          "percent": 13.234856,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 264.697128
+        },
+        {
+          "zone_id": "101",
+          "name": "Vironniemi",
+          "pixels": 2799,
+          "valid_land_pixels": 20425,
+          "percent": 13.703794,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 274.075887
+        },
+        {
+          "zone_id": "103",
+          "name": "Kampinmalmi",
+          "pixels": 8419,
+          "valid_land_pixels": 43218,
+          "percent": 19.480309,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 389.606183
+        },
+        {
+          "zone_id": "303",
+          "name": "Vallila",
+          "pixels": 5770,
+          "valid_land_pixels": 26109,
+          "percent": 22.099659,
+          "band": 1,
+          "color": "#c2dbae",
+          "display_m": 441.993182
+        },
+        {
+          "zone_id": "304",
+          "name": "Pasila",
+          "pixels": 12522,
+          "valid_land_pixels": 43922,
+          "percent": 28.509631,
+          "band": 1,
+          "color": "#c2dbae",
+          "display_m": 570.192614
+        }
+      ]
+    }
+  }
+}

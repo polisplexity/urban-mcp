@@ -28,6 +28,10 @@ The [review guide](docs/local-candidate-review.md) identifies the changes over `
 
 The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pull/1) → [inventory #37](https://github.com/polisplexity/urban-mcp/pull/37) → [walking #38](https://github.com/polisplexity/urban-mcp/pull/38) → [diagnostics #40](https://github.com/polisplexity/urban-mcp/pull/40) → [vegetation #42](https://github.com/polisplexity/urban-mcp/pull/42) → [SUMO #43](https://github.com/polisplexity/urban-mcp/pull/43) → [SWMM #45](https://github.com/polisplexity/urban-mcp/pull/45). Use `main` for current reproduction. Historical branches and versioned failed observations remain available for audit.
 
+## Export maps for print and 3D
+
+The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG map and a KML layer from the same district observations in Amsterdam and Helsinki. Look up a zone at a point or compare mapped vegetation and the tree class for 2021. Extrusion height represents a percentage of land pixels.
+
 ## Compare district land use
 
 The [England land-use server](cases/england-land-use/README.md) searches 309 districts, compares hectares and shares across 13 groups, and tests hypothetical transfers at fixed area. It runs offline with April 2022 statistics. Manchester had a higher developed share than Birmingham despite having fewer developed hectares. The [stdio result](cases/england-land-use/evidence/stdio.json) records the difference and the limits of the comparison.

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sys
 import time
+import xml.etree.ElementTree as ET
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -17,10 +18,11 @@ from mcp.client.stdio import stdio_client
 import numpy as np
 from pydantic import AnyUrl
 import rasterio
+import shapely
 from rasterio.features import geometry_mask, geometry_window
 from rasterio.windows import Window, bounds as window_bounds
 
-from . import data, engine, patches
+from . import atlas, data, engine, patches
 from .interface import public_summary
 from . import interface
 
@@ -250,6 +252,99 @@ async def check_radius(city, invoke, check, justify, folder, work, out):
     })
 
 
+def verify_maps(folder, meta, zones, indexed, original):
+    """Decode both files and check each symbol against independently verified class counts."""
+    svg = ET.parse(folder/"atlas.svg")
+    kml = ET.parse(folder/"atlas.kml")
+    ns = "{http://www.opengis.net/kml/2.2}"
+    paths = list(svg.iter("{http://www.w3.org/2000/svg}path"))
+    marks = list(kml.iter(ns+"Placemark"))
+    restored = gpd.read_file(folder/"atlas.kml")
+    raw = gpd.read_file(original)
+    styles = {style.attrib["id"]: style.findtext(ns+"PolyStyle/"+ns+"color")
+              for style in kml.iter(ns+"Style")}
+    if not all(len(v) == len(zones) for v in (paths, marks, raw, restored)):
+        raise ValueError("Zone count changed during export")
+    for doc in (svg, kml):
+        visible = " ".join(doc.getroot().itertext())
+        if any(text not in visible for text in [*meta["credits"], meta["denominator"]]):
+            raise ValueError("Missing attribution or denominator")
+    x0, y0, x1, y1 = zones.total_bounds
+    scale = min(718/(x1-x0), 610/(y1-y0))
+    errors = []
+    counts = [0]*6
+    for i, (zone, path, mark) in enumerate(zip(zones.itertuples(), paths, marks, strict=True)):
+        key = zone.zone_id
+        row = indexed[key]
+        pixels = sum(row["class_counts"][str(code)] for code in meta["codes"])
+        land = row["valid_land_pixels"]
+        band = sum(pixels/land >= bound for bound in (.2, .4, .6, .8)) if land else 5
+        counts[band] += 1
+        color = atlas.PALETTE[band]
+        fields = {item.attrib["name"]: item.findtext(ns+"value") for item in mark.iter(ns+"Data")}
+        style = mark.findtext(ns+"styleUrl")[1:]
+        geometry = restored.geometry.iloc[i]
+        height = 2000*pixels/land if land else 0
+        rings = [ring for part in shapely.get_parts(zone.geometry) for ring in (part.exterior, *part.interiors)]
+        segments = [s.strip() for s in path.attrib["d"].rstrip("Z").split("Z")]
+        same_shape = len(rings) == len(segments)
+        for ring, segment in zip(rings, segments):
+            coords = np.array([list(map(float, pair.split(","))) for pair in segment.removeprefix("M").split()])
+            projected = (coords - [401, 467]) / [scale, -scale] + [(x0+x1)/2, (y0+y1)/2]
+            same_shape &= np.allclose(projected, np.asarray(ring.coords), atol=.001, rtol=0)
+        if not (same_shape and path.attrib["fill-rule"] == "evenodd"
+                and path.attrib["data-zone"] == key == fields["zone_id"]
+                and int(fields["pixels"]) == pixels == int(path.attrib["data-count"])
+                and int(fields["valid_land_pixels"]) == land == int(path.attrib["data-land"])
+                and path.attrib["fill"] == color and style == f"band{band}"
+                and styles[style] == "ff" + bytes.fromhex(color[1:])[::-1].hex()
+                and all(p.findtext(ns+"altitudeMode") == "relativeToGround"
+                        and p.findtext(ns+"extrude") == str(int(height > 0)) for p in mark.iter(ns+"Polygon"))
+                and geometry.is_valid and geometry.has_z
+                and np.allclose(shapely.get_coordinates(geometry, include_z=True)[:, 2], height, atol=1e-6, rtol=0)
+                and geometry.hausdorff_distance(raw.geometry.iloc[i]) < 1e-8
+                and abs(geometry.area - raw.geometry.iloc[i].area) < 1e-10):
+            errors.append(key)
+    return counts, errors
+
+
+async def check_atlas(city, prefix, invoke, check, out, work, vector, zones, indexed):
+    plain = work/"plain.kml"
+    await invoke("vector_convert", {"uri": str(vector), "output": str(plain), "driver": "KML"})
+    point = {"helsinki": [24.9414, 60.1719], "amsterdam": [4.8936, 52.3731]}[city]
+    examples = {}
+    for metric in ("vegetation", "tree"):
+        native = atlas.export(city, prefix+"-local-"+metric, metric)
+        request = {"city": city, "run_id": prefix+"-atlas-"+metric, "metric": metric}
+        remote = await invoke("export_vegetation_atlas", request)
+        folder = Path(remote["directory"])
+        check("identical native and MCP atlas outputs " + metric,
+              {k: v for k, v in native.items() if k not in ("directory", "run_id")} ==
+              {k: v for k, v in remote.items() if k not in ("directory", "run_id")}
+              and all(data.sha(folder/name) == rec["sha256"] for name, rec in remote["files"].items()))
+        counts, errors = verify_maps(folder, remote, zones, indexed, plain)
+        check("SVG vertices, original KML geometry, colour and height for every zone " + metric,
+              not errors and counts == [r["zones"] for r in remote["legend"]], errors)
+        args = {"city": city, "longitude": point[0], "latitude": point[1], "metric": metric}
+        result = await invoke("vegetation_map_at_point", args)
+        match, = result["matches"]
+        field = "vegetation_pixels" if metric == "vegetation" else "tree_class_pixels"
+        check("map point matches named zone totals " + metric,
+              result == atlas.at_point(**args) and match["pixels"] == indexed[match["zone_id"]][field]
+              and match["zone_id"] == {"helsinki": "101", "amsterdam": "WK0363AE"}[city])
+        examples[metric] = {"legend": remote["legend"], "point": point, "match": match,
+                            "codes": remote["codes"], "lowest": remote["lowest"]}
+    await invoke("export_vegetation_atlas", request, error="already exists")
+    await invoke("export_vegetation_atlas", {**request, "run_id": "../outside"}, error="run_id must")
+    await invoke("vegetation_map_at_point", {**args, "longitude": 200}, error="WGS84")
+    await invoke("vegetation_map_at_point", {**args, "metric": "canopy"}, error="Choose vegetation")
+    outside = await invoke("vegetation_map_at_point", {**args, "longitude": 0, "latitude": 0})
+    check("outside all zone boundaries", not outside["matches"])
+    data.dump(out/"atlas.json", {"city": city, "zones": len(zones), "credits": remote["credits"],
+              "manifest_sha256": remote["source"]["manifest_sha256"], "height_rule": atlas.HEIGHT_RULE,
+              "denominator": atlas.DENOMINATOR, "maps": examples})
+
+
 async def run(city):
     prefix = "check-" + uuid4().hex[:8]
     evidence = {"city": city, "transport": "MCP SDK real stdio subprocess", "checks": [], "tools_exercised": [], "failures": []}
@@ -340,7 +435,10 @@ async def run(city):
             tools = (await client.list_tools()).tools
             names = {t.name for t in tools}
             data.dump(out/"mcp-tools.json", [t.model_dump(mode="json") for t in tools])
-            check("original 13 tools plus eleven municipal tools are exposed", len(names) == 24)
+            check("original 13 tools plus thirteen municipal tools are exposed", len(names) == 26)
+            check("atlas reader and writer annotations", {t.name: t.annotations.readOnlyHint for t in tools
+                  if t.name in ("vegetation_map_at_point", "export_vegetation_atlas")} ==
+                  {"vegetation_map_at_point": True, "export_vegetation_atlas": False})
             radius_tool = next(t for t in tools if t.name == "landcover_radius")
             check("landcover radius is read only", radius_tool.annotations.readOnlyHint is True)
             district_tool = next(t for t in tools if t.name == "query_district_window")
@@ -443,6 +541,7 @@ async def run(city):
             source_zones = gpd.read_file(vector)
             restored = gpd.read_file(converted)
             check("original conversion preserves zone IDs and geometry", restored.zone_id.tolist() == source_zones.zone_id.tolist() and restored.geometry.geom_equals_exact(source_zones.geometry,1e-9).all())
+            await check_atlas(city, prefix, invoke, check, out, work, vector, zones, indexed)
 
             async def justify(tool, domain, prompt, arguments, method):
                 result = await client.get_prompt(prompt, {k:json.dumps(v) if isinstance(v,(dict,list)) else str(v) for k,v in arguments.items()})
