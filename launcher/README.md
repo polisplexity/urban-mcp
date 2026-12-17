@@ -1,14 +1,14 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev1-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev2-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
-From a clean source checkout, build once on a machine that can install the build backend in [pyproject.toml](../pyproject.toml). The package has no runtime dependencies. No published package or release tag is assumed.
+From a clean source checkout, build once on a machine that can install the build backend in [pyproject.toml](../pyproject.toml). The base package has no runtime dependencies. The optional `geo` extra enables [study boundaries](#set-a-study-area). No published package or release tag is assumed.
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev1-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev2-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev1-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev2-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -79,7 +79,41 @@ For example, ask your AI to create two studies, list them and select the first b
 
 Each project directory uses a generated 32-character lowercase hexadecimal ID. Its `project.json` stores schema version 1, the matching ID, display name and UTC creation time. The separate `inputs`, `prepared` and `outputs` directories start empty. Preserve the entire directory when backing up a study. Inconsistent records and linked project directories are rejected. Inspect unavailable entries locally before restoring from backup.
 
-Every client with this root can list its project metadata and explicitly select any of its projects. Use separate roots and OS permissions for separate trust groups. Keep the local filesystem under operator control during use. These tools do not protect against another process replacing files during a request. Selection does not redirect existing case workspaces or the command-line export destination. Study boundaries and layer imports are separate roadmap items.
+Every client with this root can list its project metadata and explicitly select any of its projects. Use separate roots and OS permissions for separate trust groups. Keep the local filesystem under operator control during use. These tools do not protect against another process replacing files during a request. Selection does not redirect existing case workspaces or the command-line export destination.
+
+## Set a study area
+
+Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
+
+```sh
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev2-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev2-py3-none-any.whl[geo]"
+```
+
+Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
+
+```json
+{
+  "name": "Valley",
+  "source_id": "Synthetic triangle v1",
+  "license": "MIT",
+  "municipal_code": "0001",
+  "crs": "EPSG:4326",
+  "units": "degree",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[-75, 45], [-74, 45], [-75, 46], [-75, 45]]]
+  }
+}
+```
+
+For code or name lookup, put a UTF-8 JSON array of boundary objects in the selected project's `inputs/boundaries.json`. Supply `project_id` and `municipal_code` or `name` instead of `boundary`. Codes are exact strings with leading zeros preserved. Names use Unicode normalization and case-insensitive matching. Supplying both narrows the match. An ambiguous name requires a unique selector or an explicit polygon. The server performs no remote lookup. It does not certify official codes or usage rights.
+
+Give each source a stable `source_id` identifying the asset and edition. Include `license` and `municipal_code` when available. Use a 2D Polygon or MultiPolygon with closed rings, at most 50,000 positions and a two-axis EPSG CRS. Supply x then y, meaning longitude then latitude for geographic `degree`, or easting then northing for projected `m`. Split antimeridian crossings first. The tool checks coordinate structure, geographic ranges, CRS units and polygon topology. It does not repair geometry, convert units, reproject coordinates or verify that the declared CRS is appropriate for the location.
+
+Each success adds a numbered directory under `prepared/study-areas/`. Its `area.json` holds the full boundary and versioned receipt. The catalog and each receipt are limited to 8 MiB. Reopening returns the latest summary and verifies the hashes. The boundary SHA-256 covers geometry, CRS and units in sorted compact JSON. Coordinate order and numeric representation matter. The record SHA-256 also covers source fields, project ID, timestamp and revision. These checks detect changes, without authenticating the source. Keep prior revisions intact and use a single writer per project.
+
+To exercise both input methods, run the [wheel check](#repeat-the-wheel-check) with the additional argument `--geo-wheels` followed by the local dependency folder. It verifies rejection of ambiguous names, missing CRS and invalid geometry, then selects by code and reopens the project.
 
 ## Calculate and export
 
@@ -143,4 +177,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev1-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev2-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

@@ -8,7 +8,7 @@ Open infrastructure that lets any MCP-capable agent operate urban open-source to
 
 ## Connect the local tools through one server
 
-With the [project option](launcher/README.md#create-and-reopen-projects), an MCP client can create studies in an operator-selected directory, list them and reopen one by ID. The selected project is local to that connection. Project directories start empty.
+With the [project option](launcher/README.md#create-and-reopen-projects), an MCP client can create studies in an operator-selected directory, list them and reopen one by ID. The selected project is local to that connection. Install the optional geometry libraries to [set a study area](launcher/README.md#set-a-study-area) from a polygon or a local municipal boundary catalog.
 
 For a first offline calculation, [install the development launcher](launcher/README.md) and ask your client to run `starter_load_summary`. The bundled school and library example uses synthetic data. You can also supply aligned electricity demand series. The starter requires Python 3.11+ and runs without the case images.
 

@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Local study boundaries · 17 December 2026
+
+An analyst can [set a study area](launcher/README.md#set-a-study-area) in an explicitly selected project using a supplied polygon or a local catalog. Launcher 0.6.0.dev2 with Shapely 2.1.2 and pyproj 3.7.2 passed the offline wheel check on Windows with Python 3.11.9 and network-disabled Linux with Python 3.12.14. Two unrelated synthetic triangles shared a name. The direct EPSG:4326 polygon was recorded in degrees. Ambiguous lookup, an empty polygon and missing CRS failed. The exact string code `002` then selected the EPSG:32633 polygon in metres. After restart, the second revision reopened with its hashes and the first remained byte-identical.
+
+The first Windows stdio call timed out during native module loading while the input worker was running. Increasing the wait from 10 to 45 seconds did not resolve it. Loading the optional libraries during tool discovery before starting that worker passed with the original 10-second response limit. Separate regressions exercised a MultiPolygon, a self-intersection, invalid units, links, changed metadata and selection isolation.
+
+The local catalog supplies names, codes and provenance. No official register was queried. The checks do not establish source authority, legal boundaries, accuracy of the declared CRS, suitability of a projection for a location or independent municipal qualification. No coordinate transformation was performed.
+
 ## Project creation and selection · 17 December 2026
 
 An analyst can [create and reopen studies](launcher/README.md#create-and-reopen-projects) in a private local directory with launcher 0.6.0.dev1. The wheel check ran on Windows with Python 3.11.9 and on network-disabled Linux with Python 3.12.14. Creation left the selection unchanged, invalid IDs failed and a fresh stdio process listed the original records without inheriting a selection. Explicit reselection returned identical metadata. Reinstallation and uninstall preserved both manifests.

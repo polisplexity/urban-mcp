@@ -11,6 +11,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = []
 
+[project.optional-dependencies]
+geo = ["shapely==2.1.2", "pyproj==3.7.2"]
+
 [project.scripts]
 urban-mcp = "urban_mcp_launcher.cli:main"
 
@@ -24,6 +27,8 @@ only-include = [
   "launcher/urban_mcp_launcher/metadata.py",
   "launcher/urban_mcp_launcher/projects.py",
   "launcher/urban_mcp_launcher/settings.py",
+  "launcher/urban_mcp_launcher/storage.py",
+  "launcher/urban_mcp_launcher/study_area.py",
   "launcher/urban_mcp_launcher/example.json",
   "tools/unified_mcp.py",
   "urban_mcp_load/prepare.py",
@@ -43,6 +48,8 @@ only-include = [
   "launcher/urban_mcp_launcher/metadata.py",
   "launcher/urban_mcp_launcher/projects.py",
   "launcher/urban_mcp_launcher/settings.py",
+  "launcher/urban_mcp_launcher/storage.py",
+  "launcher/urban_mcp_launcher/study_area.py",
   "launcher/urban_mcp_launcher/example.json",
   "tools/unified_mcp.py",
   "urban_mcp_load/prepare.py",
