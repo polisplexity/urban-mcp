@@ -28,6 +28,10 @@ The [review guide](docs/local-candidate-review.md) identifies the changes over `
 
 The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pull/1) → [inventory #37](https://github.com/polisplexity/urban-mcp/pull/37) → [walking #38](https://github.com/polisplexity/urban-mcp/pull/38) → [diagnostics #40](https://github.com/polisplexity/urban-mcp/pull/40) → [vegetation #42](https://github.com/polisplexity/urban-mcp/pull/42) → [SUMO #43](https://github.com/polisplexity/urban-mcp/pull/43) → [SWMM #45](https://github.com/polisplexity/urban-mcp/pull/45). Use `main` for current reproduction. Historical branches and versioned failed observations remain available for audit.
 
+## Compare district land use
+
+The [England land-use server](cases/england-land-use/README.md) searches 309 districts, compares hectares and shares across 13 groups, and tests hypothetical transfers at fixed area. It runs offline with April 2022 statistics. Manchester had a higher developed share than Birmingham despite having fewer developed hectares. The [stdio result](cases/england-land-use/evidence/stdio.json) records the difference and the limits of the comparison.
+
 ## Try a synthetic route over MCP
 
 Start with [`check_sumo_hello_inputs`](cases/sumo-reference-hello/trip.md#check-the-inputs) to verify the synthetic files and their required units. Use [`inspect_sumo_hello_route`](cases/sumo-reference-hello/binding.md) to examine the network and [`run_sumo_hello_trip`](cases/sumo-reference-hello/trip.md) to compare the original server with [native SUMO](cases/sumo-reference-hello/README.md#run-the-native-trip). The car travelled 496 m in 49 simulated seconds. The [four host exercises](cases/sumo-reference-hello/handoff.md) cover a valid trip and three failures. This tutorial runs separately from the municipal traffic experiments.

@@ -1,0 +1,86 @@
+{
+  "mcp_sdk": "1.30.0",
+  "protocol": "2025-11-25",
+  "transport": "stdio",
+  "calls_including_rejections": {
+    "find_land_use_areas": 15,
+    "compare_land_use": 160,
+    "land_use_scenario": 6
+  },
+  "expected_rejections": 9,
+  "districts_checked": 309,
+  "native_matches": true,
+  "recovery": true,
+  "left": {
+    "code": "E08000003",
+    "name": "Manchester",
+    "total_ha": 11564.836802
+  },
+  "right": {
+    "code": "E08000025",
+    "name": "Birmingham",
+    "total_ha": 26779.105879
+  },
+  "developed": {
+    "label": "Developed use",
+    "left": {
+      "ha": 5908.229556,
+      "percent": 51.087877
+    },
+    "right": {
+      "ha": 11092.954573,
+      "percent": 41.423917
+    },
+    "difference_ha": -5184.725017,
+    "difference_pp": 9.66396
+  },
+  "gardens": {
+    "type": "non_developed",
+    "label": "Residential gardens",
+    "left": {
+      "ha": 2410.468518,
+      "percent": 20.843083
+    },
+    "right": {
+      "ha": 7734.465716,
+      "percent": 28.882464
+    },
+    "difference_ha": -5323.997198,
+    "difference_pp": -8.039382
+  },
+  "synthetic_transfer": {
+    "vacant": {
+      "reported": {
+        "ha": 52.116605,
+        "percent": 0.450647
+      },
+      "hypothetical": {
+        "ha": 42.116605,
+        "percent": 0.364178
+      },
+      "difference_pp": -0.086469
+    },
+    "residential": {
+      "reported": {
+        "ha": 1049.900342,
+        "percent": 9.078384
+      },
+      "hypothetical": {
+        "ha": 1059.900342,
+        "percent": 9.164853
+      },
+      "difference_pp": 0.086469
+    }
+  },
+  "source": {
+    "observation": "April 2022",
+    "boundary": "England local authority districts, 2021 boundaries at mean high tide",
+    "source": "DLUHC, Land use in England 2022, P400b group totals in hectares",
+    "url": "https://assets.publishing.service.gov.uk/media/63590544d3bf7f0bda9c614b/Live_Tables_-_Land_Use_Stock_2022.ods",
+    "workbook_sha256": "395007ff30ae0b1648d92d6d85679d08ba1fc2d582dc96a2463df41d7e425677",
+    "extract_sha256": "53c9ff7156dd4a3fba8506120fdbb3829e522b2035dfdf0a553bdd80a0aaad15",
+    "attribution": "Contains public sector information licensed under the Open Government Licence v3.0. Crown copyright 2022. Adapted from DLUHC.",
+    "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+  },
+  "limits": "Shares use the published grand total including water. A dash is returned as null. Gardens are separate from residential use. Vacant land is a separate class. These figures do not establish zoning, buildability or current use."
+}
