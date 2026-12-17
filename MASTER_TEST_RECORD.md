@@ -2,6 +2,12 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Did the four Konstanz sites reach their peaks together? · 17 December 2026
+
+The [electric load comparison](cases/electric-load/README.md) uses September 2016 grid imports from Open Power System Data and CoSSMic. Among 640 common hours, the highest simultaneous mean was 282.870 kW and the separate maxima summed to 306.264 kW. Including 80 differences affected by interpolation markers changes the latter to 310.514 kW. No shared feeder, capacity or savings is inferred.
+
+Python 3.12.14, pandapower 3.5.6, OpenDSSDirect.py 0.9.4 and MCP SDK 1.30.0 reproduced 2,880 values per binding. The [stdio check](cases/electric-load/evidence/stdio.json) covers 78 calls including nine expected errors and recovery. A separate client checked 22 summaries and 660 daily profiles against decimal differences of the original counters, including nulls at excluded hours. This verifies the profile arithmetic. No power flow, calibration, host-agent trial or independent review was performed.
+
 ## What happens to heating when office lighting falls? · 17 December 2026
 
 The [Chicago reference office](cases/building-energy/README.md) tests weekday lighting at 90%, 75%, 60% and 45% of installed power during the 08:00 to 17:00 period. At 60%, annual electricity falls by 4,047.05 kWh and gas input rises by 1,202.14 kWh relative to 90%. Each alternative changes 2,268 hourly lighting values. These are typical-year simulations of a reference building.
