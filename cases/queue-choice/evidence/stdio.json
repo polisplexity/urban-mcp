@@ -1,0 +1,237 @@
+{
+  "calls": {
+    "bike_queue_scenario": 18,
+    "queue_from_counts": 23,
+    "queue_seed_sweep": 4
+  },
+  "expected_errors": [
+    "Hamburg date",
+    "spread or batch",
+    "Service time",
+    "Seed must",
+    "integer counts",
+    "800 total",
+    "valid integer",
+    "valid integer",
+    "exactly one",
+    "exactly one"
+  ],
+  "mcp": "1.30.0",
+  "mesa": "3.3.1",
+  "monday_seed_one": {
+    "random_line": {
+      "arrivals": 264,
+      "maximum_wait_seconds": 1148,
+      "mean_wait_seconds": 289.833,
+      "p95_wait_seconds": 989,
+      "seconds_beyond_horizon": 27,
+      "served_by_counter": [
+        119,
+        145
+      ],
+      "total_wait_seconds": 76516,
+      "waited": 188
+    },
+    "shared_line": {
+      "arrivals": 264,
+      "maximum_wait_seconds": 290,
+      "mean_wait_seconds": 85.205,
+      "p95_wait_seconds": 230,
+      "seconds_beyond_horizon": 27,
+      "served_by_counter": [
+        155,
+        109
+      ],
+      "total_wait_seconds": 22494,
+      "waited": 178
+    },
+    "shorter_line": {
+      "arrivals": 264,
+      "maximum_wait_seconds": 297,
+      "mean_wait_seconds": 85.508,
+      "p95_wait_seconds": 233,
+      "seconds_beyond_horizon": 27,
+      "served_by_counter": [
+        138,
+        126
+      ],
+      "total_wait_seconds": 22574,
+      "waited": 176
+    }
+  },
+  "monday_sweep": {
+    "arrivals": [
+      8,
+      15,
+      21,
+      40,
+      21,
+      35,
+      26,
+      35,
+      23,
+      17,
+      9,
+      14
+    ],
+    "credit": "Freie und Hansestadt Hamburg, Beh\u00f6rde f\u00fcr Verkehr und Mobilit\u00e4tswende. Selected station, UTC alignment and derived summaries. Morning counts used as synthetic arrivals.",
+    "date_cet": "2026-12-07",
+    "design": "Seeds 1 through 20 in order for both separate-line rules. One deterministic shared-line run. No statistical confidence claim.",
+    "license": "dl-de/by-2-0 https://www.govdata.de/dl-de/by-2-0",
+    "local_time": "07:00\u201310:00 CET",
+    "origin": "Hamburg count pattern",
+    "pattern": "spread",
+    "rules": {
+      "random_line": {
+        "maximum": 76516,
+        "minimum": 36454,
+        "pooled_mean_wait_seconds": 202.554,
+        "total_wait_seconds": [
+          76516,
+          73047,
+          57192,
+          47971,
+          43520,
+          49381,
+          43604,
+          44584,
+          42578,
+          55754,
+          73096,
+          47020,
+          36454,
+          64320,
+          38975,
+          69034,
+          41221,
+          50411,
+          59536,
+          55272
+        ]
+      },
+      "shared_line": {
+        "maximum": 22494,
+        "minimum": 22494,
+        "pooled_mean_wait_seconds": 85.205,
+        "total_wait_seconds": [
+          22494
+        ]
+      },
+      "shorter_line": {
+        "maximum": 24171,
+        "minimum": 22538,
+        "pooled_mean_wait_seconds": 88.369,
+        "total_wait_seconds": [
+          22574,
+          22574,
+          23153,
+          23117,
+          24127,
+          23155,
+          24122,
+          24112,
+          23117,
+          22813,
+          24127,
+          23125,
+          24155,
+          22538,
+          22598,
+          22609,
+          23125,
+          23155,
+          24171,
+          24122
+        ]
+      }
+    },
+    "scope": "Synthetic queues at two identical counters starting empty. No measured queues, calibrated behavior or staffing recommendation.",
+    "service_seconds": 60,
+    "snapshot": "0183d5757106b07b0d49ce33a7f6c9692f7e06fe196269a93587bcfdab473244",
+    "source": "https://suche.transparenz.hamburg.de/dataset/verkehrsdaten-rad-infrarotdetektoren-hamburg20",
+    "station": "0006910",
+    "stream": 26417,
+    "total": 264
+  },
+  "protocol": "2025-11-25",
+  "python": "3.12.14",
+  "recovered": true,
+  "synthetic_sweep": {
+    "arrivals": [
+      4,
+      0,
+      9
+    ],
+    "design": "Seeds 1 through 20 in order for both separate-line rules. One deterministic shared-line run. No statistical confidence claim.",
+    "local_time": null,
+    "origin": "supplied scenario counts",
+    "pattern": "batch",
+    "rules": {
+      "random_line": {
+        "maximum": 1050,
+        "minimum": 630,
+        "pooled_mean_wait_seconds": 58.019,
+        "total_wait_seconds": [
+          735,
+          770,
+          630,
+          875,
+          1050,
+          735,
+          665,
+          735,
+          665,
+          665,
+          665,
+          840,
+          700,
+          665,
+          630,
+          840,
+          700,
+          875,
+          665,
+          980
+        ]
+      },
+      "shared_line": {
+        "maximum": 630,
+        "minimum": 630,
+        "pooled_mean_wait_seconds": 48.462,
+        "total_wait_seconds": [
+          630
+        ]
+      },
+      "shorter_line": {
+        "maximum": 630,
+        "minimum": 630,
+        "pooled_mean_wait_seconds": 48.462,
+        "total_wait_seconds": [
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630,
+          630
+        ]
+      }
+    },
+    "scope": "Synthetic queues at two identical counters starting empty. No measured queues, calibrated behavior or staffing recommendation.",
+    "service_seconds": 35,
+    "total": 13
+  }
+}
