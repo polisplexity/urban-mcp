@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-17",
+  "operations": [
+    "export_vegetation_atlas",
+    "vegetation_map_at_point"
+  ],
+  "base_commit": "160cd17e216ed388fde9d367d849a36940196374",
+  "source_sha256": {
+    "__init__.py": "15fce7c73191f786525d7d22b7be342424f16e086984a86f218eae3bd0649b20",
+    "__main__.py": "70bedb5b2e4699bb0183be058085911410a06a4bff7e893e2855465fb00c397a",
+    "atlas.py": "1c162ed0eb963a6047508130092764a6ed936ba9306f2ee9b0ee284a7e334752",
+    "checks.py": "20b97e5bd997eecab7e56ef181b46acedfa41b95b27b3213660b68b4933a41a6",
+    "data.py": "83a978aea8334bd60421fec5296b9946ffc730333e26dda0c42641e2c0c16d96",
+    "districts.py": "9b21f86caa6964e97ed36f4e62f6f32385be11c57759c6a941986f20aae72c36",
+    "engine.py": "7784f95a7cfd8e6068b2deb2f064581fab0041aad0c1c94033973f248caf818f",
+    "interface.py": "224dd2ae880280859421997cf3342a8f4e910b1b7ed4883586d3c2c41e644874",
+    "patches.py": "bfa960e060649c2ec1095ef65276ac7b16f94a4311496fde16688519f3723ac8",
+    "radius.py": "e46ef5f1db8fea24b7c3b4fca057bc77cb0070db7f135f6c8a691efac2a00ab2",
+    "server.py": "71545873e31eae3839d002acdd5d8a1ca35bda18679d9b8cd742518f49a5fc38",
+    "test_contracts.py": "31a55cc31c35811c3c793f381004ce4e5030d25d3dab65482a6fafc1b4163ad2"
+  },
+  "recipe_sha256": "8f1742df59fbee88ce5a44e5a67e54903fc14b7291f23abf5a1efd7dc0e6bf13",
+  "previous_radius_replay_sha256": "a1d155c9d358dc0df061525b1408b6eab16169fb00bb96ed6c61dd43ec7f93cf",
+  "image": "sha256:0c066021cd0d610199859c66b08c9b53268b143efdf36b8ed5d363b9ea5545e1",
+  "synthetic_contracts": 27,
+  "original_gdal_tests": 69,
+  "new_host_runs": false,
+  "independent_review": false,
+  "cities": {
+    "helsinki": {
+      "checks_passed": 376,
+      "tools_exercised": [
+        "analyze_vegetation",
+        "export_vegetation_atlas",
+        "harvest_vegetation_data",
+        "landcover_radius",
+        "prepare_vegetation_data",
+        "query_district_window",
+        "raster_convert",
+        "raster_info",
+        "raster_query",
+        "raster_reproject",
+        "raster_stats",
+        "read_vegetation_artifact",
+        "render_vegetation_map",
+        "store_justification",
+        "vector_buffer",
+        "vector_clip",
+        "vector_convert",
+        "vector_info",
+        "vector_query",
+        "vector_reproject",
+        "vector_simplify",
+        "vegetation_class_catalog",
+        "vegetation_compare",
+        "vegetation_map_at_point",
+        "vegetation_patch_profile",
+        "vegetation_status"
+      ],
+      "input_manifest_sha256": "e8516c9db08a78f584cc9156c261dd82581ffe3f23fa0dbf9e9fc00636a7da32",
+      "atlas_sha256": "20ad6d295d1f5fa311913d925d8ef005278271bb7addac9954a6f08fe2704c6c",
+      "radius_sha256": "ce17e400278a3b3b220c3f390bd95209aef3bc22b0a7928f6af589adb5c2fc1f",
+      "district_windows_sha256": "e2a4ac3be62efe6d204acf02d9467f2339b38ddb6add9949b935bd78ee65ae08",
+      "patches_csv_sha256": "9245e435a01b92ea8b9bcd5fbf81edf29a01777a4f34913d29b3d8b26bcbf163",
+      "patches_json_sha256": "25e125a32051c6e58188b6484d63a7abfda32c6143214ded7bebbf371e985619",
+      "exports": {
+        "vegetation": {
+          "atlas.svg": {
+            "sha256": "9a80b1e3e16c805d760ef3e312b68dff16ffbd5b7443592978a6a413cfe6ff1b",
+            "bytes": 195814
+          },
+          "atlas.kml": {
+            "sha256": "82f0b7cea67913f77a19e111db1abe07fb49a68183c069c64b3f582dec29cf03",
+            "bytes": 443559
+          }
+        },
+        "tree": {
+          "atlas.svg": {
+            "sha256": "1dad2512fa9cb54b28582102e31baf525a43eeba55f3721d102eceacba184773",
+            "bytes": 195771
+          },
+          "atlas.kml": {
+            "sha256": "8935a8a90b2d68f6049ea1f84ac0a72d2ef75a706f3312c4eb3dd56f3be7416d",
+            "bytes": 441816
+          }
+        }
+      }
+    },
+    "amsterdam": {
+      "checks_passed": 745,
+      "tools_exercised": [
+        "analyze_vegetation",
+        "export_vegetation_atlas",
+        "harvest_vegetation_data",
+        "landcover_radius",
+        "prepare_vegetation_data",
+        "query_district_window",
+        "raster_convert",
+        "raster_info",
+        "raster_query",
+        "raster_reproject",
+        "raster_stats",
+        "read_vegetation_artifact",
+        "render_vegetation_map",
+        "store_justification",
+        "vector_buffer",
+        "vector_clip",
+        "vector_convert",
+        "vector_info",
+        "vector_query",
+        "vector_reproject",
+        "vector_simplify",
+        "vegetation_class_catalog",
+        "vegetation_compare",
+        "vegetation_map_at_point",
+        "vegetation_patch_profile",
+        "vegetation_status"
+      ],
+      "input_manifest_sha256": "a559869c14da3edb8de47d946a4e811f497e31c7b5dd40ebc1f1f7832893a502",
+      "atlas_sha256": "d838887899b737bc49c5154a2a792b04b53639ba3dd8ce2c32e7b4e965331080",
+      "radius_sha256": "e85844145ed762da9cca4ce2e284ac150e504681483ffb89b8eb5c83650185dc",
+      "district_windows_sha256": "3d052fcc56f55ba4b9c74ef535c244fc55778acf54a4c8495e070542c992f7e8",
+      "patches_csv_sha256": "0be3c1c6eba2a6637717768530d4857904aecd5ea1bd3925a6ac82627d638cd7",
+      "patches_json_sha256": "f1ef23782f3572a86b4d23072c689c2d560f7d2179b9c3c3ac5bb402dd6df3ce",
+      "exports": {
+        "vegetation": {
+          "atlas.svg": {
+            "sha256": "a1f90eec8989e4d3b739a0d81dcbf24f62814c130195dc445526a299d97aa2d7",
+            "bytes": 745453
+          },
+          "atlas.kml": {
+            "sha256": "cf36aba40fb3654436a6d2cbf39cd039612853118f6124746c6b85e2f0984f3c",
+            "bytes": 1707798
+          }
+        },
+        "tree": {
+          "atlas.svg": {
+            "sha256": "6c90f8ac01a28dfb9560c3391f8ab233e9e2d91d1470083f864310699ee10767",
+            "bytes": 745370
+          },
+          "atlas.kml": {
+            "sha256": "720f6ac4119b25ef8b21dd9aa11df62cc3cd3920fd3c98ddc690616792ee6ea5",
+            "bytes": 1676251
+          }
+        }
+      }
+    }
+  }
+}

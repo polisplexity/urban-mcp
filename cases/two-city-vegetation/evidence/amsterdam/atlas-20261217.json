@@ -1,0 +1,226 @@
+{
+  "city": "amsterdam",
+  "zones": 111,
+  "credits": [
+    "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "WorldCover v200 · CC BY 4.0 · Reprojected and aggregated by zone",
+    "CBS Wijken en Buurten 2025, distributed by PDOK · CC0-1.0"
+  ],
+  "manifest_sha256": "a559869c14da3edb8de47d946a4e811f497e31c7b5dd40ebc1f1f7832893a502",
+  "height_rule": "20 display metres per percentage point. Symbolic height only.",
+  "denominator": "Share of valid land pixels in each zone. Water and NoData excluded.",
+  "maps": {
+    "vegetation": {
+      "legend": [
+        {
+          "label": "0 to <20%",
+          "color": "#f5d49b",
+          "zones": 26
+        },
+        {
+          "label": "20 to <40%",
+          "color": "#c2dbae",
+          "zones": 39
+        },
+        {
+          "label": "40 to <60%",
+          "color": "#72ba99",
+          "zones": 28
+        },
+        {
+          "label": "60 to <80%",
+          "color": "#27877e",
+          "zones": 13
+        },
+        {
+          "label": "80 to 100%",
+          "color": "#104e56",
+          "zones": 5
+        },
+        {
+          "label": "No valid land",
+          "color": "#c8cbd2",
+          "zones": 0
+        }
+      ],
+      "point": [
+        4.8936,
+        52.3731
+      ],
+      "match": {
+        "zone_id": "WK0363AE",
+        "name": "Burgwallen-Oude Zijde",
+        "pixels": 74,
+        "valid_land_pixels": 3972,
+        "percent": 1.863041,
+        "band": 0,
+        "color": "#f5d49b",
+        "display_m": 37.260826
+      },
+      "codes": [
+        10,
+        20,
+        30,
+        40,
+        90,
+        95,
+        100
+      ],
+      "lowest": [
+        {
+          "zone_id": "WK0363AD",
+          "name": "Burgwallen-Nieuwe Zijde",
+          "pixels": 60,
+          "valid_land_pixels": 6079,
+          "percent": 0.987004,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 19.740089
+        },
+        {
+          "zone_id": "WK0363AE",
+          "name": "Burgwallen-Oude Zijde",
+          "pixels": 74,
+          "valid_land_pixels": 3972,
+          "percent": 1.863041,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 37.260826
+        },
+        {
+          "zone_id": "WK0363AF",
+          "name": "Nieuwmarkt/Lastage",
+          "pixels": 419,
+          "valid_land_pixels": 8492,
+          "percent": 4.934056,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 98.681112
+        },
+        {
+          "zone_id": "WK0363AB",
+          "name": "Jordaan",
+          "pixels": 587,
+          "valid_land_pixels": 9253,
+          "percent": 6.343888,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 126.877769
+        },
+        {
+          "zone_id": "WK0363AA",
+          "name": "Haarlemmerbuurt",
+          "pixels": 434,
+          "valid_land_pixels": 6321,
+          "percent": 6.866002,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 137.320044
+        }
+      ]
+    },
+    "tree": {
+      "legend": [
+        {
+          "label": "0 to <20%",
+          "color": "#f5d49b",
+          "zones": 39
+        },
+        {
+          "label": "20 to <40%",
+          "color": "#c2dbae",
+          "zones": 43
+        },
+        {
+          "label": "40 to <60%",
+          "color": "#72ba99",
+          "zones": 27
+        },
+        {
+          "label": "60 to <80%",
+          "color": "#27877e",
+          "zones": 2
+        },
+        {
+          "label": "80 to 100%",
+          "color": "#104e56",
+          "zones": 0
+        },
+        {
+          "label": "No valid land",
+          "color": "#c8cbd2",
+          "zones": 0
+        }
+      ],
+      "point": [
+        4.8936,
+        52.3731
+      ],
+      "match": {
+        "zone_id": "WK0363AE",
+        "name": "Burgwallen-Oude Zijde",
+        "pixels": 74,
+        "valid_land_pixels": 3972,
+        "percent": 1.863041,
+        "band": 0,
+        "color": "#f5d49b",
+        "display_m": 37.260826
+      },
+      "codes": [
+        10
+      ],
+      "lowest": [
+        {
+          "zone_id": "WK0363MK",
+          "name": "IJburg-Oost",
+          "pixels": 0,
+          "valid_land_pixels": 3609,
+          "percent": 0.0,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 0.0
+        },
+        {
+          "zone_id": "WK0363AD",
+          "name": "Burgwallen-Nieuwe Zijde",
+          "pixels": 60,
+          "valid_land_pixels": 6079,
+          "percent": 0.987004,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 19.740089
+        },
+        {
+          "zone_id": "WK0363AE",
+          "name": "Burgwallen-Oude Zijde",
+          "pixels": 74,
+          "valid_land_pixels": 3972,
+          "percent": 1.863041,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 37.260826
+        },
+        {
+          "zone_id": "WK036399",
+          "name": "Groot water",
+          "pixels": 489,
+          "valid_land_pixels": 16297,
+          "percent": 3.000552,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 60.011045
+        },
+        {
+          "zone_id": "WK0363AF",
+          "name": "Nieuwmarkt/Lastage",
+          "pixels": 416,
+          "valid_land_pixels": 8492,
+          "percent": 4.898728,
+          "band": 0,
+          "color": "#f5d49b",
+          "display_m": 97.974564
+        }
+      ]
+    }
+  }
+}

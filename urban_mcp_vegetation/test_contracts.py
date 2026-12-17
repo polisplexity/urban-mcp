@@ -8,13 +8,56 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 import warnings
 import zipfile
 
 import numpy as np
 
-from . import data, districts, engine, patches, radius
+from . import atlas, data, districts, engine, patches, radius
+
+
+class AtlasContracts(unittest.TestCase):
+    def test_band_edges_and_symbolic_height(self):
+        for pixels, band in [(0, 0), (19, 0), (20, 1), (40, 2), (60, 3), (80, 4), (100, 4)]:
+            result = atlas.symbol("a", "a", pixels, 100)
+            self.assertEqual(result["band"], band)
+            self.assertEqual(result["display_m"], 20*pixels)
+        self.assertEqual(atlas.symbol("a", "a", 199999999, 1000000000)["band"], 0)
+
+    def test_no_land_is_distinct_from_zero_vegetation(self):
+        empty = atlas.symbol("a", "a", 0, 0)
+        zero = atlas.symbol("b", "b", 0, 10)
+        self.assertIsNone(empty["percent"])
+        self.assertIsNone(empty["display_m"])
+        self.assertNotEqual(empty["color"], zero["color"])
+        self.assertEqual(atlas.lowest({"a": empty, "b": zero}), [zero])
+
+    def test_invalid_counts_and_coordinates(self):
+        for counts in ((True, 1), (-1, 10), (2, 1), (1, 0)):
+            with self.assertRaises(ValueError):
+                atlas.symbol("x", "x", *counts)
+        for xy in ((True, 0), (0, -91), (float("nan"), 0), (181, 50)):
+            with self.assertRaisesRegex(ValueError, "WGS84"):
+                atlas.at_point("helsinki", *xy)
+
+    def test_hole_multipart_and_source_text(self):
+        import geopandas as gpd
+        from shapely.geometry import Polygon, MultiPolygon, box
+        shell = Polygon([(1, 1), (5, 1), (5, 5), (1, 5)], [[(2, 2), (2, 3), (3, 3), (3, 2)]])
+        zones = gpd.GeoDataFrame({"zone_id": ["x"]}, crs=4326,
+                                 geometry=[MultiPolygon([shell, box(7, 1, 8, 2)])])
+        records = {"x": atlas.symbol("x", "A & B <area>", 0, 0)}
+        meta = {"title": "Synthetic", "analysis_crs": "EPSG:3857", "legend": [], "limits": "",
+                "credits": [], "source": {"captured_at": "2026-12-17"}}
+        svg = ET.fromstring(atlas.render_svg(zones.to_crs(3857), records, meta))
+        self.assertEqual(svg.find("{*}path").attrib["d"].count("M"), 3)
+        kml = ET.fromstring(atlas.render_kml(zones, records, meta))
+        self.assertEqual(len(kml.findall(".//{*}Polygon")), 2)
+        self.assertEqual(len(kml.findall(".//{*}innerBoundaryIs")), 1)
+        self.assertTrue(all(x.text == "0" for x in kml.findall(".//{*}extrude")))
+        self.assertIn("A & B <area>", kml.findtext(".//{*}Placemark/{*}name"))
 
 
 class VegetationContracts(unittest.TestCase):

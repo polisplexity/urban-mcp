@@ -33,6 +33,8 @@ jobs:
         run: docker compose --profile vegetation run --rm vegetation test --city ${{ matrix.city }}
       - name: Compare the land-cover circles and both boundary rules
         run: diff -u "cases/two-city-vegetation/evidence/${{ matrix.city }}/radius-20261216.json" ".urban-mcp/vegetation/evidence/${{ matrix.city }}/radius.json"
+      - name: Reproduce zone legends and point lookups for both map formats
+        run: diff -u "cases/two-city-vegetation/evidence/${{ matrix.city }}/atlas-20261217.json" ".urban-mcp/vegetation/evidence/${{ matrix.city }}/atlas.json"
       - name: Compare district windows with the pinned feature service replay
         run: diff -u "cases/two-city-vegetation/evidence/${{ matrix.city }}/district-windows-20261216.json" ".urban-mcp/vegetation/evidence/${{ matrix.city }}/district-windows.json"
       - name: Verify every zone and both pixel adjacency rules

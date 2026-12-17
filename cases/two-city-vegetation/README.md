@@ -4,6 +4,11 @@ Municipal question: **which statistical zones have low mapped 2021 vegetation sh
 
 The implementation reuses [JordanGunn/gdal-mcp](https://github.com/JordanGunn/gdal-mcp/tree/418f401c7987e388eaaee6ad13289798a1ff69b6), its FastMCP 2.12.3 server, Rasterio/GDAL and GeoPandas. It adds harvesting, verified city bindings, categorical zonal counts, population reconciliation, threshold sensitivity, bounded artifact paging and maps. There is no agent SDK or LLM dependency in the server. [Source audit](upstream-audit.md), [tool coverage](functionality.md), [municipal findings](findings.md), [evidence index](evidence/README.md), [rights](LICENSE.md).
 
+**Need a printable map and a 3D layer?** The [district atlas](atlas.md)
+uses one legend for an SVG map and a KML file. Look up the district
+covering a point with `vegetation_map_at_point`. The height in the KML
+encodes the share of valid land pixels in a class.
+
 **How much mapped tree cover surrounds a point?** Use
 [`landcover_radius`](radius.md) to count WorldCover classes in a circle
 and see how the result changes when cells along the edge are included.
