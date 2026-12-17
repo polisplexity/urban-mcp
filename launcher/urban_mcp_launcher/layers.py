@@ -1,4 +1,5 @@
 """Inspect bounded point tables and vector layers without exporting feature values."""
+from typing import NamedTuple
 import csv
 from io import StringIO
 import json
@@ -42,7 +43,13 @@ def check_ids(values):
         seen.add(str(value))
 
 
-def summary(crs, geometries, columns, id_field, declared=None):
+class Decoded(NamedTuple):
+    report: dict
+    geometries: object
+    fids: object = None
+
+
+def summary(crs, geometries, columns, id_field, declared=None, fids=None):
     import numpy as np
     import shapely
     from pyproj import CRS
@@ -77,7 +84,8 @@ def summary(crs, geometries, columns, id_field, declared=None):
         else:
             dtype = declared[key]
         fields.append(dict(name=key, type=dtype, missing=len(values) - len(present)))
-    return dict(row_count=len(geometries), crs=crs, geometry_types=types, fields=fields)
+    report = dict(row_count=len(geometries), crs=crs, geometry_types=types, fields=fields)
+    return Decoded(report, geometries, fids)
 
 
 def points(data, mapping, id_field):
@@ -156,4 +164,4 @@ def geopackage(path, layer, id_field):
             else:
                 columns[key] = values.tolist()
         declared = dict(zip(meta["fields"], meta["dtypes"], strict=True))
-        return layer, summary(meta["crs"], shapely.from_wkb(wkb), columns, id_field, declared)
+        return layer, summary(meta["crs"], shapely.from_wkb(wkb), columns, id_field, declared, fids)

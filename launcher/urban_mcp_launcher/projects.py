@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, datasets, study_area
+from . import __version__, coordinates, datasets, study_area
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -47,7 +47,7 @@ class Projects:
         if study_area.available():
             tools.append(study_area.TOOL)
             if datasets.available():
-                tools.extend(datasets.TOOLS)
+                tools.extend(datasets.TOOLS + coordinates.TOOLS)
         return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=GUIDE,
                     server={"name": "urban-mcp", "version": __version__})
 
@@ -112,9 +112,11 @@ class Projects:
             elif name == "set_study_area" and study_area.available():
                 path = self.selected_directory(args.get("project_id"))
                 value = {"study_area": study_area.save(path, args)}
-            elif name in ("import_dataset", "list_project_layers") and study_area.available() and datasets.available():
+            elif (name in ("import_dataset", "list_project_layers", "validate_dataset", "transform_coordinates")
+                  and study_area.available() and datasets.available()):
                 path = self.selected_directory(args.get("project_id"))
-                value = datasets.call(path, name, args)
+                handler = datasets.call if name in ("import_dataset", "list_project_layers") else coordinates.run
+                value = datasets.guarded(handler, path, name, args)
             else:
                 raise ValueError("Unexpected project arguments.")
         except (study_area.StudyError, datasets.DatasetError) as exc:

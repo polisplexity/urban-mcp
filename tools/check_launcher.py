@@ -187,6 +187,44 @@ for layer in ('west', 'east'):
     print("Passed CSV, GeoJSON and GeoPackage import, required mappings, layer selection and restart.")
 
 
+async def check_coordinates(entry, env, version, work, storage):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require({"validate_dataset", "transform_coordinates"} <= set(names), "Missing coordinate tools")
+        projects = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        pid = projects["projects"][0]["project_id"]
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        source = storage / pid / "inputs/datasets/ds-a/source.csv"
+        initial = source.read_bytes()
+        args = dict(project_id=pid, dataset_id="a", axis_order="xy", x_unit="degree", y_unit="degree")
+        request = dict(args, target_crs="EPSG:32631", target_unit="m")
+        failed = await rpc("tools/call", name="transform_coordinates", arguments=request)
+        require(failed.get("isError") is True and "outside" in failed["content"][0]["text"].lower(),
+                "Previous distant study area should block conversion")
+        area = dict(name="Synthetic survey", source_id="Synthetic", crs="EPSG:4326", units="degree",
+                    geometry=dict(type="Polygon", coordinates=[[[0, 1], [5, 1], [5, 5], [0, 5], [0, 1]]]))
+        answer(await rpc("tools/call", name="set_study_area", arguments=dict(project_id=pid, boundary=area)))
+        checked = answer(await rpc("tools/call", name="validate_dataset", arguments=args))["validation"]
+        require(checked["extent_xy"] == [1, 2, 3, 4] and not checked["planar_measurements_allowed"],
+                "Geographic degrees approved for planar measurements")
+        invalid = await rpc("tools/call", name="transform_coordinates", arguments=dict(request, target_crs="EPSG:999999"))
+        require(invalid.get("isError") is True, "Unknown CRS accepted")
+        receipt = answer(await rpc("tools/call", name="transform_coordinates", arguments=request))["receipt"]
+        # Native PROJ UTM 31N reference in metres, 1 mm absolute tolerance per component.
+        expected = [277539.363387, 221196.538750, 500000.0, 442127.390253]
+        extent = receipt["result"]["extent_xy"]
+        require(receipt["result"]["planar_measurements_allowed"] and
+                all(abs(a - b) <= 0.001 for a, b in zip(expected, extent, strict=True)), "UTM extent differs")
+        output = storage / pid / receipt["output"]
+        require(source.read_bytes() == initial and receipt["origin"]["source_sha256"] == sha256(initial).hexdigest()
+                and receipt["output_sha256"] == sha256(output.read_bytes()).hexdigest(), "Coordinate digest mismatch")
+    async with client_session(entry, env, version, work) as (rpc, _):
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        args["conversion_id"] = receipt["conversion_id"]
+        reread = answer(await rpc("tools/call", name="validate_dataset", arguments=args))
+        require(reread["receipt"] == receipt, "Reopened conversion differs")
+    print("Passed study exclusion, explicit UTM projection within 1 mm, source preservation and receipt reopen.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -254,6 +292,7 @@ def check(wheel, root, geo_wheels=None):
         pip("install", "--no-index", "--only-binary=:all:", "--find-links", geo_wheels, f"{wheel}[geo]")
         asyncio.run(check_boundaries(project_entry, env, version, work, storage))
         asyncio.run(check_datasets(project_entry, env, version, work, storage, python))
+        asyncio.run(check_coordinates(project_entry, env, version, work, storage))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
@@ -273,7 +312,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--work", type=Path, help="Existing parent for the temporary install")
-    parser.add_argument("--geo-wheels", type=Path, help="Also test boundaries and layer imports with local binary wheels")
+    parser.add_argument("--geo-wheels", type=Path, help="Also test boundaries, imports and projections with local binary wheels")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.work, prefix="wheel check ") as folder:
         check(args.wheel.resolve(strict=True), Path(folder).resolve(),
