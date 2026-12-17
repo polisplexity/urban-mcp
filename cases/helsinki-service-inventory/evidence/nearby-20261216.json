@@ -1,0 +1,314 @@
+{
+  "queries": {
+    "libraries": {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "service_ids": [
+        813
+      ],
+      "radius_m": 1200
+    },
+    "health": {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "service_ids": [
+        703
+      ],
+      "radius_m": 1200
+    },
+    "union": {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "service_ids": [
+        813,
+        703,
+        813
+      ],
+      "radius_m": 1200,
+      "limit": 2
+    },
+    "empty": {
+      "longitude": 24.94,
+      "latitude": 60.17,
+      "service_ids": [
+        813
+      ],
+      "radius_m": 1
+    },
+    "defaults": {
+      "longitude": 24.938158,
+      "latitude": 60.17397,
+      "service_ids": [
+        813
+      ]
+    },
+    "unassigned": {
+      "longitude": 24.84754,
+      "latitude": 60.221367,
+      "service_ids": [
+        459,
+        494
+      ],
+      "radius_m": 1
+    }
+  },
+  "responses": {
+    "libraries": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "source_manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "origin": {
+        "longitude": 24.94,
+        "latitude": 60.17,
+        "crs": "EPSG:4326"
+      },
+      "distance_crs": "EPSG:3067",
+      "radius_m": 1200,
+      "limit": 10,
+      "services": [
+        {
+          "id": 813,
+          "name": "public libraries"
+        }
+      ],
+      "selected_registry_units": 46,
+      "selected_point_units": 46,
+      "excluded_without_point": 0,
+      "within_radius": 2,
+      "truncated": false,
+      "results": [
+        {
+          "unit_id": 51342,
+          "name": "Helsinki Central Library Oodi",
+          "matched_service_ids": [
+            813
+          ],
+          "district_id": "101",
+          "longitude": 24.938158,
+          "latitude": 60.17397,
+          "distance_m": 453.874
+        },
+        {
+          "unit_id": 8154,
+          "name": "Rikhardinkatu Library",
+          "matched_service_ids": [
+            813
+          ],
+          "district_id": "102",
+          "longitude": 24.946783,
+          "latitude": 60.166336,
+          "distance_m": 555.251
+        }
+      ],
+      "limits": "Straight-line distance to registered points only. No routes, opening hours, capacity or access assessment."
+    },
+    "health": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "source_manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "origin": {
+        "longitude": 24.94,
+        "latitude": 60.17,
+        "crs": "EPSG:4326"
+      },
+      "distance_crs": "EPSG:3067",
+      "radius_m": 1200,
+      "limit": 10,
+      "services": [
+        {
+          "id": 703,
+          "name": "health stations"
+        }
+      ],
+      "selected_registry_units": 23,
+      "selected_point_units": 23,
+      "excluded_without_point": 0,
+      "within_radius": 1,
+      "truncated": false,
+      "results": [
+        {
+          "unit_id": 6365,
+          "name": "Viiskulma Health Station",
+          "matched_service_ids": [
+            703
+          ],
+          "district_id": "102",
+          "longitude": 24.940794,
+          "latitude": 60.16009,
+          "distance_m": 1104.738
+        }
+      ],
+      "limits": "Straight-line distance to registered points only. No routes, opening hours, capacity or access assessment."
+    },
+    "union": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "source_manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "origin": {
+        "longitude": 24.94,
+        "latitude": 60.17,
+        "crs": "EPSG:4326"
+      },
+      "distance_crs": "EPSG:3067",
+      "radius_m": 1200,
+      "limit": 2,
+      "services": [
+        {
+          "id": 703,
+          "name": "health stations"
+        },
+        {
+          "id": 813,
+          "name": "public libraries"
+        }
+      ],
+      "selected_registry_units": 69,
+      "selected_point_units": 69,
+      "excluded_without_point": 0,
+      "within_radius": 3,
+      "truncated": true,
+      "results": [
+        {
+          "unit_id": 51342,
+          "name": "Helsinki Central Library Oodi",
+          "matched_service_ids": [
+            813
+          ],
+          "district_id": "101",
+          "longitude": 24.938158,
+          "latitude": 60.17397,
+          "distance_m": 453.874
+        },
+        {
+          "unit_id": 8154,
+          "name": "Rikhardinkatu Library",
+          "matched_service_ids": [
+            813
+          ],
+          "district_id": "102",
+          "longitude": 24.946783,
+          "latitude": 60.166336,
+          "distance_m": 555.251
+        }
+      ],
+      "limits": "Straight-line distance to registered points only. No routes, opening hours, capacity or access assessment."
+    },
+    "empty": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "source_manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "origin": {
+        "longitude": 24.94,
+        "latitude": 60.17,
+        "crs": "EPSG:4326"
+      },
+      "distance_crs": "EPSG:3067",
+      "radius_m": 1,
+      "limit": 10,
+      "services": [
+        {
+          "id": 813,
+          "name": "public libraries"
+        }
+      ],
+      "selected_registry_units": 46,
+      "selected_point_units": 46,
+      "excluded_without_point": 0,
+      "within_radius": 0,
+      "truncated": false,
+      "results": [],
+      "limits": "Straight-line distance to registered points only. No routes, opening hours, capacity or access assessment."
+    },
+    "defaults": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "source_manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "origin": {
+        "longitude": 24.938158,
+        "latitude": 60.17397,
+        "crs": "EPSG:4326"
+      },
+      "distance_crs": "EPSG:3067",
+      "radius_m": 1000,
+      "limit": 10,
+      "services": [
+        {
+          "id": 813,
+          "name": "public libraries"
+        }
+      ],
+      "selected_registry_units": 46,
+      "selected_point_units": 46,
+      "excluded_without_point": 0,
+      "within_radius": 2,
+      "truncated": false,
+      "results": [
+        {
+          "unit_id": 51342,
+          "name": "Helsinki Central Library Oodi",
+          "matched_service_ids": [
+            813
+          ],
+          "district_id": "101",
+          "longitude": 24.938158,
+          "latitude": 60.17397,
+          "distance_m": 0.0
+        },
+        {
+          "unit_id": 8154,
+          "name": "Rikhardinkatu Library",
+          "matched_service_ids": [
+            813
+          ],
+          "district_id": "102",
+          "longitude": 24.946783,
+          "latitude": 60.166336,
+          "distance_m": 975.816
+        }
+      ],
+      "limits": "Straight-line distance to registered points only. No routes, opening hours, capacity or access assessment."
+    },
+    "unassigned": {
+      "snapshot": "20261110T112344Z-500b5c",
+      "source_manifest_sha256": "42ca5c84b6c31c71397036354f6c54415bfc8a157b116b1a0a925d2199b94d79",
+      "origin": {
+        "longitude": 24.84754,
+        "latitude": 60.221367,
+        "crs": "EPSG:4326"
+      },
+      "distance_crs": "EPSG:3067",
+      "radius_m": 1,
+      "limit": 10,
+      "services": [
+        {
+          "id": 459,
+          "name": "other tourism services"
+        },
+        {
+          "id": 494,
+          "name": "cold storage space rental"
+        }
+      ],
+      "selected_registry_units": 11,
+      "selected_point_units": 10,
+      "excluded_without_point": 1,
+      "within_radius": 1,
+      "truncated": false,
+      "results": [
+        {
+          "unit_id": 80795,
+          "name": "Pakastus.fi Pitäjänmäki",
+          "matched_service_ids": [
+            459,
+            494
+          ],
+          "district_id": null,
+          "longitude": 24.84754,
+          "latitude": 60.221367,
+          "distance_m": 0.0
+        }
+      ],
+      "limits": "Straight-line distance to registered points only. No routes, opening hours, capacity or access assessment."
+    }
+  },
+  "vector_query_square_unit_ids": [
+    8154,
+    45317,
+    51342
+  ]
+}

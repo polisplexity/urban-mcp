@@ -26,6 +26,13 @@ El perfil municipal añade validación de CRS proyectado en metros para buffers/
 | `inventory_by_district` | Urban MCP + GeoPandas | Agregar registros distintos por distrito, adjuntar población/tasas, emitir CSV/GeoJSON/HTML; comparación nativa/MCP y servicio desconocido rechazado. |
 | `read_case_artifact` | Urban MCP | Recuperar tabla/resumen con huella; rechazar rutas fuera del caso. |
 
+### Nearby locations
+
+[`nearby_services`](nearby.md) is the twenty-first tool. The stdio suite
+compares distance-ranked points with a native calculation from the registry
+and checks how an upstream square query differs from a radius search.
+The original host observations do not cover this operation.
+
 ### Additional diagnostic
 
 [`audit_district_assignments`](district-audit.md) checks each selected
