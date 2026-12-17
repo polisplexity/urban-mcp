@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Clean installation through export · 17 December 2026
+
+An analyst can [save a structured demand result](launcher/README.md#calculate-and-export) with `urban-mcp call --output`. The local command refuses to replace existing files. The starter's MCP tool has no filesystem argument. A clean source export built wheel 0.5.0.dev6 with the pip cache disabled. Its SHA-256 matched the offline build. No package was published.
+
+The [installation check](tools/check_launcher.py) ran on Windows with Python 3.11.9 and in network-disabled Linux with Python 3.12.14. The Linux container received only the wheel and the check script. A fresh home directory and virtual environment required no Toolkit or operator data. Both generated client commands returned the synthetic 8 kW peak and 6.5 kWh total. Each session rejected a short series, then accepted the corrected request with a 0.9 kW peak at 01:00 UTC and 1.6 kWh total. Each exported JSON object matched the complete corrected answer. Replacement and uninstall preserved both files and the external study.
+
+On Windows a separate upgrade from 0.5.0.dev5 to 0.5.0.dev6 exercised the [documented examples and rollback](launcher/README.md#upgrade-roll-back-or-remove). The rejected profile created no file. Returning to the previous wheel reproduced the corrected result and preserved both exports through uninstall. This rollback covered only those two development builds. macOS and Windows on ARM remain untested. Programmatic stdio checks and synthetic interval arithmetic do not establish independent AI host performance or municipal qualification.
+
 ## Copyable connection settings · 17 December 2026
 
 An analyst can [generate stdio settings](launcher/README.md#generate-client-settings) for an installed launcher without editing a client profile. The [wheel check](tools/check_launcher.py) installed 0.5.0.dev5 in paths containing spaces on Windows with Python 3.11.9 and in a network-disabled Linux container with Python 3.12.14. It parsed the Codex TOML and generic JSON previews, compared them with normal output and launched each command without a shell. Each session discovered the index and starter, returned 8 kW and 6.5 kWh for the synthetic example, rejected an incomplete series and returned 0.9 kW and 1.6 kWh after correction.

@@ -583,12 +583,28 @@ async def call_once(modules=SERVICES):
     return await dispatch_once(load_gateway(modules))
 
 
-async def dispatch_once(gateway):
+async def dispatch_once(gateway, output=None):
     """Dispatch one complete tools/call parameter object from stdin."""
     try:
+        if output is not None:
+            if output.exists() or output.is_symlink():
+                raise ValueError("Choose a new export filename. Existing files are never replaced.")
+            if not output.parent.is_dir():
+                raise ValueError("Choose an existing directory for the export.")
         result = await gateway.request("tools/call", json.load(sys.stdin))
         sys.stdout.buffer.write(encode(result))
-        return int(bool(result.get("isError")))
+        if result.get("isError"):
+            return 1
+        if output is not None:
+            if not isinstance(result.get("structuredContent"), dict):
+                raise ValueError("The call completed without a structured result to export.")
+            data = encode(result["structuredContent"])
+            try:
+                with output.open("xb") as stream:
+                    stream.write(data)
+            except OSError as exc:
+                raise RuntimeError("The call completed but the export failed. Check stdout before retrying.") from exc
+        return 0
     finally:
         await gateway.close()
 
