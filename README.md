@@ -34,6 +34,8 @@ The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG ma
 
 ## Check consultation coverage
 
+The [BIM and CAD tools](cases/bim-footprints/README.md) trace a slab from IFC to a local plan, compare two projected storeys and export DXF outlines with holes. Use the Estonian model (© Esplan, CC BY 4.0) or supply a polygon for drawing export.
+
 The [3D city model tools](cases/city-models/README.md) compare roofs and building volumes across three levels of detail in Delft (© 3DBAG by tudelft3d and 3DGI). Export a screened OBJ mesh or check a small triangle mesh of your own.
 
 The [LiDAR tools](cases/lidar-heights/README.md) estimate how high building points sit above nearby ground. Inspect a Zürich sample (© swisstopo) by grid cell or profile, vary the ground search radius, or check a small classified point sample of your own.

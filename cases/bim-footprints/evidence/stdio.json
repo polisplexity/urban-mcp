@@ -1,0 +1,78 @@
+{
+  "calls": {
+    "bim_level_overlap": 34,
+    "bim_plan_dxf": 22,
+    "bim_slab_inventory": 1,
+    "bim_slab_plan": 16
+  },
+  "default_pair": {
+    "common_m2": 887.49546,
+    "credit": "\u00a9 Esplan \u00b7 CC BY 4.0 \u00b7 modified IFC slab projection",
+    "grid_m": 0.001,
+    "left": {
+      "global_ids": [
+        "0jslk0yobDUaFNTV0$VWIx",
+        "16QgOMx1qOpe5CaV_QjSol",
+        "1JjHh0I48iusPJEW3mOLJj",
+        "1_RDzuVZ27jmhZCPb76v4I",
+        "1dYoMCfidjomMoSLsHhv29",
+        "2XpnttYDb5_62vmSMJUbQ4",
+        "2zpWk3aGYpwKQUNQoMGVL_",
+        "3VsPUw9otvTiNTT06xSacc",
+        "3X2bUSqFyULct2wlsnoWZG",
+        "3ujmHxicUlHki2vgPRUBFj"
+      ],
+      "storey_mm": 0,
+      "union_m2": 968.24477
+    },
+    "left_only_m2": 80.74931,
+    "length_scale_to_m": 0.001,
+    "limit": "Projected slab surfaces only. No verified CRS, parcel, ground contact or floor area.",
+    "map_crs": null,
+    "origin_m": [
+      538460,
+      6591580
+    ],
+    "right": {
+      "global_ids": [
+        "1t7cRInv0dTcqfhYXi1$mk"
+      ],
+      "storey_mm": 3350,
+      "union_m2": 908.85977
+    },
+    "right_only_m2": 21.36431,
+    "schema": "IFC2X3",
+    "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Esplanades"
+  },
+  "dxf_rings": 107,
+  "expected_errors": [
+    "Choose a GlobalId",
+    "different storeys",
+    "Unknown storey",
+    "valid integer",
+    "Provide a slab",
+    "either a slab",
+    "unique vertices",
+    "hole placement",
+    "outer ring",
+    "valid integer"
+  ],
+  "ezdxf": "1.4.3",
+  "ifcopenshell": "0.9.0.post1",
+  "mcp": "1.30.0",
+  "protocol": "2025-11-25",
+  "python": "3.12.14",
+  "recovered": true,
+  "scope": "Esplan derivative and synthetic checks. Local stdio only. No host trial.",
+  "shapely": "2.1.2",
+  "slabs": 15,
+  "snapshot": "3a5587ff0c96ef67683162fec1b54f75b77c24635c84e6920d817b790c086eaf",
+  "storeys_mm": [
+    -1200,
+    0,
+    3350,
+    6700,
+    10050,
+    13400
+  ]
+}
