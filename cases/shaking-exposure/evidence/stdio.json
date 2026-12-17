@@ -1,0 +1,256 @@
+{
+  "python": "3.12.14",
+  "mcp_sdk": "1.30.0",
+  "protocol": "2025-11-25",
+  "transport": "stdio",
+  "calls_including_rejections": {
+    "metro_shaking_summary": 9,
+    "metro_shaking_stations": 13,
+    "shaking_at_points": 9
+  },
+  "expected_rejections": 8,
+  "native_matches": true,
+  "recovery": true,
+  "grid_sha256": "ca202557c56752d0d33895b906c179d23ae8e3acda91b24919f9af794120e98b",
+  "stops_sha256": "14f2411999cbca032b987f8c3107b1ea922cddd6dce8b817ea1680cbb7323366",
+  "point_matches": 195,
+  "totals_by_threshold": {
+    "1": {
+      "total": 195,
+      "covered": 195,
+      "unknown": 0,
+      "at_or_above": 195,
+      "below": 0,
+      "pct_of_covered": 100.0,
+      "local_range_crosses_threshold": 0
+    },
+    "6.5": {
+      "total": 195,
+      "covered": 195,
+      "unknown": 0,
+      "at_or_above": 137,
+      "below": 58,
+      "pct_of_covered": 70.26,
+      "local_range_crosses_threshold": 14
+    },
+    "7": {
+      "total": 195,
+      "covered": 195,
+      "unknown": 0,
+      "at_or_above": 18,
+      "below": 177,
+      "pct_of_covered": 9.23,
+      "local_range_crosses_threshold": 21
+    },
+    "10": {
+      "total": 195,
+      "covered": 195,
+      "unknown": 0,
+      "at_or_above": 0,
+      "below": 195,
+      "pct_of_covered": 0.0,
+      "local_range_crosses_threshold": 0
+    }
+  },
+  "line_stops_at_mmi_7": {
+    "event": "us2000ar20",
+    "event_utc": "2017-09-19T18:14:38Z",
+    "source": "USGS ShakeMap Atlas v4, automatic map version 1",
+    "grid_url": "https://earthquake.usgs.gov/product/shakemap/us2000ar20/atlas/1594399976203/download/grid.xml",
+    "bounds_lon_lat": [
+      -99.5,
+      19.0,
+      -98.8,
+      19.75
+    ],
+    "threshold_mmi": 7.0,
+    "method": "Nearest published longitude and latitude. At or above the specified MMI.",
+    "limits": "Modelled historical shaking only. Out-of-window points are unknown. No measurements at sites, damage, service status, safety rating or forecast.",
+    "unit": "line-stop record, including each transfer line separately",
+    "inventory": "Sistema de Transporte Colectivo / SEMOVI, 2026-08-28, adapted from KMZ",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "inventory_url": "https://datos.cdmx.gob.mx/dataset/lineas-y-estaciones-del-metro",
+    "counts": {
+      "total": 195,
+      "covered": 195,
+      "unknown": 0,
+      "at_or_above": 18,
+      "below": 177,
+      "pct_of_covered": 9.23,
+      "local_range_crosses_threshold": 21
+    },
+    "lines": {
+      "01": {
+        "total": 20,
+        "covered": 20,
+        "unknown": 0,
+        "at_or_above": 1,
+        "below": 19,
+        "pct_of_covered": 5.0,
+        "local_range_crosses_threshold": 4
+      },
+      "02": {
+        "total": 24,
+        "covered": 24,
+        "unknown": 0,
+        "at_or_above": 3,
+        "below": 21,
+        "pct_of_covered": 12.5,
+        "local_range_crosses_threshold": 3
+      },
+      "03": {
+        "total": 21,
+        "covered": 21,
+        "unknown": 0,
+        "at_or_above": 2,
+        "below": 19,
+        "pct_of_covered": 9.52,
+        "local_range_crosses_threshold": 6
+      },
+      "04": {
+        "total": 10,
+        "covered": 10,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 10,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 0
+      },
+      "05": {
+        "total": 13,
+        "covered": 13,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 13,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 0
+      },
+      "06": {
+        "total": 11,
+        "covered": 11,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 11,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 0
+      },
+      "07": {
+        "total": 14,
+        "covered": 14,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 14,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 0
+      },
+      "08": {
+        "total": 19,
+        "covered": 19,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 19,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 2
+      },
+      "09": {
+        "total": 12,
+        "covered": 12,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 12,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 0
+      },
+      "12": {
+        "total": 20,
+        "covered": 20,
+        "unknown": 0,
+        "at_or_above": 11,
+        "below": 9,
+        "pct_of_covered": 55.0,
+        "local_range_crosses_threshold": 5
+      },
+      "A": {
+        "total": 10,
+        "covered": 10,
+        "unknown": 0,
+        "at_or_above": 1,
+        "below": 9,
+        "pct_of_covered": 10.0,
+        "local_range_crosses_threshold": 1
+      },
+      "B": {
+        "total": 21,
+        "covered": 21,
+        "unknown": 0,
+        "at_or_above": 0,
+        "below": 21,
+        "pct_of_covered": 0.0,
+        "local_range_crosses_threshold": 0
+      }
+    }
+  },
+  "boundary_example": {
+    "event": "us2000ar20",
+    "event_utc": "2017-09-19T18:14:38Z",
+    "source": "USGS ShakeMap Atlas v4, automatic map version 1",
+    "grid_url": "https://earthquake.usgs.gov/product/shakemap/us2000ar20/atlas/1594399976203/download/grid.xml",
+    "bounds_lon_lat": [
+      -99.5,
+      19.0,
+      -98.8,
+      19.75
+    ],
+    "threshold_mmi": 7.0,
+    "method": "Nearest published longitude and latitude. At or above the specified MMI.",
+    "limits": "Modelled historical shaking only. Out-of-window points are unknown. No measurements at sites, damage, service status, safety rating or forecast.",
+    "unit": "input point, in supplied order including repeats",
+    "counts": {
+      "total": 3,
+      "covered": 2,
+      "unknown": 1,
+      "at_or_above": 0,
+      "below": 2,
+      "pct_of_covered": 0.0,
+      "local_range_crosses_threshold": 0
+    },
+    "points": [
+      {
+        "index": 0,
+        "node": [
+          -99.5,
+          19.0
+        ],
+        "mmi": 5.9,
+        "meets_threshold": false,
+        "local_range": [
+          5.9,
+          5.9
+        ],
+        "crosses_threshold": false
+      },
+      {
+        "index": 1,
+        "node": [
+          -98.8,
+          19.75
+        ],
+        "mmi": 5.1,
+        "meets_threshold": false,
+        "local_range": [
+          5.1,
+          5.1
+        ],
+        "crosses_threshold": false
+      },
+      {
+        "index": 2,
+        "node": null,
+        "mmi": null,
+        "meets_threshold": null,
+        "local_range": null,
+        "crosses_threshold": null
+      }
+    ]
+  }
+}

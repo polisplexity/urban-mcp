@@ -32,6 +32,10 @@ The ordered integration is [RFC #1](https://github.com/polisplexity/urban-mcp/pu
 
 The [vegetation atlas](cases/two-city-vegetation/atlas.md) exports a flat SVG map and a KML layer from the same district observations in Amsterdam and Helsinki. Look up a zone at a point or compare mapped vegetation and the tree class for 2021. Extrusion height represents a percentage of land pixels.
 
+## Explore historical shaking at Mexico City Metro stops
+
+The [ShakeMap overlay](cases/shaking-exposure/README.md) compares 195 Metro line stops with historical modelled shaking from 19 September 2017. Inspect a line, change the intensity cutoff or submit your own coordinates. The offline server includes both extracts and reports points outside the study area as unknown. The overlay does not assess damage or safety.
+
 ## Compare air temperatures in Mexico City
 
 The [2024 REDMET case](cases/urban-temperature/README.md) lists station coverage, compares two stations at matching times and shows a 24-hour profile. In May, Merced averaged 3.19 °C warmer than Pedregal across 416 matched hours out of 744. The server reads a locally supplied public archive and reports the gaps alongside every comparison.
