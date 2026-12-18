@@ -2,22 +2,18 @@
 from functools import partial
 import re
 
-from . import coordinates, datasets, exports, land_cover, project_sumo, rasters, services, study_area, walking
+from . import coordinates, datasets, exports, land_cover, project_sumo, project_swmm, rasters, services, study_area, walking
 from .layers import DatasetError, UseRestriction, require
 from .storage import directory, read_record
 
 OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *exports.TOOLS, *services.TOOLS, land_cover.TOOL]
               if t["name"] != "import_raster"}
-# These are requirements for future project bindings, never routes into reference workspaces.
-UNBOUND = {
-    "swmm_scenario": ("a SWMM model, rainfall series, units and simulation interval", 107),
-}
-NAMES = [*OPERATIONS, "walking", project_sumo.OPERATION, *UNBOUND]
+NAMES = [*OPERATIONS, "walking", project_sumo.OPERATION, project_swmm.OPERATION]
 TOOL = dict(
     name="check_analysis_readiness",
     description="Check only the selected project. Omit operation for an overview. For a local preflight, "
                 "supply operation and its exact arguments excluding project_id. No result is saved. "
-                "Request sumo_scenario without arguments for both temporary native runs when enabled. "
+                "Request sumo_scenario or swmm_scenario without arguments for two temporary runs when enabled. "
                 "Page available layers with offset. Never infer use rights or substitute a historical case.",
     annotations=dict(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
     inputSchema=dict(type="object", required=["project_id"], additionalProperties=False,
@@ -126,24 +122,6 @@ def regional_matches(name, layers):
     return matches
 
 
-def regional(name, area, layers):
-    inputs, issue = UNBOUND[name]
-    reasons = [blocker("unsupported_geography", "No project binding for this operation.",
-                       f"Track #{issue} for local data support. Do not run a reference case for this project."),
-               blocker("missing_data", "No verified project package.", f"Prepare {inputs} for this study.")]
-    if area is None:
-        reasons.append(blocker("missing_data", "Study boundary.", "Call set_study_area with an authorized boundary."))
-    requirements = dict(study_area=True, inputs=inputs, runtime="Project-specific adapter")
-    result = dict(status="blocked", ready=False, requirements=requirements, blockers=reasons,
-                  type_matches_on_page=regional_matches(name, layers))
-    if name == "swmm_scenario":
-        result["interpretation_blockers"] = [
-            blocker("missing_calibration", "No accepted local calibration or validation evidence.",
-                    "Compare model outputs to independent local observations before predictive use. "
-                    "A computational replay alone cannot establish calibration.")]
-    return result
-
-
 def local(path, name, params, area, installed, layers, complete, rules):
     raster = name in ("crop_raster", "land_cover")
     needs_study = name != "crop_raster"
@@ -247,28 +225,30 @@ def walking_status(path, area, rules, enabled):
                 action="Request operation walking to run the full package preflight.")
 
 
-def sumo_status(path, area, rules, enabled):
+def model_status(path, area, rules, key, model, enabled):
+    name = key.upper()
     reasons = []
     if not enabled:
-        reasons.append(blocker("missing_runtime", "Local project SUMO.", project_sumo.RUNTIME))
-    if rules is None or any(denied(rules, "sumo", action) for action in (project_sumo.OPERATION, "export_results")):
-        reasons.append(blocker("use_restriction", "SUMO analysis or output restricted.", POLICY))
+        reasons.append(blocker("missing_runtime", f"Local project {name}.", model.RUNTIME))
+    if rules is None or any(denied(rules, key, action) for action in (model.OPERATION, "export_results")):
+        reasons.append(blocker("use_restriction", f"{name} analysis or output restricted.", POLICY))
     elif area is None:
         reasons.append(blocker("missing_data", "Study boundary.", "Call set_study_area first."))
     else:
         try:
-            project_sumo.package(path, area)
+            model.package(path, area)
         except DatasetError as exc:
-            reasons.append(blocker("missing_data", "SUMO model or study binding.", str(exc)))
+            reasons.append(blocker("missing_data", f"{name} model or study binding.", str(exc)))
+    limits = [blocker("missing_calibration", "No accepted local calibration or validation.", model.LIMITS)]
+    if key == "sumo":
+        limits.append(blocker("missing_counts", "No verified local traffic counts.", "Check independent field counts."))
     return dict(status="blocked" if reasons else "needs_preflight", ready=False, blockers=reasons,
-                requirements=dict(study_area=True, inputs=project_sumo.PACKAGE, runtime=project_sumo.RUNTIME),
-                action="Request operation sumo_scenario for a temporary native baseline and change.",
-                interpretation_blockers=[
-                    blocker("missing_calibration", "No accepted local calibration or validation.", project_sumo.LIMITS),
-                    blocker("missing_counts", "No verified local traffic counts.", "Check independent field counts.")])
+                requirements=dict(study_area=True, inputs=model.PACKAGE, runtime=model.RUNTIME),
+                action=f"Request operation {model.OPERATION} for a temporary native baseline and change.",
+                interpretation_blockers=limits)
 
 
-def report(path, args, *, walking_enabled=False, sumo_enabled=False):
+def report(path, args, *, walking_enabled=False, sumo_enabled=False, swmm_enabled=False):
     name = args.get("operation")
     params = args.get("arguments", {})
     offset = args.get("offset", 0)
@@ -294,11 +274,9 @@ def report(path, args, *, walking_enabled=False, sumo_enabled=False):
             entry = walking_status(path, area, rules, walking_enabled)
             entry["type_matches_on_page"] = regional_matches(operation, layers)
         elif operation == project_sumo.OPERATION:
-            entry = sumo_status(path, area, rules, sumo_enabled)
-        elif operation in UNBOUND:
-            entry = regional(operation, area, layers)
-            if rules is None or denied(rules, None, operation):
-                entry["blockers"].append(blocker("use_restriction", "Project restrictions.", POLICY))
+            entry = model_status(path, area, rules, "sumo", project_sumo, sumo_enabled)
+        elif operation == project_swmm.OPERATION:
+            entry = model_status(path, area, rules, "swmm", project_swmm, swmm_enabled)
         else:
             entry = local(path, operation, params, area, installed, layers, complete, rules)
         results[operation] = entry
