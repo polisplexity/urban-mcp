@@ -22,6 +22,9 @@ TOOL_SCOPE = {
     "list_projects": READ,
     "select_project": READ,
     "create_project": WRITE,
+    "run_load_calculation": RUN,
+    "get_run_artifact": READ,
+    "delete_run_artifact": WRITE,
     "starter_load_summary": RUN,
 }
 DISCOVERY_METHODS = {
@@ -61,6 +64,8 @@ class Grant:
             method = msg["method"]
             if method == "tools/call":
                 name = msg.get("params", {}).get("name")
+                if name == "run_load_calculation" and WRITE not in self.scopes:
+                    raise Denied(403, "insufficient_scope", WRITE)
                 required = TOOL_SCOPE.get(name) if isinstance(name, str) else None
             elif method in ("resources/read", "prompts/get"):
                 required = READ

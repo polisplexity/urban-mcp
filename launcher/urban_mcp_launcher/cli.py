@@ -72,15 +72,201 @@ class Starter(gateway.Gateway):
         return {"structuredContent": result, "content": [{"type": "text", "text": json.dumps(result)}]}
 
 
+_RUN_KEYS = {"run_load_calculation": {"project_id", "profile"},
+             "get_run_artifact":      {"project_id", "run_id"},
+             "delete_run_artifact":   {"project_id", "run_id"}}
+
+
 class ScratchProjects(Projects):
-    """Allow only disposable project metadata during a single authenticated HTTP session."""
+    """Allow only disposable project metadata and synthetic load results bound to a single authenticated HTTP session. All state is isolated per session and removed on normal close."""
+
+    _MAX_RUNS = 100
+    _MAX_ARTIFACTS = 200
+
+    # ---- catalog --------------------------------------------------------
 
     def catalog(self):
-        from .projects import TOOLS
-        tools = [t for t in TOOLS if t["name"] in ("list_projects", "select_project", "create_project")]
-        return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[],
-                    instructions="Synthetic project metadata only. Deleted at session close.",
-                    server=dict(name="urban-mcp", version=__version__))
+        from .projects import TOOLS as BASE_TOOLS
+        allowed = {"list_projects", "select_project", "create_project",
+                   "run_load_calculation", "get_run_artifact", "delete_run_artifact"}
+        base = [t for t in BASE_TOOLS if t["name"] in allowed]
+        new = [t for t in _SCRATCH_TOOLS if t["name"] in allowed]
+        seen = {t["name"] for t in base}
+        tools = base + [t for t in new if t["name"] not in seen]
+        return dict(
+            tools=tools,
+            resources=[],
+            resourceTemplates=[
+                {
+                    "uriTemplate": "urban://runs/{project_id}/{run_id}",
+                    "name": "run_artifact",
+                    "mimeType": "application/json",
+                    "description": "Load calculation result for a run.",
+                }
+            ],
+            prompts=[],
+            instructions="Add --scratch-projects to the HTTP server command to enable a temporary workspace where synthetic project metadata is written to a per-session directory on disk and calculated results are held in session memory, discarded at normal close, with a limit of 100 live artifacts per project and 200 per session.",
+            server=dict(name="urban-mcp", version=__version__),
+        )
+
+    # ---- per-session artifact store ------------------------------------
+
+    def _store(self):
+        if not hasattr(self, "_artifact_store"):
+            self._artifact_store: dict = {}
+        return self._artifact_store
+
+    # ---- synchronous call override ------------------------------------
+
+    def call(self, name, args):
+        if name in _RUN_KEYS:
+            required = _RUN_KEYS[name]
+            if set(args.keys()) != required:
+                raise ValueError("Invalid arguments for tool.")
+        if name == "run_load_calculation":
+            return self._run_load_calculation(args)
+        if name == "get_run_artifact":
+            return self._get_run_artifact(args)
+        if name == "delete_run_artifact":
+            return self._delete_run_artifact(args)
+        return super().call(name, args)
+
+    # ---- resource read ------------------------------------------------
+
+    def resource(self, uri):
+        import re
+        m = re.fullmatch(
+            r"urban://runs/([0-9a-f]{32})/([0-9a-f]{32})", uri
+        )
+        if not m:
+            raise ValueError("invalid run URI")
+        project_id, run_id = m.group(1), m.group(2)
+        self.selected_directory(project_id)
+        store = self._store()
+        entry = store.get((project_id, run_id))
+        if entry is None:
+            raise ValueError("run not found")
+        text = entry["text"]
+        return dict(
+            contents=[dict(uri=uri, mimeType="application/json", text=text)]
+        )
+
+    # ---- tool implementations ----------------------------------------
+
+    def _run_load_calculation(self, args):
+        import json as _json
+        project_id = args.get("project_id")
+        profile = args.get("profile")
+        if not isinstance(project_id, str) or not project_id:
+            raise ValueError("project_id required")
+        if profile is None:
+            raise ValueError("profile required")
+        self.selected_directory(project_id)
+        store = self._store()
+        if len(store) >= self._MAX_ARTIFACTS:
+            raise ValueError("artifact limit reached")
+        run_count = sum(
+            1 for (pid, _) in store if pid == project_id
+        )
+        if run_count >= self._MAX_RUNS:
+            raise ValueError("run limit reached for project")
+        result = calculate({"profile": profile})
+        payload = {
+            "project_id": project_id,
+            "energy_kwh": result["energy_kwh"],
+            "coincident_peak_kw": result["coincident_peak_kw"],
+        }
+        text = _json.dumps(payload, separators=(",", ":"))
+        import secrets
+        run_id = secrets.token_hex(16)
+        receipt_hash = sha256(text.encode()).hexdigest()
+        uri = f"urban://runs/{project_id}/{run_id}"
+        store[(project_id, run_id)] = {"text": text}
+        value = {
+            "project_id": project_id,
+            "run_id": run_id,
+            "uri": uri,
+            "receipt_hash": receipt_hash,
+        }
+        return self.answer(value)
+
+    def _get_run_artifact(self, args):
+        import json as _json
+        project_id = args.get("project_id")
+        run_id = args.get("run_id")
+        if not isinstance(project_id, str) or not project_id:
+            raise ValueError("project_id required")
+        if not isinstance(run_id, str) or not run_id:
+            raise ValueError("run_id required")
+        self.selected_directory(project_id)
+        store = self._store()
+        entry = store.get((project_id, run_id))
+        if entry is None:
+            raise ValueError("run not found")
+        value = {
+            "project_id": project_id,
+            "run_id": run_id,
+            "artifact": _json.loads(entry["text"]),
+        }
+        return self.answer(value)
+
+    def _delete_run_artifact(self, args):
+        project_id = args.get("project_id")
+        run_id = args.get("run_id")
+        if not isinstance(project_id, str) or not project_id:
+            raise ValueError("project_id required")
+        if not isinstance(run_id, str) or not run_id:
+            raise ValueError("run_id required")
+        self.selected_directory(project_id)
+        store = self._store()
+        key = (project_id, run_id)
+        if key not in store:
+            raise ValueError("run not found")
+        del store[key]
+        value = {"project_id": project_id, "run_id": run_id, "deleted": True}
+        return self.answer(value)
+
+
+_ID_SCHEMA = {"type": "string", "pattern": "^[0-9a-f]{32}$",
+              "description": "32-character lowercase hex identifier"}
+_RUN_ID_SCHEMA = {"type": "string", "pattern": "^[0-9a-f]{32}$",
+                  "description": "Run identifier returned by run_load_calculation"}
+_ANNOTATIONS_RO   = {"readOnlyHint": True,  "destructiveHint": False, "openWorldHint": False}
+_ANNOTATIONS_MUT  = {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}
+_ANNOTATIONS_DEL  = {"readOnlyHint": False, "destructiveHint": True,  "openWorldHint": False}
+
+_SCRATCH_TOOLS = [
+    {"name": "run_load_calculation",
+     "description": "Submit a load profile and store calculated energy artifacts for the session.",
+     "annotations": _ANNOTATIONS_MUT,
+     "inputSchema": {
+         "type": "object",
+         "properties": {
+             "project_id": _ID_SCHEMA,
+             "profile":    TOOL["inputSchema"]["properties"]["profile"]},
+         "required": ["project_id", "profile"],
+         "additionalProperties": False}},
+    {"name": "get_run_artifact",
+     "description": "Retrieve calculated metrics artifact for a completed run.",
+     "annotations": _ANNOTATIONS_RO,
+     "inputSchema": {
+         "type": "object",
+         "properties": {
+             "project_id": _ID_SCHEMA,
+             "run_id":     _RUN_ID_SCHEMA},
+         "required": ["project_id", "run_id"],
+         "additionalProperties": False}},
+    {"name": "delete_run_artifact",
+     "description": "Permanently delete a stored run artifact from the session.",
+     "annotations": _ANNOTATIONS_DEL,
+     "inputSchema": {
+         "type": "object",
+         "properties": {
+             "project_id": _ID_SCHEMA,
+             "run_id":     _RUN_ID_SCHEMA},
+         "required": ["project_id", "run_id"],
+         "additionalProperties": False}},
+]
 
 
 class ScratchStarter(Starter):
@@ -124,7 +310,7 @@ def main():
     http.add_argument("--grants-stdin", action="store_true", required=True,
                       help="Read a disposable local issuer snapshot from a private stdin pipe")
     http.add_argument("--scratch-projects", action="store_true",
-                      help="Allow temporary project metadata for scope checks")
+                      help="Allow temporary project metadata and calculated run artifacts for isolated scope checks")
     http.add_argument("--bind", default="127.0.0.1", choices=["127.0.0.1"])
     http.add_argument("--port", type=int, default=0, help="Local port, zero selects a free port")
     http.add_argument("--origin", help="Allow one exact http://127.0.0.1:PORT Origin header")
