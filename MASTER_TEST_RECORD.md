@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## HTTP bearer grants and scoped calls · 18 December 2026
+
+A municipal integrator can [test separate permissions](launcher/README.md#start-an-authenticated-client-test) for discovery, temporary project reads, project creation and load calculations. Launcher 0.9.0.dev2 now requires an explicit trusted issuer snapshot for loopback HTTP. This supersedes the unauthenticated development startup described in the earlier entry. Stdio remains unchanged.
+
+The [offline wheel check](tools/check_launcher.py) ran on Windows with Python 3.11.9 and wheel SHA-256 `47d389551fb1b0808ebe1252e4a2af6d759bf80fdcc65950bca2c9bc9c3ec8f5`. Missing, expired and wrong-audience credentials received HTTP 401. A reader could list projects. Its rejected creation left the list empty. An editor created, selected and reopened synthetic project metadata. Neither grant could run a calculation. A separate calculation grant obtained the same 3 kW peak and 5 kWh as stdio. DELETE removed the temporary directories. The check searched response headers, bodies and captured launcher output for the disposable bearer values. A separate run using the installed LocalIssuer also returned the bundled 6.5 kWh, denied a project read and closed the session.
+
+The [socket tests](tests/test_streamable_http.py) checked missing configuration, malformed records, wrong issuer, inactive grants, expiry during a session, the scope matrix and denied calls before dispatch. A different grant could neither cancel a pending request nor delete the session. During implementation review, temporary storage cleanup moved to gateway shutdown because project selection itself closes project workers.
+
+Repository validation, 466 Python tests, five Node tests, the installed geo workflow, 15-slab BIM check and two independent stdio clients with both GDAL modules passed. This is an offline issuer fixture with opaque grants on one isolated computer. No TLS, external login, remote deployment, live revocation or persistent multi-user project isolation was tested. The two-host agent trial remains pending.
+
 ## Loopback Streamable HTTP · 18 December 2026
 
 A municipality can [test a client on one isolated computer](launcher/README.md#try-streamable-http-on-one-computer) with the offline starter. The optional HTTP command uses a new starter gateway per session. It rejects project roots, runtimes, module selection and engine flags. This development endpoint has no authentication or remote deployment. Project data and the historical engines remain outside HTTP.
