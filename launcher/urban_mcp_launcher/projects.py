@@ -1,4 +1,5 @@
 """Operator-scoped project storage with connection-local selection."""
+import asyncio
 from datetime import datetime, timezone
 import json
 import os
@@ -6,7 +7,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, datasets, discovery, downloads, readiness, study_area
+from . import __version__, datasets, discovery, downloads, readiness, study_area, walking
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -44,13 +45,20 @@ class Projects:
         except (ValueError, OSError, RuntimeError):
             raise ValueError("Use an existing, writable absolute project root without links.") from None
         self.selected = None
+        self.walking = None
+        self.lock = asyncio.Lock()
 
     def catalog(self):
         tools = list(TOOLS)
         if study_area.available():
             tools.append(study_area.TOOL)
         tools.extend(readiness.available_tools())
-        return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=GUIDE,
+        guide = GUIDE
+        if self.walking is not None:
+            tools.extend(walking.TOOLS)
+            guide += (" Use project_walking_* for selected projects. The walking_local_* tools keep "
+                      "their separate synthetic example.")
+        return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=guide,
                     server={"name": "urban-mcp", "version": __version__})
 
     def create(self, name):
@@ -98,6 +106,46 @@ class Projects:
                     unavailable += 1
         return dict(projects=records, unavailable_count=unavailable)
 
+    async def close(self):
+        if self.walking is not None:
+            await self.walking.close()
+
+    async def request(self, name, args):
+        # Serialize selection and package lifecycle across concurrent stdio requests.
+        async with self.lock:
+            if name in ("select_project", "set_study_area"):
+                await self.close()
+            check = name == "check_analysis_readiness" and args.get("operation") == "walking"
+            if name not in walking.SCHEMAS and not check:
+                return self.call(name, args)
+            try:
+                path = self.selected_directory(args.get("project_id"))
+                if check:
+                    value = readiness.report(path, args, walking_enabled=self.walking is not None)
+                    entry = value["operations"]["walking"]
+                    if entry["blockers"]:
+                        return self.answer(value)
+                rules = readiness.restrictions(path)
+                if self.walking is None or readiness.denied(rules, "walking", "walking"):
+                    raise datasets.DatasetError("Check walking permissions. " + walking.RUNTIME)
+                if check:
+                    try:
+                        result = await self.walking.invoke(path, "project_walking_preflight", {"project_id": path.name})
+                    except (study_area.StudyError, datasets.DatasetError) as exc:
+                        entry.update(status="blocked", blockers=[readiness.blocker(
+                            "walking_preflight", "Walking package or runtime.", str(exc))])
+                        return self.answer(value)
+                    entry.update(ready=result["input_checks_passed"], preflight=result,
+                                 status="ready" if result["input_checks_passed"] else "blocked",
+                                 blockers=[dict(b, unmet="Walking package.") for b in result["blockers"]])
+                else:
+                    value = await self.walking.invoke(path, name, args)
+                return self.answer(value)
+            except (study_area.StudyError, datasets.DatasetError) as exc:
+                return dict(isError=True, content=[dict(type="text", text=str(exc))])
+            except (ValueError, OSError, RecursionError):
+                return dict(isError=True, content=[dict(type="text", text="Check project selection and storage.")])
+
     def call(self, name, args):
         try:
             if name == "create_project" and set(args) == {"name"}:
@@ -122,7 +170,7 @@ class Projects:
                 value = downloads.download(path, args)
             elif name == "check_analysis_readiness":
                 path = self.selected_directory(args.get("project_id"))
-                value = readiness.report(path, args)
+                value = readiness.report(path, args, walking_enabled=self.walking is not None)
             elif name in readiness.OPERATIONS:
                 path = self.selected_directory(args.get("project_id"))
                 value = readiness.execute(path, name, args)
@@ -137,5 +185,8 @@ class Projects:
             message = ("Check the display name and project storage." if name == "create_project"
                        else "Check the project ID, arguments and project storage.")
             return {"isError": True, "content": [{"type": "text", "text": message}]}
+        return self.answer(value)
+
+    def answer(self, value):
         value["selected_project_id"] = self.selected
         return {"structuredContent": value, "content": [{"type": "text", "text": json.dumps(value)}]}

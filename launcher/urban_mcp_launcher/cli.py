@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-from . import __version__, profiles, settings, unified_mcp as gateway
+from . import __version__, profiles, settings, walking, unified_mcp as gateway
 from .projects import Projects
 
 EXAMPLE = Path(__file__).with_name("example.json")
@@ -129,6 +129,8 @@ def main():
                 return gateway.doctor(args.json, modules)
             if args.command == "refresh":
                 return asyncio.run(gateway.refresh(modules))
+            if projects is not None and "local" in modules:
+                projects.walking = walking.Worker(gateway)
             server = gateway.load_gateway(modules, projects)
             server.server_version = __version__
         if args.command == "serve":

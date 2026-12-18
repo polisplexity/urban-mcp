@@ -113,16 +113,19 @@ class ReadinessTest(unittest.TestCase):
             self.assertNotIn("next_call", operations[name])
             self.assertEqual(operations[name]["type_matches_on_page"], {"points": ["points"]})
         self.assertIn("missing_data", codes(operations["service_inventory"]))
-        for name in ("walking", "land_cover", "sumo_scenario", "swmm_scenario"):
+        for name in ("land_cover", "sumo_scenario", "swmm_scenario"):
             entry = operations[name]
             self.assertIn("unsupported_geography", codes(entry))
             self.assertFalse(entry["ready"])
             self.assertNotIn("next_call", entry)
         self.assertEqual(operations["land_cover"]["type_matches_on_page"], {"classified_grids": ["cover"]})
+        self.assertTrue({"missing_runtime", "missing_data"} <= codes(operations["walking"]))
+        self.assertFalse(operations["walking"]["ready"])
         self.assertEqual(operations["walking"]["type_matches_on_page"], {"points": ["points"]})
-        self.restrict({"points": ["walking"]})
+        self.restrict({"walking": ["walking"], "points": ["walking"]})
         result = self.call("check_analysis_readiness", operation="walking")
         self.assertEqual(result["operations"]["walking"]["type_matches_on_page"], {})
+        self.assertIn("use_restriction", codes(result["operations"]["walking"]))
         for name in ("sumo_scenario", "swmm_scenario"):
             self.assertEqual(operations[name]["interpretation_blockers"][0]["code"], "missing_calibration")
 
