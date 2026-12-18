@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Municipal transfer walkthrough · 18 December 2026
+
+The [two-area client](docs/municipal-transfer/README.md) ran against the installed 0.7.0.dev7 launcher with geo dependencies, the local walking runtime and Docker. The León replay used the 17 December archive from `3a8a915` (private comparison table SHA-256 `a52ed59b49e92556cadfe980190eefae31fae868b359bf996c8bb2cdeff5faa7`). All 403 primary IDs matched the archived straight-line table within 0.05 m. Municipal counts were 333 locations, 24 libraries with unverified access and 12,228,308 valid cover pixels. For the 2 km core, 50 of 52 origins routed and 25 met the threshold before and after the hypothetical closure. The two missing routes were disconnected, with zero snap rejections. Both complete walking CSV hashes and the seven cover counts matched the [reference](docs/municipal-transfer/leon.json).
+
+The second project used fixture-01. A separate, publicly repeatable invocation ran fixture-02 and fixture-01, distinguishing two lost routes from two longer routes. All eight files per portable result passed digest verification. Early attempts exposed a missing projects directory, INEGI geometry CRS metadata and a tile entirely outside the study. The client creates the directory, transforms the declared CRS explicitly and skips all-NoData tiles. Validation, 433 Python tests, five Node tests and the 15-slab unified stdio check passed. No analysis engine changed.
+
+This is internal replication using mixed vintages and synthetic transfer cases. Keep the combined records private. Street network and routing derivatives © OpenStreetMap contributors, ODbL 1.0. See the walkthrough for INEGI, SIC and ESA WorldCover rights. No second real municipality, calibrated local service model or independent third-city verdict follows.
+
 ## Local project drainage replay · 17 December 2026
 
 A client can [inspect the selected project's SWMM inputs and replay a pipe diameter reduction](launcher/README.md#run-a-project-swmm-comparison). The package uses one external rainfall file with an explicit interval and fixed model clock. Scenario identities include the study binding and input hashes. Saved results include the native reports, binary outputs, all warnings, node and outfall tables and sampled system flows and rainfall. This is a computational comparison. No local flood forecast, calibration or [independent third-city acceptance](https://github.com/polisplexity/urban-mcp/issues/46) follows from it.

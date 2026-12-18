@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "municipal_code": "fixture-01",
+  "name": "Synthetic grid",
+  "kind": "synthetic",
+  "boundary": {
+    "ring": [
+      [
+        2.98,
+        0.001
+      ],
+      [
+        3.02,
+        0.001
+      ],
+      [
+        3.02,
+        0.025
+      ],
+      [
+        2.98,
+        0.025
+      ],
+      [
+        2.98,
+        0.001
+      ]
+    ],
+    "sha256": "6f811415be94d8b5a7435f90bc0055b0321939819cd993700e9c677c75fc1188"
+  },
+  "cover": {
+    "grid": [
+      [
+        10,
+        20,
+        30
+      ],
+      [
+        40,
+        50,
+        60
+      ],
+      [
+        80,
+        0,
+        10
+      ]
+    ],
+    "sha256": "d2b8c169dc59a5cebdddb50c2cf33cc2542650bdc9a789735164ae1e57ba556e"
+  },
+  "walking": {
+    "sha256": "584d5b50ba339af72078995551c7886104e2cf0e64204171130654aade11097f",
+    "source_id": "Urban MCP synthetic grid",
+    "vintage": "Synthetic",
+    "license": "MIT"
+  },
+  "expected": {
+    "schools": {
+      "records": 3,
+      "locations": 3,
+      "shared_locations": 0
+    },
+    "libraries": {
+      "records": 1,
+      "locations": 1,
+      "shared_locations": 0
+    },
+    "cover": {
+      "10": 2,
+      "20": 1,
+      "30": 1,
+      "40": 1,
+      "50": 1,
+      "60": 1,
+      "80": 1
+    },
+    "walking": {
+      "core_m": 2000,
+      "buffer_m": 2000,
+      "snap_m": 150,
+      "threshold_m": 1200,
+      "origins": 3,
+      "routed": 3,
+      "within": 3,
+      "unreachable": 0,
+      "rejected": 0,
+      "unknown_library_access": 1,
+      "within_after": 1,
+      "changed": 2,
+      "lost": 0,
+      "csv_sha256": {
+        "base": "96df30561792ff14e02f33a2655fda16e2ff2028ef81062032ba81027a273e8d",
+        "cut": "dc3e662a3c75347320a8b04ca1efc81cf2340a796e76926201e0b6790d7a7c9b"
+      }
+    },
+    "unknown_access": 1,
+    "matched": 3
+  }
+}
