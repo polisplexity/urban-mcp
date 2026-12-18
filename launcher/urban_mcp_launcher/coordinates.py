@@ -150,7 +150,7 @@ def publish(path, receipt, geometries, fids):
     return receipt
 
 
-def verify(path, key, origin):
+def read_conversion(path, key, origin):
     require(isinstance(key, str) and re.fullmatch(ID_PATTERN, key), "Invalid conversion ID.")
     folder = directory(directory(directory(path / "prepared") / "coordinates") / key)
     raw = read_bytes(folder / "receipt.json", 32000)
@@ -161,12 +161,16 @@ def verify(path, key, origin):
             "Source or study revision differs. Recheck and convert again.")
     data = read_bytes(folder / "coordinates.gpkg", OUTPUT_LIMIT)
     require(sha256(data).hexdigest() == receipt["output_sha256"], "Changed coordinate output.")
+    return receipt, data
+
+
+def verify(path, key, origin):
+    receipt, _ = read_conversion(path, key, origin)
     return dict(validation=receipt["result"], receipt=receipt)
 
 
-def check(path, args, convert, *, preview=False):
+def load_source(path, args):
     import pyproj
-    from pyproj.exceptions import ProjError
 
     require(not pyproj.network.is_network_enabled(), "Disable PROJ network access before local checks.")
     require(args["axis_order"] == "xy", "Expected longitude/easting first. Correct axis order and reimport.")
@@ -183,6 +187,14 @@ def check(path, args, convert, *, preview=False):
                   source_id=item["source_id"], license=item["license"], source_sha256=item["sha256"],
                   manifest_sha256=manifest_hash, study_revision=area["revision"],
                   study_crs=boundary["crs"], study_sha256=area["record_sha256"])
+    return origin, decoded, source, boundary, item
+
+
+def check(path, args, convert, *, preview=False, loaded=None):
+    import pyproj
+    from pyproj.exceptions import ProjError
+
+    origin, decoded, source, boundary, _ = loaded or load_source(path, args)
     if "conversion_id" in args:
         return verify(path, args["conversion_id"], origin)
 
@@ -196,7 +208,7 @@ def check(path, args, convert, *, preview=False):
         if not in_domain(shapes, source):
             raise GeographyError("Outside source CRS area of use. Check axes, units and CRS.")
         if not convert:
-            return dict(validation=assessment(shapes, item["crs"], source, unit), origin=origin)
+            return dict(validation=assessment(shapes, origin["crs"], source, origin["unit"]), origin=origin)
         target, target_unit = system(args["target_crs"])
         require(target != source, "Target CRS equals source. Use validate_dataset.")
         require(args["target_unit"] == target_unit, "Target units disagree with the target CRS.")

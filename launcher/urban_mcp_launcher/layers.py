@@ -18,6 +18,10 @@ class DatasetError(ValueError):
     """Safe message for the client. Do not include filenames or data values."""
 
 
+class UseRestriction(DatasetError):
+    """An operator restriction prevents the requested use."""
+
+
 def require(condition, message):
     if not condition:
         raise DatasetError(message)
@@ -46,6 +50,7 @@ def check_ids(values):
 class Decoded(NamedTuple):
     report: dict
     geometries: object
+    columns: dict
     fids: object = None
 
 
@@ -85,7 +90,7 @@ def summary(crs, geometries, columns, id_field, declared=None, fids=None):
             dtype = declared[key]
         fields.append(dict(name=key, type=dtype, missing=len(values) - len(present)))
     report = dict(row_count=len(geometries), crs=crs, geometry_types=types, fields=fields)
-    return Decoded(report, geometries, fids)
+    return Decoded(report, geometries, columns, fids)
 
 
 def points(data, mapping, id_field):

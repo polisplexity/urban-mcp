@@ -2,11 +2,11 @@
 from functools import partial
 import re
 
-from . import coordinates, datasets, rasters, study_area
-from .layers import DatasetError, require
+from . import coordinates, datasets, exports, rasters, study_area
+from .layers import DatasetError, UseRestriction, require
 from .storage import directory, read_record
 
-OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS] if t["name"] != "import_raster"}
+OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *exports.TOOLS] if t["name"] != "import_raster"}
 # These are requirements for future project bindings, never routes into reference workspaces.
 UNBOUND = {
     "service_inventory": ("service points, categories and district polygons", 103),
@@ -40,7 +40,7 @@ def runtime():
 
 def available_tools():
     installed = runtime()
-    tools = datasets.TOOLS + coordinates.TOOLS if installed["vector"] else []
+    tools = datasets.TOOLS + coordinates.TOOLS + exports.TOOLS if installed["vector"] else []
     return tools + rasters.TOOLS if installed["raster"] else tools
 
 
@@ -83,9 +83,13 @@ def execute(path, name, args, *, preview=False):
     key = args.get("dataset_id")
     require(isinstance(key, str) and re.fullmatch(datasets.IDENTIFIER, key),
             "Supply an exact dataset_id from list_project_layers.")
-    require(not denied(restrictions(path), key, name), "Restricted use. " + POLICY)
+    rules = restrictions(path)
+    require(not denied(rules, key, name), "Restricted use. " + POLICY)
     require(name in {t["name"] for t in available_tools()}, RUNTIME)
-    handler = rasters.call if name == "crop_raster" else coordinates.run
+    if name in ("export_results", "read_result_page"):
+        handler = partial(exports.call, permitted=lambda operation: not denied(rules, key, operation))
+    else:
+        handler = rasters.call if name == "crop_raster" else coordinates.run
     return datasets.guarded(partial(handler, preview=preview), path, name, args)
 
 
@@ -191,6 +195,8 @@ def local(path, name, params, area, installed, layers, complete, rules):
                 result["planar_measurements_allowed"] = validation["planar_measurements_allowed"]
                 result["measurement_blockers"] = validation["blockers"]
             result["next_call"] = dict(name=name, arguments=request)
+        except UseRestriction as exc:
+            reasons.append(blocker("use_restriction", "Restricted source operation.", str(exc)))
         except coordinates.GeographyError as exc:
             reasons.append(blocker("unsupported_geography", "Study or CRS coverage.", str(exc)))
         except DatasetError as exc:
