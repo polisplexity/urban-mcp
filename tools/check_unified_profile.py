@@ -37,7 +37,8 @@ async def check(root):
     saved = path.read_bytes()
     request = gateway.encode({"name": "urban_catalog", "arguments": {"module": "bim"}})
     reply = subprocess.check_output([*cmd, "call"], input=request, cwd=root, env=scoped, timeout=30)
-    require(json.loads(reply)["structuredContent"]["tool_count"] == 5, "Unexpected one-shot catalog")
+    index = json.loads(reply)["structuredContent"]
+    require(index["tool_count"] == len(set(index["modules"]["bim"]["tools"])) + 1, "Unexpected one-shot catalog")
     failed = json.loads(run("doctor", "--json", env=missing, success=False))
     require(failed["modules"]["bim"] == "unavailable", "Missing context should block BIM")
     run("refresh", env=missing, success=False)
@@ -57,7 +58,10 @@ async def check(root):
         listing = (await client.rpc("tools/list"))["tools"]
         require({t["name"] for t in listing} == {"urban_catalog", "bim_slab_inventory", "bim_slab_plan",
                                                "bim_level_overlap", "bim_plan_dxf"}, "Unexpected tool list")
-        require(list((await client("urban_catalog"))["modules"]) == ["bim"], "Unexpected module list")
+        index = await client("urban_catalog", query="slab")
+        require(list(index["modules"]) == ["bim"] and index["match_count"] > 0, "Unexpected module list")
+        require("registry" in index["unavailable_modules"] and all(row["module"] == "bim"
+                for row in index["operations"]), "Unavailable operations listed")
         require(len((await client("bim_slab_inventory"))["slabs"]) == 15, "Expected 15 IFC slabs")
     finally:
         proc.stdin.close()

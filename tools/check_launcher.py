@@ -67,7 +67,12 @@ async def client_session(entry, env, version, work, *, timeout=10, line_limit=65
 async def session(entry, env, version, work):
     async with client_session(entry, env, version, work) as (rpc, names):
         require(names == ["urban_catalog", "starter_load_summary"], "Unexpected starter tools")
-        sample = await rpc("tools/call", name="starter_load_summary", arguments={})
+        index = answer(await rpc("tools/call", name="urban_catalog", arguments={"query": "kW"}))
+        require(index["tool_count"] == len(names) and "registry" in index["unavailable_modules"]
+                and index["module_info"]["starter"]["kind"] == "example"
+                and any(row["name"] == "starter_load_summary" and "profile" in row["input_units"]
+                        for row in index["operations"]), "Starter discovery mismatch")
+        sample = await rpc("tools/call", **index["module_info"]["starter"]["example"])
         values = answer(sample)
         require(values["synthetic_example"] is True and values["coincident_peak_kw"] == 8
                 and values["energy_kwh"] == 6.5, "Unexpected sample result")
@@ -89,6 +94,10 @@ async def check_projects(entry, env, version, work):
         require({"create_project", "list_projects", "select_project"} <= set(names), "Missing project tools")
         info = answer(await rpc("tools/call", name="urban_catalog", arguments={"module": "projects"}))
         require(info["modules"]["projects"]["server"]["version"] == version, "Incorrect project catalog")
+        results = answer(await rpc("tools/call", name="urban_catalog",
+                                   arguments={"module": "projects", "query": "create_project"}))
+        require(any(row["name"] == "create_project" and row["effect"] == "may_write"
+                    for row in results["operations"]), "Project write effect missing")
         first = answer(await rpc("tools/call", name="create_project", arguments={"name": "Río"}))
         require(first["selected_project_id"] is None, "Implicit selection on creation")
         pid = first["project"]["project_id"]

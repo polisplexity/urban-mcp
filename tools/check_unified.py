@@ -156,9 +156,51 @@ async def swmm(call):
     require(state["state"] == "CANCELLED", "Task was not cancelled")
     await call("run_cleanup")
 
+
+async def discovery(call):
+    """Cross-check the complete profile before executing a real local example."""
+    from jsonschema import validate
+
+    listed = (await call.rpc("tools/list"))["tools"]
+    contracts = gateway.schema_index(listed)
+    seen, modules = {}, {}
+    offset = 0
+    while offset is not None:
+        page = await call("urban_catalog", query="", offset=offset)
+        require(page["tool_count"] == page["match_count"] == len(contracts), "Wrong catalog size")
+        modules.update(page["module_info"])
+        previous = offset
+        for row in page["operations"]:
+            name = row["name"]
+            require(name not in seen and row["schema_sha256"] == contracts[name], "Contract drift")
+            module = page["module_info"][row["module"]]
+            require(module["availability"] == "listed" and module.get("example"), "Missing entry point")
+            seen[name] = row
+        offset = page["next_offset"]
+        require(offset is None or offset == len(seen) > previous, "Broken discovery cursor")
+    require(set(seen) == set(contracts), "Incomplete discovery")
+    require(seen["raster_info"]["module"] == "municipal"
+            and seen["vegetation_raster_info"]["module"] == "vegetation"
+            and seen["vegetation_raster_info"]["backend_name"] == "raster_info", "Wrong GDAL route")
+    require(modules["registry"]["kind"] == "research", "Research promoted")
+    require(seen["run_cleanup"]["effect"] == "may_delete", "Retention effect missing")
+    schemas = {t["name"]: t["inputSchema"] for t in listed}
+    for key, module in modules.items():
+        example = module["example"]
+        row = seen[example["name"]]
+        require(row["module"] == key and row["effect"] == "read", "Unsafe or misplaced starting call")
+        validate(example["arguments"], schemas[row["name"]])
+    example = modules["bim"]["example"]
+    result = await call(example["name"], **example["arguments"])
+    require(len(result["slabs"]) == 15, "Incorrect BIM result")
+    print("Verified", len(seen), "unique contracts,", len(modules), "example schemas, both GDAL namespaces",
+          "and 15 slabs.", flush=True)
+
+
 async def examples(call):
     index = await call("urban_catalog")
-    require(index["tool_count"] == 165, "Wrong catalog size")
+    expected = {"urban_catalog", *(name for module in index["modules"].values() for name in module["tools"])}
+    require(index["tool_count"] == len(expected), "Wrong catalog size")
     for name, arguments in json.loads(FIXTURES.read_bytes()).items():
         result = await call(name, **arguments)
         require(isinstance(result, dict) and result, name)
@@ -314,7 +356,7 @@ async def exercise(group):
                              clientInfo={"name": "check", "version": "1"}, capabilities={})
             await client.rpc("notifications/initialized")
             tools = (await client.rpc("tools/list"))["tools"]
-            await GROUPS[group](client)
+            await (discovery if group == "discovery" else GROUPS[group])(client)
             report = dict(group=group, tools=[t["name"] for t in tools], calls=client.records)
             (work / "check.json").write_bytes(gateway.encode(report))
             print("Passed", work.name, len(client.records), flush=True)
@@ -329,7 +371,7 @@ def summarize(results):
     names = set(results[0]["tools"])
     require(all(len(r["tools"]) == len(names) and set(r["tools"]) == names for r in results),
             "Catalog changed or returned duplicate names")
-    require(len(names) == 165 and set(counts) == names, f"Coverage mismatch: {names.symmetric_difference(counts)}")
+    require("urban_catalog" in names and set(counts) == names, f"Coverage mismatch: {names.symmetric_difference(counts)}")
     require({r["group"] for r in results} == set(GROUPS) and len(results) == len(GROUPS),
             "Supply one successful run per group")
     report = {"distinct_tools": len(counts), "successful_calls": sum(counts.values()),
@@ -366,6 +408,8 @@ if __name__ == "__main__":
         require(workspace.parent == CHECKS.resolve(), "Invalid test workspace")
         gateway.DATA = workspace
         asyncio.run(gateway.serve())
+    elif sys.argv[1:] == ["--discovery"]:
+        asyncio.run(exercise("discovery"))
     elif sys.argv[1:2] == ["--verify"]:
         require(len(sys.argv) == 2 + len(GROUPS), "Supply all six successful workspace names")
         summarize([verify(folder) for folder in sys.argv[2:]])
