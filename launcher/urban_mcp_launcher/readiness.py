@@ -2,7 +2,7 @@
 from functools import partial
 import re
 
-from . import coordinates, datasets, exports, rasters, services, study_area
+from . import coordinates, datasets, exports, rasters, services, study_area, walking
 from .layers import DatasetError, UseRestriction, require
 from .storage import directory, read_record
 
@@ -10,12 +10,11 @@ OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *export
               if t["name"] != "import_raster"}
 # These are requirements for future project bindings, never routes into reference workspaces.
 UNBOUND = {
-    "walking": ("a pedestrian graph, schools, libraries and connector limits", 104),
     "land_cover": ("a classified raster, class definitions and named zones", 105),
     "sumo_scenario": ("a SUMO network, demand, signals, seed and horizon", 106),
     "swmm_scenario": ("a SWMM model, rainfall series, units and simulation interval", 107),
 }
-NAMES = [*OPERATIONS, *UNBOUND]
+NAMES = [*OPERATIONS, "walking", *UNBOUND]
 TOOL = dict(
     name="check_analysis_readiness",
     description="Check only the selected project. Omit operation for an overview. For a local preflight, "
@@ -225,7 +224,25 @@ def local(path, name, params, area, installed, layers, complete, rules):
     return result
 
 
-def report(path, args):
+def walking_status(path, area, rules, enabled):
+    reasons = []
+    if not enabled:
+        reasons.append(blocker("missing_runtime", "Local walking server.", walking.RUNTIME))
+    if rules is None or denied(rules, "walking", "walking"):
+        reasons.append(blocker("use_restriction", "Walking package restricted.", POLICY))
+    elif area is None:
+        reasons.append(blocker("missing_data", "Study boundary.", "Call set_study_area with the package code."))
+    else:
+        try:
+            walking.binding(path, area)
+        except DatasetError as exc:
+            reasons.append(blocker("missing_data", "Walking package or study binding.", str(exc)))
+    return dict(status="blocked" if reasons else "needs_preflight", ready=False, blockers=reasons,
+                requirements=dict(study_area=True, inputs=walking.PACKAGE, runtime=walking.RUNTIME),
+                action="Request operation walking to run the full package preflight.")
+
+
+def report(path, args, *, walking_enabled=False):
     name = args.get("operation")
     params = args.get("arguments", {})
     offset = args.get("offset", 0)
@@ -247,7 +264,10 @@ def report(path, args):
     complete = offset == 0 and page["next_offset"] is None
     results = {}
     for operation in [name] if name else NAMES:
-        if operation in UNBOUND:
+        if operation == "walking":
+            entry = walking_status(path, area, rules, walking_enabled)
+            entry["type_matches_on_page"] = regional_matches(operation, layers)
+        elif operation in UNBOUND:
             entry = regional(operation, area, layers)
             if rules is None or denied(rules, None, operation):
                 entry["blockers"].append(blocker("use_restriction", "Project restrictions.", POLICY))

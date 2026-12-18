@@ -299,11 +299,12 @@ class Service:
             return response["result"]
         raise RuntimeError(f"{self.key} disconnected. Check Docker, inputs and the local image.")
 
-    async def start(self):
-        args, env = await asyncio.to_thread(launch, self.key)
+    async def start(self, launcher=None):
+        args, env = await asyncio.to_thread(launcher or launch, self.key)
         self.proc = await asyncio.create_subprocess_exec(
             *args, cwd=ROOT, env=env, stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE, stderr=None, limit=64 * 1024 * 1024)
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL if launcher else None,
+            limit=64 * 1024 * 1024)
         info = await self.rpc("initialize", dict(protocolVersion=VERSION, capabilities={},
                                                 clientInfo=dict(name="urban-mcp", version="1.0")))
         await self.rpc("notifications/initialized", {})
@@ -370,7 +371,7 @@ async def refresh(modules=SERVICES):
 
 GUIDE = """Urban MCP. Use urban_catalog to find tools and original instructions by module.
 Check the relevant status before harvesting or preparing data. Historical SUMO and SWMM
-replays are not calibrated predictions. The local walking package is synthetic-grid.
+replays are not calibrated predictions. The walking_local_* tools use synthetic-grid.
 Unprefixed GDAL tools use Helsinki inventory. vegetation_* GDAL tools use vegetation files.
 Research catalog entries are not installed tools. Preserve sources, dates, rights and limits."""
 
@@ -522,10 +523,12 @@ class Gateway:
             return self.index(args)
         key, real = self.routes[family][name]
         if key == "projects":
-            return self.projects.call(real, args)
+            return await self.projects.request(real, args)
         return await self.forward(key, method, {"name": real, "arguments": args})
 
     async def close(self):
+        if self.projects is not None:
+            await self.projects.close()
         await asyncio.gather(*(s.stop() for s in self.services.values()))
 
 

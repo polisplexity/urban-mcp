@@ -2,6 +2,22 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Project walking studies · 17 December 2026
+
+A connected client can [check a local graph, run a baseline and closure, compare runs and page the results](launcher/README.md#run-a-project-walking-study) in a selected project. Launcher 0.7.0.dev4 passed the starter and geo wheel checks on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Both used wheel SHA-256 `1d65d1717c666c7877e8a651ec1f8c5799ac4fb5489654c8df33ad12ee3acdb5`. The additional live project tests used the installed Windows launcher with the local Linux walking image and current runtime code. A Linux host running the Docker launcher was not tested.
+
+### Project results
+
+- Two disposable projects used the same synthetic grid and the same baseline ID. Neither could read the other's scenario. Switching back recovered the first project's evidence. Modifying a copied graph blocked preflight and replay. With link 2–3 removed, two of three schools crossed the 1,200 m threshold. Independently closing 1–2 disconnected one school with no finite crossing. All four files for all three runs were reconstructed and checked over 74 pages.
+- A third project used an existing local municipal candidate for León, code 11020, with a synthetic enclosing test boundary. The recipe defines a 2 km core, a 150 m connector limit and a 1,200 m distance threshold. Of 52 mapped school records, 50 had routes and 25 were within the threshold. Seven accepted library records had unknown access. The suggested hypothetical link removal affected 10 origins and disconnected none. The within-threshold count remained 25. Both four-file runs matched their digests over 24 pages.
+- The local candidate uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) walking data under ODbL-1.0, INEGI DENUE November 2026 primary-school establishments and Secretaría de Cultura SIC library records. Source rights remain separate. No raw inputs or local outputs are distributed. Selection, mapped entrances, public access, connector feasibility and field conditions remain unverified. These are exploratory model results for the study disk.
+
+### Repeat the checks
+
+Run `python -m unittest discover -s tests -p test_project_walking.py`. For actual stdio, provision the local profile as in the launcher guide, then run `python tools/check_project_walking.py LAUNCHER RUNTIME --work PRIVATE_DIRECTORY` with the installed executable and existing directories. To repeat the municipal path, supply a reviewed five-file package via `--municipal-package` and the corresponding `--school-source` and `--library-source` labels. The private León package is needed to reproduce its specific figures.
+
+The [historical walking regression](cases/two-city-walking/README.md) passed 62 contract, runtime and transfer tests. The network-disabled Docker runs verified the locked inputs, ran native analyses and passed 122 Helsinki and 121 Amsterdam checks across all 19 tools per city, resources and prompt. The project binding reuses the local study engine. It leaves [#34](https://github.com/polisplexity/urban-mcp/issues/34) and the independent-person review in [#41](https://github.com/polisplexity/urban-mcp/issues/41) unchanged. No independent host workflow, calibration or qualification is claimed.
+
 ## Project service inventory and nearest registrations · 17 December 2026
 
 A municipal client can [count services and find the nearest registration](launcher/README.md#count-services-and-find-the-nearest-registration) with its own points, categories, districts and origins. Launcher 0.7.0.dev3 passed the [installed-wheel check](launcher/README.md#repeat-the-wheel-check) with local `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. The tested wheel had SHA-256 `111def9d8ccf768d830f8ef894552f877679adc62ae4e244cf8a6fad20936d5f`. Over MCP stdio five synthetic registrations yielded two matching schools after excluding a duplicate pair and one shop. The exported count gave five per 10,000 residents for 4,000 people. A coincident registration with unknown access won under `all_registered`. Limiting the search to records labelled open selected another point about 7.9 km away.

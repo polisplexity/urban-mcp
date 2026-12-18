@@ -33,10 +33,10 @@ def answer(result):
 
 
 @asynccontextmanager
-async def client_session(entry, env, version, work):
+async def client_session(entry, env, version, work, *, timeout=10, line_limit=65536):
     proc = await asyncio.create_subprocess_exec(
         entry["command"], *entry["args"], cwd=work, env=env,
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=line_limit)
     serial = 0
 
     async def rpc(method, **params):
@@ -48,7 +48,7 @@ async def client_session(entry, env, version, work):
         proc.stdin.write((json.dumps(message) + "\n").encode())
         await proc.stdin.drain()
         if "id" in message:
-            reply = json.loads(await asyncio.wait_for(proc.stdout.readline(), 10))
+            reply = json.loads(await asyncio.wait_for(proc.stdout.readline(), timeout))
             return response_result(reply, serial)
 
     try:
@@ -60,7 +60,7 @@ async def client_session(entry, env, version, work):
         yield rpc, names
     finally:
         proc.stdin.close()
-        await asyncio.wait_for(proc.wait(), 10)
+        await asyncio.wait_for(proc.wait(), timeout)
     require(proc.returncode == 0, "Server exit failed")
 
 

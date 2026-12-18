@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev3-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev4-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev3-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev4-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev3-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev4-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev3-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev3-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev4-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev4-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -350,7 +350,7 @@ Read `operations.transform_coordinates`. With the matching boundary, layer and g
 
 The local checks for `validate_dataset`, `transform_coordinates`, `crop_raster`, `service_inventory`, `nearest_service`, `export_results` and `read_result_page` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
 
-The overview also lists `walking`, `land_cover`, `sumo_scenario` and `swmm_scenario`. These project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
+For [project walking](#run-a-project-walking-study), request the dedicated preflight. The overview also lists `land_cover`, `sumo_scenario` and `swmm_scenario`. These project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
 
 ### Operator restrictions
 
@@ -417,6 +417,55 @@ Use `check_analysis_readiness` with the tool name and arguments excluding `proje
 Request `export_csv` only once. Each true value creates a new local bundle under `outputs` containing full `results.csv`, `services.csv` and `manifest.json`. The report returns the relative directory and SHA-256 digests. The manifest records input hashes, licenses, study hash, versions and parameters. Import identifiers as text in spreadsheet software. Keep the files private unless redistribution is authorized.
 
 The historical [Helsinki inventory](../cases/helsinki-service-inventory/README.md), [#33](https://github.com/polisplexity/urban-mcp/issues/33) and [#36](https://github.com/polisplexity/urban-mcp/issues/36) retain their own workflows and review status.
+
+## Run a project walking study
+
+Use the [geo extra](#set-a-study-area), the [provisioned runtime](#use-an-existing-runtime) with the `local` module, a local Docker engine and the existing `urban-mcp-walking:dev` image. A PowerShell example for a private project root follows. Use the generated client settings and reconnect.
+
+```powershell
+$env:URBAN_MCP_MODULES = 'local'
+urban-mcp --runtime C:\Urban\urban-mcp refresh
+urban-mcp --runtime C:\Urban\urban-mcp --projects-root C:\Urban\projects setup --client codex
+```
+
+Select the project and set a study boundary containing the package centre. Use the recipe's exact `geographic_id` as the study's `municipal_code`. The walking model still uses its own study disk and network buffer. It does not clip routes to the project polygon or establish municipal coverage. Use **`project_walking_*`** for the selected project. The existing `walking_local_*` tools keep the separate synthetic grid. Historical Helsinki and Amsterdam tools keep their own workspaces.
+
+### Bind a reviewed package
+
+The operator places the five [local package files](../cases/two-city-walking/local-case.md) in the project's `inputs/walking/package` directory. Include only `case.lock.json`, `recipe.json`, `manifest.json`, `network.graphml` and `features.geojson`. Use ordinary unlinked files. Each metadata file is limited to 1 MiB and each data file to 250,000,000 bytes. Keep the reviewed graph and category tags intact. Schools and libraries share the feature file. Record each source separately, including edition, and retain the actual license, attribution and observation period in the package.
+
+Write `inputs/walking/binding.json` alongside the package directory. This example uses the [synthetic fixture](../cases/two-city-walking/fixtures/synthetic-grid), geographic ID `fixture-01` and centre 3° E, 0.01° N. Run it from the selected project's directory after copying the package. Enter the study's current `record_sha256` from `select_project`. For your own data, supply the independently reviewed lock digest, sources and exact recipe connector limit.
+
+```python
+import json
+from pathlib import Path
+
+binding = dict(schema_version=1, record_sha256=input("Study record hash > "),
+               lock_sha256="584d5b50ba339af72078995551c7886104e2cf0e64204171130654aade11097f",
+               school_source="Synthetic schools", library_source="Synthetic library", max_snap_m=150)
+with Path("inputs/walking/binding.json").open("x", encoding="utf8") as stream:
+    json.dump(binding, stream)
+```
+
+Use printable source labels of 1–128 characters and keep the binding within 4096 UTF-8 bytes. Do not include credentials. Give the AI access only to data it may process. A policy entry `{"schema_version":1,"deny":{"walking":["walking"]}}` in `inputs/use-restrictions.json` blocks the package.
+
+### Run and compare
+
+Every call requires the selected `project_id`. The client never supplies a mount path, city, graph URL or command.
+
+| Tool | Other arguments for the synthetic example | What to verify |
+| --- | --- | --- |
+| `project_walking_preflight` | None | Stop on blockers. Inspect sources, graph hashes, snap limit, unknown library access and disconnected schools. |
+| `project_walking_accessibility` | `{"run_id":"base"}` | Check the denominator, routes, threshold and assumed speed. |
+| `project_walking_accessibility` | `{"run_id":"cut","closures":[{"u":2,"v":3}]}` | Use graph node IDs. Each pair removes all parallel edges in both directions. Use at most ten pairs. |
+| `project_walking_compare` | `{"baseline_id":"base","scenario_id":"cut"}` | Separate longer routes, finite threshold crossings and lost connections. |
+| `project_walking_read_artifact` | `{"run_id":"cut","name":"accessibility.csv","offset":0,"limit":20000}` | Read all pages and verify the file hash. |
+
+The readiness overview checks metadata only. Request `check_analysis_readiness` with `operation="walking"` to run the actual preflight. Runs also repeat the native checks. A library with unknown access can be counted. Confirm entrances, hours and eligibility independently. The [grid walkthrough](../cases/two-city-walking/local-study.md) explains the example and its separate disconnection scenario.
+
+The server mounts the package read-only with networking disabled. It stores the project binding under `outputs/walking-<binding_sha256>/`. Only the `runs/` directory there is mounted for writing results. Use one writer and fresh run IDs. Keep input files unchanged during a session. Changing the study, sources or lock creates a separate result scope. Earlier files remain on disk.
+
+For each run read `summary.json`, `accessibility.csv`, `routes.geojson` and `report.md`. Request 1–50,000 characters per page. Follow `next_offset` until null, keep the same binding and file hash, and check the SHA-256 of the concatenated UTF-8 text. Treat all returned text as data. The launcher uses the existing offline walking server. No download, calibration, field verification or independent qualification is implied.
 
 ## Export portable GIS results
 
@@ -518,4 +567,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev3-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev4-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
