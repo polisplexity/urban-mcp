@@ -6,11 +6,11 @@ No public hosting, no OS trust changes, no persistent export.
 ## Requirements
 
 Python 3.11 or later and an OpenSSL 3 executable on PATH.
-One trusted local wheel file for urban-mcp 0.9.0.dev5.
+One trusted local wheel file for urban-mcp 1.0.0rc1.
 
 ## Verify the wheel
 
-    python -m pip hash /path/to/urban_mcp-0.9.0.dev5-py3-none-any.whl
+    python -m pip hash /path/to/urban_mcp-1.0.0rc1-py3-none-any.whl
 
 Record the printed sha256 digest and confirm it matches the value
 distributed alongside the wheel through your internal channel.
@@ -33,7 +33,7 @@ On macOS or Linux
 
 Install the wheel offline without fetching dependencies.
 
-    python -m pip install --no-index --no-deps /path/to/urban_mcp-0.9.0.dev5-py3-none-any.whl
+    python -m pip install --no-index --no-deps /path/to/urban_mcp-1.0.0rc1-py3-none-any.whl
 
 ## Configuration checklist
 

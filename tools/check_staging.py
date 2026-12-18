@@ -175,9 +175,9 @@ def _https_request(
 
 def _check_version() -> None:
     from importlib.metadata import version
-    if version("urban-mcp") != "0.9.0.dev5":
+    if version("urban-mcp") != "1.0.0rc1":
         raise RuntimeError(
-            "urban-mcp version must be exactly 0.9.0.dev5"
+            "urban-mcp version must be exactly 1.0.0rc1"
         )
 
 
