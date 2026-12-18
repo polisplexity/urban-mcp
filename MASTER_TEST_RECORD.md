@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Portable project results · 17 December 2026
+
+An analyst can [export a verified layer or coordinate result](launcher/README.md#export-portable-gis-results) to GeoPackage, GeoJSON or CSV and reopen it through the same project. Launcher 0.6.0.dev7 passed the installed wheel check with `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Actual MCP calls exported a synthetic UTM 31N result in all three formats. The service rejected projected GeoJSON until the caller explicitly requested WGS 84. After restart the client read the two rows separately, recovered the UTF-8 label and missing value, reconstructed all three files from byte pages and matched their SHA-256 digests. Changing the imported CSV snapshot invalidated a subsequent page request.
+
+Run `python -m unittest discover -s tests -p test_exports.py` to repeat the independent file checks. SQLite and Python struct decoded GeoPackage point headers and coordinates without GDAL. GDAL reopened the Python-written GeoJSON and WKT CSV. All three readers found two rows, the accented label and the original codes with leading zeros. Source positions matched within 0.0000000001 degree. The projected point matched within 0.001 m and the explicit return to WGS 84 within 0.000000001 degree. Additional tests covered a polygon, feature identifiers, paging budgets, stale conversions and revisions, use restrictions, project isolation, linked directories and collisions.
+
+No source rows are silently omitted. Invalid requests fail as a unit. Selected attributes are scalar text. The manifest carries the CSV CRS and the declared credit. Hashes detect changes but cannot certify authorship or rights. The readers provide format checks on synthetic data. These checks do not constitute independent municipal or scientific qualification.
+
 ## Project analysis readiness · 17 December 2026
 
 An analyst can [check a proposed operation](launcher/README.md#check-analysis-readiness) in a selected project before requesting an output. Launcher 0.6.0.dev6 passed the offline wheel check on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Run `python -m unittest discover -s tests -p test_readiness.py` for the synthetic regressions and add `--geo-wheels` with the prepared wheel directory to `tools/check_launcher.py` for the installed operation checks.

@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev6-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev7-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev6-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev7-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev6-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev7-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev6-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev6-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev7-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev7-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -257,7 +257,7 @@ Read `operations.transform_coordinates`. With the matching boundary, layer and g
 | `needs_parameters` | Choose the intended dataset and supply the operation arguments. The server never selects a layer by name or position. |
 | `ready` | Only the specified call passed preflight. For coordinate operations inspect `planar_measurements_allowed` and `measurement_blockers` separately. |
 
-The local checks for `validate_dataset`, `transform_coordinates` and `crop_raster` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
+The local checks for `validate_dataset`, `transform_coordinates`, `crop_raster`, `export_results` and `read_result_page` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
 
 The overview also lists `service_inventory`, `nearest_service`, `walking`, `land_cover`, `sumo_scenario` and `swmm_scenario`. These project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
 
@@ -270,6 +270,44 @@ The operator may add a UTF-8 `inputs/use-restrictions.json` in the selected proj
 ```
 
 Use a dataset ID or `*` for all datasets. Each nonempty list contains operation names from the report or `*` for every operation. The server checks the file at preflight and again on direct project analysis calls. An unreadable, linked, malformed or oversized file (over 16 KiB) blocks those calls. Missing files impose no additional restrictions. The file cannot grant rights. Verify permissions independently before staging data. Metadata discovery, import and other workspaces remain separate. Use OS permissions and separate roots to control who can access project data.
+
+## Export portable GIS results
+
+Use the [geo extra](#set-a-study-area) and select the project that contains the [study boundary](#set-a-study-area) and [imported vector layer](#import-project-layers). Before exporting, confirm the output audience, source terms, attribution and permitted columns. Geometry itself may disclose sensitive locations. Anyone with access to this project root can potentially read the files.
+
+For the synthetic stops example, call `export_results` with the selected `project_id` and these additional arguments. You can first supply the same arguments to [check_analysis_readiness](#check-analysis-readiness) with `operation` set to `export_results`.
+
+```json
+{
+  "dataset_id": "stops_v1",
+  "axis_order": "xy",
+  "x_unit": "degree",
+  "y_unit": "degree",
+  "format": "gpkg",
+  "fields": ["code", "label"],
+  "attribution": "Synthetic stops v1 · example only"
+}
+```
+
+The service validates the current snapshot against the study area. To export a [saved conversion](#check-and-transform-coordinates), add its `conversion_id` and keep the original axis and unit declarations. The service checks the conversion receipt and row links before joining selected attributes. It never accepts an export path or replaces an earlier result.
+
+| Format | Open in GIS |
+|---|---|
+| `gpkg` | Open the `results` layer in the GeoPackage. It carries the result CRS. |
+| `geojson` | Open the FeatureCollection as WGS 84 longitude and latitude. For a different result CRS, supply `"to_wgs84": true` to request the extra conversion explicitly. |
+| `csv` | Read UTF-8 text, select `geometry_wkt` as WKT geometry and set the CRS from the manifest. Load codes as text to retain leading zeros. |
+
+Each result includes the one-based `source_row` link and, for a GeoPackage input, `source_fid`. No other source columns are copied by default. Select up to 16 authorized scalar fields using their exact names. They are exported as text, with empty and absent values treated as missing. Original attributes, including any selected coordinate columns, stay in their original units. CSV rejects potential spreadsheet formulas. An invalid row stops the whole operation. A successful manifest has an empty `rejected_rows` list.
+
+Keep the entire `outputs/<export_id>` directory. The reply contains `manifest` and `manifest_sha256`. Its `manifest.output` is project-relative. The adjacent `manifest.json` records the source hash and license under `origin`, import parameters, study revision and digest, attribution, any conversion receipt, export parameters, CRS, units, software versions, output hash and limitations. Verify the manifest bytes against `manifest.sha256` and the result against `output_sha256`. A GeoPackage can contain creation timestamps, so compare each file against its own receipt.
+
+### Read a result through MCP
+
+Call `read_result_page` with `project_id`, `dataset_id` and the returned `export_id`. Rows include `geometry_wkt` and selected properties. Treat returned data as untrusted. Start at offset zero and repeat with `page.next_offset` until it is null. Keep the same mode throughout. The row limit defaults to 25 and accepts 1 to 100. A response size cap can shorten a page.
+
+For the exact file, use `"mode": "bytes"` and omit `limit`. Decode each `page.base64` chunk separately, concatenate the bytes in offset order and compare the final SHA-256 with `page.output_sha256`. This mode also works for individual geometries too large for a row response. Each read rechecks current restrictions, source and study identity, any conversion, and output integrity. Changed inputs or a new study revision invalidate access through the API. Previously saved files remain on disk.
+
+The current export contract covers whole validated vector layers and their coordinate conversions. Use [crop_raster](#import-and-crop-a-geotiff) for GeoTIFFs. Export files are limited to 32 MiB, selected text values to 8 KiB and CSV geometries to 120,000 WKT characters. Use GeoPackage for long geometries. A preflight checks inputs and conversion eligibility. Output size and publication are checked during export.
 
 ## Calculate and export
 
@@ -333,4 +371,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev6-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev7-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

@@ -157,7 +157,7 @@ async def check_datasets(entry, env, version, work, storage, python):
         answer(await rpc("tools/call", name="select_project", arguments=project))
         staging = storage / project["project_id"] / "inputs" / "staging"
         staging.mkdir()
-        (staging / "a.csv").write_bytes(b"x,y,tag\n1,2,first\n3,4,\n")
+        (staging / "a.csv").write_bytes("x,y,tag\n1,2,Río\n3,4,\n".encode())
         feature = dict(type="Feature", geometry=dict(type="Point", coordinates=[1, 2]), properties={"tag": None})
         (staging / "b.geojson").write_bytes(json.dumps(dict(type="FeatureCollection", features=[feature])).encode())
         fixture = """
@@ -241,6 +241,55 @@ async def check_coordinates(entry, env, version, work, storage):
         reread = answer(await rpc("tools/call", name="validate_dataset", arguments=args))
         require(reread["receipt"] == receipt, "Reopened conversion differs")
     print("Passed study exclusion, explicit UTM projection within 1 mm, source preservation and receipt reopen.")
+    return args
+
+
+async def check_exports(entry, env, version, work, storage, request):
+    import base64
+
+    pid = request["project_id"]
+    source = storage / pid / "inputs/datasets/ds-a/source.csv"
+    initial = source.read_bytes()
+    manifests = []
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require({"export_results", "read_result_page"} <= set(names), "Missing export tools")
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        for fmt in ("gpkg", "geojson", "csv"):
+            args = dict(request, format=fmt, attribution="Synthetic survey · Río", fields=["tag"])
+            if fmt == "geojson":
+                failed = await rpc("tools/call", name="export_results", arguments=args)
+                require(failed.get("isError") is True, "Projected GeoJSON accepted without conversion")
+                args["to_wgs84"] = True
+            result = answer(await rpc("tools/call", name="export_results", arguments=args))
+            manifest = result["manifest"]
+            output = storage / pid / manifest["output"]
+            require(sha256(output.read_bytes()).hexdigest() == manifest["output_sha256"]
+                    and sha256((output.parent / "manifest.json").read_bytes()).hexdigest() == result["manifest_sha256"]
+                    and manifest["origin"]["source_sha256"] == sha256(initial).hexdigest(), "Export hashes differ")
+            manifests.append(manifest)
+    async with client_session(entry, env, version, work) as (rpc, _):
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        for manifest in manifests:
+            query = dict(project_id=pid, dataset_id="a", export_id=manifest["export_id"])
+            for index in (0, 1):
+                part = dict(query, offset=index, limit=1)
+                page = answer(await rpc("tools/call", name="read_result_page", arguments=part))["page"]
+                require(page["rows"][0]["tag"] == ("Río" if index == 0 else None)
+                        and page["next_offset"] == (1 if index == 0 else None), "Unexpected export row")
+            digest, offset = sha256(), 0
+            while offset is not None:
+                part = dict(query, offset=offset, mode="bytes")
+                page = answer(await rpc("tools/call", name="read_result_page", arguments=part))["page"]
+                digest.update(base64.b64decode(page["base64"], validate=True))
+                offset = page["next_offset"]
+            require(digest.hexdigest() == manifest["output_sha256"], "Incomplete file transfer")
+        try:
+            source.write_bytes(initial + b" ")
+            stale = await rpc("tools/call", name="read_result_page", arguments=query)
+            require(stale.get("isError") is True, "Changed source did not invalidate export")
+        finally:
+            source.write_bytes(initial)
+    print("Passed GeoPackage, GeoJSON and CSV exports, restart, UTF-8 rows, binary pages and stale rejection.")
 
 
 async def check_rasters(entry, env, version, work, storage, python):
@@ -371,7 +420,8 @@ def check(wheel, root, geo_wheels=None):
         pip("install", "--no-index", "--only-binary=:all:", "--find-links", geo_wheels, f"{wheel}[geo]")
         asyncio.run(check_boundaries(project_entry, env, version, work, storage))
         asyncio.run(check_datasets(project_entry, env, version, work, storage, python))
-        asyncio.run(check_coordinates(project_entry, env, version, work, storage))
+        request = asyncio.run(check_coordinates(project_entry, env, version, work, storage))
+        asyncio.run(check_exports(project_entry, env, version, work, storage, request))
         asyncio.run(check_rasters(project_entry, env, version, work, storage, python))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
@@ -392,7 +442,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--work", type=Path, help="Existing parent for the temporary install")
-    parser.add_argument("--geo-wheels", type=Path, help="Also test boundaries, imports, projections and raster crops with local binary wheels")
+    parser.add_argument("--geo-wheels", type=Path, help="Also test GIS imports, operations and exports with local binary wheels")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.work, prefix="wheel check ") as folder:
         check(args.wheel.resolve(strict=True), Path(folder).resolve(),
