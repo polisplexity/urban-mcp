@@ -1,0 +1,23 @@
+# docs/staging.toml
+# Staging configuration for Urban MCP HTTPS rehearsal.
+# Schema is strictly validated. No secrets. No external paths.
+# All values are fixed symbolic references for disposable ephemeral resources.
+
+[staging]
+description = "Urban MCP local loopback HTTPS staging rehearsal"
+version = "1.0"
+
+[tls]
+floor_version = "TLSv1.2"
+cert_ref = "ephemeral:cert"
+key_ref = "ephemeral:key"
+
+[server]
+bind = "127.0.0.1"
+port = 0
+path = "/mcp"
+backlog = 32
+limit = 16384
+
+[grants]
+source = "in-memory"
