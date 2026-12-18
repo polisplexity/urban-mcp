@@ -17,6 +17,10 @@ import tomllib
 from uuid import uuid4
 
 
+RECORDER = None
+GEO_ACTIVE = False
+
+
 def require(ok, reason):
     if not ok:
         raise RuntimeError(reason)
@@ -44,6 +48,15 @@ async def client_session(entry, env, version, work, *, timeout=10, line_limit=65
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=line_limit)
     serial = 0
 
+    _session_obj = object()
+    _profile = (
+        "stdio-starter"
+        if "--projects-root" not in entry["args"]
+        else "stdio-geo"
+        if GEO_ACTIVE
+        else "stdio-projects"
+    )
+
     async def rpc(method, **params):
         nonlocal serial
         message = dict(jsonrpc="2.0", method=method, params=params)
@@ -53,7 +66,10 @@ async def client_session(entry, env, version, work, *, timeout=10, line_limit=65
         proc.stdin.write((json.dumps(message) + "\n").encode())
         await proc.stdin.drain()
         if "id" in message:
-            reply = json.loads(await asyncio.wait_for(proc.stdout.readline(), timeout))
+            reply_raw = await asyncio.wait_for(proc.stdout.readline(), timeout)
+            reply = json.loads(reply_raw)
+            if RECORDER is not None:
+                RECORDER.observe(_profile, _session_obj, message, 200, reply_raw)
             return response_result(reply, serial)
 
     try:
@@ -122,6 +138,10 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
                 data = response.read()
                 require(all(t.encode() not in data and t not in str(response.getheaders()) for t in tokens.values()),
                         "Credential in HTTP response")
+                if RECORDER is not None:
+                    _obs_profile = "http-scratch" if scratch else "http-starter"
+                    _obs_session = _h.get("Mcp-Session-Id")
+                    RECORDER.observe(_obs_profile, _obs_session, message, response.status, data)
                 return response.status, response.getheader("Mcp-Session-Id"), data
 
         hello = dict(jsonrpc="2.0", id=0, method="initialize", params=dict(
@@ -200,6 +220,53 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
 
             await start("alice")
             alice_hdrs = dict(headers)
+
+            if RECORDER is not None:
+                _list_id = 9001
+                _list_msg = {"jsonrpc": "2.0", "id": _list_id, "method": "tools/list", "params": {}}
+                status, _, raw = await asyncio.to_thread(exchange, "POST", _list_msg, alice_hdrs)
+                require(status == 200, f"receipt tools/list status {status}")
+                _list_result = response_result(json.loads(raw), _list_id)
+                _list_names = [t["name"] for t in (_list_result.get("tools") or [])]
+                require("urban_catalog" in _list_names, "receipt: urban_catalog not advertised")
+
+                _call_id = 9002
+                _call_msg = {
+                    "jsonrpc": "2.0",
+                    "id": _call_id,
+                    "method": "tools/call",
+                    "params": {"name": "urban_catalog", "arguments": {}},
+                }
+                status, _, raw = await asyncio.to_thread(exchange, "POST", _call_msg, alice_hdrs)
+                require(status == 200, f"receipt urban_catalog status {status}")
+                _call_result = response_result(json.loads(raw), _call_id)
+                require(answer(_call_result), "receipt urban_catalog empty answer")
+
+                _sl_id = 9003
+                _sl_msg = {
+                    "jsonrpc": "2.0",
+                    "id": _sl_id,
+                    "method": "tools/call",
+                    "params": {"name": "starter_load_summary", "arguments": {}},
+                }
+                status, _, raw = await asyncio.to_thread(exchange, "POST", _sl_msg, alice_hdrs)
+                require(status == 200, f"receipt starter_load_summary status {status}")
+                _sl_result = response_result(json.loads(raw), _sl_id)
+                _sl_ans = answer(_sl_result)
+                require(_sl_ans, "receipt starter_load_summary empty answer")
+                _sl_data = (
+                    _sl_ans
+                    if isinstance(_sl_ans, dict)
+                    else (_sl_result.get("structuredContent") or {})
+                )
+                require(
+                    _sl_data.get("energy_kwh") == 6.5,
+                    f"receipt starter energy_kwh: {_sl_data.get('energy_kwh')!r}",
+                )
+                require(
+                    _sl_data.get("coincident_peak_kw") == 8,
+                    f"receipt coincident_peak_kw: {_sl_data.get('coincident_peak_kw')!r}",
+                )
             await start("bob")
             bob_hdrs = dict(headers)
 
@@ -1015,6 +1082,8 @@ async def check_downloads(entry, env, version, work, storage):
         require(layer["row_count"] == 1 and layer["sha256"] == second["receipt"]["sha256"],
                 "Restored GeoJSON did not match the separately imported polygon")
     print("Passed locked acquisition, drift and truncation rejection, refresh, replay and GeoJSON import.")
+    if RECORDER is not None:
+        return (pid, second["snapshot_id"], second["receipt"], new)
 
 
 async def check_gis_workflow(rpc, storage):
@@ -1341,13 +1410,144 @@ def check(wheel, root, geo_wheels=None):
     if geo_wheels is not None:
         require(geo_wheels.is_dir(), "Expected a local directory of geo dependency wheels")
         pip("install", "--no-index", "--only-binary=:all:", "--find-links", geo_wheels, f"{wheel}[geo]")
+        global GEO_ACTIVE
+        if RECORDER is not None:
+            GEO_ACTIVE = True
         asyncio.run(check_boundaries(project_entry, env, version, work, storage))
         asyncio.run(check_datasets(project_entry, env, version, work, storage, python))
         request = asyncio.run(check_coordinates(project_entry, env, version, work, storage))
         asyncio.run(check_exports(project_entry, env, version, work, storage, request))
         asyncio.run(check_rasters(project_entry, env, version, work, storage, python))
         asyncio.run(check_discovery(project_entry, env, version, work, storage))
-        asyncio.run(check_downloads(project_entry, env, version, work, storage))
+        replay_fixture = asyncio.run(check_downloads(project_entry, env, version, work, storage))
+
+        if RECORDER is not None:
+            # ----------------------------------------------------------------
+            # Phase A: exercise geo tools in the MAIN venv
+            # ----------------------------------------------------------------
+
+            async def _run_geo_trials():
+                async with client_session(project_entry, env, version, work) as (rpc, names):
+                    async def _call(name, arguments):
+                        raw_resp = await rpc("tools/call", name=name,
+                                             arguments=arguments)
+                        return answer(raw_resp)
+
+                    catalog = await _call("urban_catalog", {})
+                    require(catalog, "urban_catalog must return nonempty result")
+
+                    summary = await _call("starter_load_summary", {})
+                    require(
+                        summary.get("energy_kwh") == 6.5,
+                        "starter_load_summary energy_kwh must be 6.5",
+                    )
+                    require(
+                        summary.get("coincident_peak_kw") == 8,
+                        "starter_load_summary coincident_peak_kw must be 8",
+                    )
+
+            asyncio.run(_run_geo_trials())
+
+            # ----------------------------------------------------------------
+            # Phase B: disposable second venv WITHOUT geo
+            # ----------------------------------------------------------------
+            prefix = root / "offline"
+            subprocess.run(
+                [sys.executable, "-I", "-m", "venv", str(prefix)],
+                env=env, cwd=work, timeout=90, check=True,
+            )
+            if sys.platform == "win32":
+                second_py = prefix / "Scripts" / "python.exe"
+                second_cli = prefix / "Scripts" / "urban-mcp.exe"
+            else:
+                second_py = prefix / "bin" / "python"
+                second_cli = prefix / "bin" / "urban-mcp"
+
+            subprocess.run(
+                [
+                    str(second_py), "-I", "-m", "pip",
+                    "--isolated", "--disable-pip-version-check",
+                    "--no-cache-dir", "install",
+                    "--no-index", "--no-deps",
+                    str(wheel),
+                ],
+                cwd=work, env=env, check=True, timeout=120,
+            )
+
+            try:
+                GEO_ACTIVE = False
+                _nogeo_entry = {
+                    "command": str(second_cli),
+                    "args": ["--projects-root", str(storage), "serve"],
+                }
+
+                # Unpack replay_fixture produced by check_downloads
+                _rpid, snapshot_id, expected_receipt, expected_bytes = replay_fixture
+
+                async def _run_nogeo_trials():
+                    async with client_session(_nogeo_entry, env, version, work) as (rpc, names):
+                        require("set_study_area" not in names,
+                                "set_study_area must not appear without geo")
+
+                        async def _ncall(name, arguments):
+                            raw_resp = await rpc("tools/call", name=name,
+                                                 arguments=arguments)
+                            return answer(raw_resp)
+
+                        # Check starter result in no-geo environment
+                        nogeo_summary = await _ncall("starter_load_summary", {})
+                        require(
+                            nogeo_summary.get("energy_kwh") == 6.5,
+                            "starter_load_summary energy_kwh must be 6.5 (no-geo env)",
+                        )
+                        require(
+                            nogeo_summary.get("coincident_peak_kw") == 8,
+                            "starter_load_summary coincident_peak_kw must be 8 (no-geo env)",
+                        )
+
+                        await _ncall("select_project",
+                                     {"project_id": _rpid})
+
+                        disc = await _ncall(
+                            "discover_data_sources",
+                            {"project_id": _rpid, "country_code": "MX"},
+                        )
+                        require(
+                            disc.get("municipal_code") == "11020",
+                            "discover_data_sources municipal_code must be 11020",
+                        )
+
+                        dl = await _ncall(
+                            "download_open_data",
+                            {
+                                "project_id": _rpid,
+                                "asset": "boundary",
+                                "mode": "replay",
+                                "snapshot_id": snapshot_id,
+                            },
+                        )
+                        require(
+                            dl.get("network_used") is False,
+                            "replay must not use network",
+                        )
+                        require(
+                            dl.get("receipt") == expected_receipt,
+                            "replay receipt must match fixture",
+                        )
+                        restored_path = (
+                            storage / _rpid / "inputs" / "staging"
+                            / dl["restored_file"]
+                        )
+                        require(
+                            restored_path.read_bytes() == expected_bytes,
+                            "restored bytes must match fixture",
+                        )
+
+                asyncio.run(_run_nogeo_trials())
+
+            finally:
+                GEO_ACTIVE = True
+
         asyncio.run(check_services(project_entry, env, version, work, storage))
         asyncio.run(check_land_cover(project_entry, env, version, work, storage))
         isolated = root / "workflow"
@@ -1380,7 +1580,24 @@ if __name__ == "__main__":
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--work", type=Path, help="Existing parent for the temporary install")
     parser.add_argument("--geo-wheels", type=Path, help="Also test GIS imports, operations and exports with local binary wheels")
+    parser.add_argument("--receipts", type=Path, default=None,
+                        help="Write operation receipt JSON to this path")
     args = parser.parse_args()
+
+    if args.receipts is not None:
+        import sys as _sys
+        _script_dir = Path(__file__).resolve().parent
+        if str(_script_dir) not in _sys.path:
+            _sys.path.insert(0, str(_script_dir))
+        from operation_receipts import Recorder
+        RECORDER = Recorder(args.wheel.resolve())
+
     with tempfile.TemporaryDirectory(dir=args.work, prefix="wheel check ") as folder:
-        check(args.wheel.resolve(strict=True), Path(folder).resolve(),
-              args.geo_wheels.resolve(strict=True) if args.geo_wheels else None)
+        check(
+            args.wheel.resolve(strict=True),
+            Path(folder).resolve(),
+            args.geo_wheels.resolve(strict=True) if args.geo_wheels else None,
+        )
+
+    if args.receipts is not None and RECORDER is not None:
+        RECORDER.save(args.receipts.resolve())
