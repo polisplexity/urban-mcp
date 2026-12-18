@@ -102,7 +102,7 @@ class Projects:
     def selected_directory(self, project_id):
         """Require the caller's explicit ID to match before any project data access."""
         if not valid_id(project_id) or project_id != self.selected:
-            raise ValueError("Select this project first.")
+            raise datasets.DatasetError("Select this project first.")
         return self._open(project_id)[0]
 
     def listing(self):

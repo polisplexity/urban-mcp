@@ -105,6 +105,40 @@ From the repository root, after a reviewed change to the installed tools, run th
 A restarted client reads the updated catalog. Running services start on demand. The five city backends retain their sessions until disconnect. Other backends stop after each request. A failed or cancelled operation is never retried automatically.
 
 
+## Recover from a failed call
+
+Read the response before issuing another operation. The gateway sends one request and never automatically repeats it. A timeout, cancellation or disconnection can leave a write in progress or an output already saved. Reconcile run IDs and artifacts before deciding whether you need another run.
+
+Tool failures have `isError: true`, a short text explanation and a machine-readable object under `_meta["org.polisplexity/error"]`. The one-shot `call` command exits with code 1 for a failed tool and does not export the error as a result. Protocol failures retain the JSON-RPC numeric error code and carry the same recovery fields in `error.data`. A host that hides metadata can read the bracketed category and next action in the tool text. For example, an incomplete starter profile produces this recovery object.
+
+```json
+{
+  "code": "invalid_input",
+  "message": "Invalid request or arguments.",
+  "next_action": "Check the method, tool name, required fields and units against tools/list.",
+  "automatic_retry": false,
+  "diagnostic": "Provide one profile with start_utc, interval_minutes, unit and series."
+}
+```
+
+| Code | What to check |
+| --- | --- |
+| `invalid_input` | Inspect the schema. For the starter example, omit the whole profile or supply every field with equal-length series. |
+| `missing_data` | Verify the data, source permission and expected version. Use module status or project readiness before staging files. |
+| `unsupported_region` | Check the supported cities, study geometry, coordinate order, units and CRS. Never silently substitute a city. |
+| `restricted` | Ask the operator to verify permissions. Leave restrictions in place. |
+| `project_not_selected` | Call `list_projects` and `select_project` on the current connection. |
+| `session_disconnected` | Discard the old session ID. Reconnect and inspect existing results before starting another session. |
+| `timeout` | Check the session or task status and saved outputs. A timeout does not establish rollback. |
+| `contract_changed` | Review the backend version and rediscover the selected profile. |
+| `backend_error` | Check local dependencies, model integrity and engine state. |
+
+The gateway uses fixed messages and optionally preserves a recognized diagnostic. Older engines that supply only text can produce a generic category. Raw exceptions, unrecognized error text and backend stderr stay out of the client stream. Successful engine warnings and project readiness blockers remain part of the original results. The recovery contract applies to calls after startup. Local installation, setup and export destination errors remain CLI diagnostics.
+
+For an outstanding request, send `notifications/cancelled` with its exact `requestId`. The notification has no response. Stop waiting for the cancelled result. A client can still send `ping` and inspect the catalog. A new connection starts without a selected project or live SWMM session.
+
+Run `python -m unittest discover -s tests -p test_client_recovery.py` for cancellation, timeout, redaction and dispatch counts with an instrumented worker. With an existing full catalog and the local SWMM image, run `python -B tools/check_client_recovery.py` for two fresh stdio connections and a synthetic drainage model. The check requires no historical study inputs.
+
 ## Connect one client
 
 If you installed the development wheel, [generate the client settings](../launcher/README.md#generate-client-settings) for your installation. The configuration below starts the gateway directly from the checkout.

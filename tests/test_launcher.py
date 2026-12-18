@@ -116,6 +116,19 @@ class LauncherTest(unittest.TestCase):
             request = dict(name="starter_load_summary", arguments=arguments)
             self.assertTrue(json.loads(self.cli("call", request=request, code=1))["isError"])
 
+    def test_one_shot_failure_is_bounded_and_actionable(self):
+        for params in ({"name": "private-path-token"}, {"name": "starter_load_summary", "arguments": {"profile": {}}}):
+            response = self.cli("call", request=params, code=1)
+            self.assertLess(len(response), 1024)
+            self.assertNotIn("private-path-token", response)
+            result = json.loads(response)
+            self.assertTrue(result["isError"])
+            self.assertNotIn("structuredContent", result)
+            issue = result["_meta"]["org.polisplexity/error"]
+            self.assertEqual(issue["code"], "invalid_input")
+            self.assertFalse(issue["automatic_retry"])
+            self.assertIn(issue["next_action"], result["content"][0]["text"])
+
     def test_export_recovers_and_never_replaces_existing_results(self):
         output = self.folder / "first result.json"
         args = ("call", "--output", output.name)

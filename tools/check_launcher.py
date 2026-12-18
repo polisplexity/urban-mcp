@@ -64,6 +64,13 @@ async def client_session(entry, env, version, work, *, timeout=10, line_limit=65
     require(proc.returncode == 0, "Server exit failed")
 
 
+def check_failure(reply, code):
+    info = reply["_meta"]["org.polisplexity/error"]
+    require(reply.get("isError") is True and "structuredContent" not in reply
+            and info["code"] == code and info["next_action"] and info["automatic_retry"] is False
+            and len(json.dumps(reply).encode()) <= 1024, "Invalid recovery guidance")
+
+
 async def session(entry, env, version, work):
     async with client_session(entry, env, version, work) as (rpc, names):
         require(names == ["urban_catalog", "starter_load_summary"], "Unexpected starter tools")
@@ -77,10 +84,11 @@ async def session(entry, env, version, work):
         require(values["synthetic_example"] is True and values["coincident_peak_kw"] == 8
                 and values["energy_kwh"] == 6.5, "Unexpected sample result")
         profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W", interval_minutes=60,
-                       series={"a": [300, 150], "b": [400]})
+                       series={"a": [300, 150], "b": [400, 750, 300]})
         invalid = await rpc("tools/call", name="starter_load_summary", arguments={"profile": profile})
-        require(invalid.get("isError") is True and "structuredContent" not in invalid, "Invalid series accepted")
-        profile["series"]["b"].append(750)
+        check_failure(invalid, "invalid_input")
+        require("equal length" in invalid["content"][0]["text"], "Lost safe series diagnostic")
+        profile["series"]["b"].pop()
         request = dict(name="starter_load_summary", arguments={"profile": profile})
         values = answer(await rpc("tools/call", **request))
         require(values["synthetic_example"] is False and values["coincident_peak_kw"] == 0.9
@@ -119,6 +127,8 @@ async def check_projects(entry, env, version, work):
         reopened = answer(await rpc("tools/call", name="list_projects", arguments={}))
         require(reopened["selected_project_id"] is None and reopened["projects"] == listing["projects"],
                 "Restart changed metadata or inherited a selection")
+        check_failure(await rpc("tools/call", name="check_analysis_readiness", arguments={"project_id": pid}),
+                      "project_not_selected")
         again = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
         require(again == chosen, "Reopened project differs")
     print("Passed project creation, selection, invalid ID recovery and restart.")
@@ -166,6 +176,8 @@ async def check_datasets(entry, env, version, work, storage, python):
         answer(await rpc("tools/call", name="select_project", arguments=project))
         staging = storage / project["project_id"] / "inputs" / "staging"
         staging.mkdir()
+        absent = dict(project, dataset_id="absent", filename="absent.geojson", source_id="Synthetic", license="MIT")
+        check_failure(await rpc("tools/call", name="import_dataset", arguments=absent), "missing_data")
         (staging / "a.csv").write_bytes("x,y,tag\n1,2,Río\n3,4,\n".encode())
         feature = dict(type="Feature", geometry=dict(type="Point", coordinates=[1, 2]), properties={"tag": None})
         (staging / "b.geojson").write_bytes(json.dumps(dict(type="FeatureCollection", features=[feature])).encode())
@@ -222,6 +234,7 @@ async def check_coordinates(entry, env, version, work, storage):
         require(not blocked["ready"] and "unsupported_geography" in {b["code"] for b in blocked["blockers"]},
                 "Distant study area was ready")
         failed = await rpc("tools/call", name="transform_coordinates", arguments=request)
+        check_failure(failed, "unsupported_region")
         require(failed.get("isError") is True and "outside" in failed["content"][0]["text"].lower(),
                 "Previous distant study area should block conversion")
         area = dict(name="Synthetic survey", source_id="Synthetic", crs="EPSG:4326", units="degree",
@@ -343,6 +356,7 @@ with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
         policy.write_bytes(json.dumps(dict(schema_version=1, deny={"cover": ["crop_raster"]})).encode())
         view = answer(await rpc("tools/call", name="check_analysis_readiness", arguments=check))
         blocked = await rpc("tools/call", name="crop_raster", arguments=dict(window, method="none"))
+        check_failure(blocked, "restricted")
         require(view["operations"]["crop_raster"]["blockers"][0]["code"] == "use_restriction"
                 and blocked.get("isError") and "operator" in blocked["content"][0]["text"],
                 "Restricted crop did not explain the block")
