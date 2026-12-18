@@ -18,6 +18,10 @@ WRITE = "projects:write"
 RUN = "jobs:run"
 SCOPES = {DISCOVER, READ, WRITE, RUN}
 TOOL_SCOPE = {
+    "submit_load_job": RUN,
+    "load_job_status": READ,
+    "cancel_load_job": RUN,
+    "load_job_result": READ,
     "urban_catalog": DISCOVER,
     "list_projects": READ,
     "select_project": READ,
@@ -64,7 +68,7 @@ class Grant:
             method = msg["method"]
             if method == "tools/call":
                 name = msg.get("params", {}).get("name")
-                if name == "run_load_calculation" and WRITE not in self.scopes:
+                if name in ("run_load_calculation", "submit_load_job", "cancel_load_job") and WRITE not in self.scopes:
                     raise Denied(403, "insufficient_scope", WRITE)
                 required = TOOL_SCOPE.get(name) if isinstance(name, str) else None
             elif method in ("resources/read", "prompts/get"):
