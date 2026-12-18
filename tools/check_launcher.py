@@ -388,6 +388,62 @@ async def check_discovery(entry, env, version, work, storage):
     print("Passed offline source discovery for León 11020 and a synthetic town with a supplied directory.")
 
 
+async def check_downloads(entry, env, version, work, storage):
+    name = "download_open_data"
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require(name in names, "Missing download tool")
+        listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        pid = listing["projects"][0]["project_id"]
+        area = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))["study_area"]
+        require(area["municipal_code"] == "11020", "Unexpected fixture")
+        inputs = storage / pid / "inputs"
+        folder = inputs / "downloads"
+        folder.mkdir()
+        lock = folder / "boundary.json"
+        source = folder / "boundary.bin"
+        ring = [[-101.69, 21.12], [-101.68, 21.12], [-101.69, 21.13], [-101.69, 21.12]]
+        feature = dict(type="Feature", geometry=dict(type="Polygon", coordinates=[ring]),
+                       properties={"edition": "synthetic1"})
+        old = json.dumps(dict(type="FeatureCollection", features=[feature])).encode()
+        new = old.replace(b"synthetic1", b"synthetic2")
+
+        def approve(data):
+            row = dict(schema_version=1, country_code="MX", asset="boundary", transport="local",
+                       license="INEGI free use", record_sha256=area["record_sha256"],
+                       bytes=len(data), sha256=sha256(data).hexdigest())
+            lock.write_bytes(json.dumps(row).encode())
+
+        args = dict(project_id=pid, asset="boundary")
+        approve(old)
+        source.write_bytes(old)
+        first = answer(await rpc("tools/call", name=name, arguments=dict(args, mode="fetch", transport="local")))
+        refresh = dict(args, mode="refresh", transport="local")
+        for wrong in (new, old[:-1]):
+            source.write_bytes(wrong)
+            rejected = await rpc("tools/call", name=name, arguments=refresh)
+            require(rejected.get("isError"), "Accepted changed or incomplete response")
+        approve(new)
+        source.write_bytes(new)
+        second = answer(await rpc("tools/call", name=name, arguments=refresh))
+        require(first["snapshot_id"] != second["snapshot_id"], "Lost old version")
+        source.unlink()
+        lock.unlink()
+    async with client_session(entry, env, version, work) as (rpc, _):
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        for result, data in ((first, old), (second, new)):
+            replay = dict(args, mode="replay", snapshot_id=result["snapshot_id"])
+            verified = answer(await rpc("tools/call", name=name, arguments=replay))
+            require(not verified["network_used"] and verified["receipt"] == result["receipt"]
+                    and (inputs / "staging" / verified["restored_file"]).read_bytes() == data,
+                    "Replay did not recover exact locked data")
+        request = dict(project_id=pid, dataset_id="recovered", filename=verified["restored_file"],
+                       source_id="Synthetic polygon v2", license="Example only")
+        layer = answer(await rpc("tools/call", name="import_dataset", arguments=request))["layer"]
+        require(layer["row_count"] == 1 and layer["sha256"] == second["receipt"]["sha256"],
+                "Restored GeoJSON did not match the separately imported polygon")
+    print("Passed locked acquisition, drift and truncation rejection, refresh, replay and GeoJSON import.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -459,6 +515,7 @@ def check(wheel, root, geo_wheels=None):
         asyncio.run(check_exports(project_entry, env, version, work, storage, request))
         asyncio.run(check_rasters(project_entry, env, version, work, storage, python))
         asyncio.run(check_discovery(project_entry, env, version, work, storage))
+        asyncio.run(check_downloads(project_entry, env, version, work, storage))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
