@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## 18 December 2026 — Urban MCP #121 release candidate audit
+
+Candidate wheel `urban_mcp-1.0.0rc1-py3-none-any.whl` (SHA-256
+`128e3ac476048cb8fedcc66684d1165b30e73d57ad9880528b3b8d8c3af752d1`, engineering
+build #120) and gateway source `tools/unified_mcp.py` (SHA-256
+`b4bcfef1fd177544200838fb536dbeea5480f7bc238e85a91a34d9b1e75b8d63`) were
+audited against [docs/release-matrix.json](docs/release-matrix.json).  Evidence is in [docs/release-capability-matrix.md](docs/release-capability-matrix.md).
+
+This record covers 44 tool and profile pairs across 27 distinct installed names per operating system, with 162 successful tool calls plus associated resource and prompt operations, 49 rejections, and 16 recoveries distributed across five profiles on Windows AMD64 Python 3.11.9 and Linux x86_64 Python 3.12.14. The gateway layer exercised 165 names in 183 calls, 11 prompts, 7 fixed resources, 44 templates, and 10 deliberate rejections. Remote deployment, agent behavior covered in #113, independent qualification addressed in #122, and the release decision reserved for #123 are all out of scope. On Linux, a minimal GeoTIFF profile failed until `libexpat1` became available, and missing project snapshots blocked the local gateway until they were restored. All raw evidence remains private.
+
 ## 18 December 2026 — Urban MCP #120 engineering prerelease rehearsal
 
 **Purpose** Municipal continuity verification, baseline 0.9.0.dev5 to
