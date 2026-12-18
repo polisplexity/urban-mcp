@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev4-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev5-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev4-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev5-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev4-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev5-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -86,8 +86,8 @@ Every client with this root can list its project metadata and explicitly select 
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev4-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev4-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev5-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev5-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -187,6 +187,46 @@ The receipt records source and output hashes, layer, source, license, CRS, units
 - Use 2D EPSG systems with degrees or metres. Keep PROJ networking disabled. Operations require local resources and disallow ballpark transformations. The CRS area-of-use check compares vertices with the published bounding rectangle. Lines and polygons are transformed vertex by vertex without densification.
 - Treat any tool error or blocked validation as a reason to stop measuring. Only covered, in-domain UTM data in metres can pass this planar coordinate check. Geographic and Web Mercator output can still be useful for display. A pass does not establish survey accuracy, calibration or fitness for a particular analysis.
 
+## Import and crop a GeoTIFF
+
+Install the [geo extra](#set-a-study-area) and reconnect with a private projects root. On minimal Linux installations check `python -c "import rasterio.warp"` in the launcher environment. The tested Debian image needed the system package `libexpat1` for `libexpat.so.1`. A missing raster library leaves the raster tools unavailable.
+
+Select a project and put an authorized, self-contained classic GeoTIFF in its `inputs/staging` directory. Follow the [staging and ID rules](#import-project-layers) with the extension `.tif` or `.tiff`. Use a new dataset ID across all vector and raster layers. Consolidate external masks and auxiliary metadata first. The service reads only the supplied bytes.
+
+For example, the synthetic wheel check uses a four-column, three-row grid with 30 m pixels. Call `import_raster` with the selected `project_id` and the following additional arguments for that fixture. For your file, supply the actual edition, rights and one declaration per band in file order. Include physical units in the role where applicable.
+
+```json
+{
+  "dataset_id": "cover",
+  "filename": "classes.tif",
+  "source_id": "Synthetic v1",
+  "license": "Example",
+  "bands": [{"role": "cover", "semantics": "categorical"}]
+}
+```
+
+Inspect `layer` or reopen with `list_project_layers`. The result includes the source hash, dimensions, embedded EPSG CRS, affine transform, pixel resolution and units, bounds (left, bottom, right, top) and per-band counts. Class keys are integer IDs represented as JSON strings. A cell is missing if its GDAL mask is zero, its value equals the declared NoData marker or its value is nonfinite. These conditions can overlap. Use `missing_pixels` for their union. `valid_zero_pixels` counts only unmasked zeros that are valid data. NoData zero excludes zeros. Nonfinite markers appear as strings.
+
+To create a new single-band GeoTIFF, call `crop_raster` with the selected `project_id` and these additional arguments.
+
+```json
+{
+  "dataset_id": "cover",
+  "band": 1,
+  "col": 1,
+  "row": 1,
+  "width": 3,
+  "height": 2,
+  "method": "none"
+}
+```
+
+Bands start at 1. Columns and rows start at 0 in the upper left. The window must fit inside the raster. The example produces six cells, including one masked cell and two valid zeros. Open the project-relative `receipt.output` in GIS and keep the adjacent `receipt.json`. Each operation writes a new directory under `prepared/rasters`. The receipt records the request, source and output hashes, provenance, software versions and resulting grid. The source snapshot is unchanged.
+
+Use `none` for a pixel-aligned crop without resizing. For a new grid over the same extent, specify both `out_width` and `out_height` and an explicit method. Use `nearest` for categorical data. Continuous data can also use `bilinear`, which produces floating-point values with NaN for missing cells. Nearest output uses an internal mask, so readers must honor it even when a stored sample is zero. The operation does not reproject or infer study-area coverage.
+
+Limits are 8 MiB per input, 8 bands, 8,192 pixels per side, 4,194,304 samples per file and storage block, 256 distinct valid codes per categorical band and 24,000 bytes of import metadata. Use a north-up, unrotated grid with a two-dimensional EPSG CRS, unit scale and zero offset. Use 8-bit unsigned, 16- or 32-bit signed or unsigned integers for classes. Continuous bands may also use 32- or 64-bit floating point. Outputs are limited to 48 MiB. Palette styling, auxiliary tags and overviews are outside the crop contract. Confirm the publisher's class definitions and permissions before analysis.
+
 ## Calculate and export
 
 In PowerShell or a POSIX shell, start in a private working directory outside the environment. The one-shot command prints the full MCP result and saves its `structuredContent` object as UTF-8 JSON. Only the local caller chooses the filename. The stdio server accepts no export path for this tool.
@@ -249,4 +289,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev4-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev5-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
