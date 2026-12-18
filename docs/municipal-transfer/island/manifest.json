@@ -1,0 +1,23 @@
+{
+  "case": "local-synthetic-island",
+  "city": "synthetic-island",
+  "kind": "synthetic",
+  "recipe_sha256": "eee0b826705cf2f1a9e518575d3bf73751793efe25e37e4ca25bffb999caa3f8",
+  "retrieved_at": "2026-12-18T06:00:00Z",
+  "license": "MIT",
+  "license_url": "https://opensource.org/license/mit",
+  "attribution": "Polisplexity, Urban MCP. Synthetic test data.",
+  "nodes": 5,
+  "edges": 6,
+  "features": 4,
+  "files": {
+    "network.graphml": {
+      "sha256": "075580c3a8c1ee71ed25dc743dc7c9cf1aaff28e5212f60e31f81354b09912b5",
+      "bytes": 1506
+    },
+    "features.geojson": {
+      "sha256": "12caedef0eed90c1691225495694bcf0b46c903097949827c7876af7e4024f35",
+      "bytes": 1258
+    }
+  }
+}

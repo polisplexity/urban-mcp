@@ -449,6 +449,8 @@ Call `check_analysis_readiness` with `operation` set to `land_cover` and the fol
 
 ## Run a project walking study
 
+Follow the [two-area walkthrough](../docs/municipal-transfer/README.md) to combine school and library records, walking scenarios and land cover in separate projects. It includes public synthetic inputs and the source requirements for the December León replay.
+
 Use the [geo extra](#set-a-study-area), the [provisioned runtime](#use-an-existing-runtime) with the `local` module, a local Docker engine and the existing `urban-mcp-walking:dev` image. A PowerShell example for a private project root follows. Use the generated client settings and reconnect.
 
 ```powershell

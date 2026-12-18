@@ -1,0 +1,69 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "element": "fixture",
+        "id": 1,
+        "amenity": "school",
+        "name": "Invented school 1"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          8.992,
+          0.01
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "element": "fixture",
+        "id": 2,
+        "amenity": "school",
+        "name": "Invented school 2"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          8.992,
+          0.01
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "element": "fixture",
+        "id": 3,
+        "amenity": "school",
+        "name": "Invented school 3"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          9.005,
+          0.01
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "element": "fixture",
+        "id": 4,
+        "amenity": "library",
+        "name": "Invented library 4"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          9.0,
+          0.01
+        ]
+      }
+    }
+  ]
+}

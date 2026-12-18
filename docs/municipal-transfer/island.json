@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "municipal_code": "fixture-02",
+  "name": "Synthetic island",
+  "kind": "synthetic",
+  "boundary": {
+    "ring": [
+      [
+        8.98,
+        0.001
+      ],
+      [
+        9.02,
+        0.001
+      ],
+      [
+        9.02,
+        0.025
+      ],
+      [
+        8.98,
+        0.025
+      ],
+      [
+        8.98,
+        0.001
+      ]
+    ],
+    "sha256": "b9844ccb28ea10b923d6ba83ce48b946f1c516595f8e80ccf467b0ad25478cee"
+  },
+  "cover": {
+    "grid": [
+      [
+        10,
+        10,
+        10
+      ],
+      [
+        20,
+        20,
+        20
+      ],
+      [
+        0,
+        80,
+        80
+      ]
+    ],
+    "sha256": "a3d53d8056d1597677f3c0a4bbfe7d92d4d48fc26707209205278f90ba246bf6"
+  },
+  "walking": {
+    "sha256": "d2b74cf9b8c7297003d771b7973d0b645e2dfebf008e57cebad5460a2705f9fa",
+    "source_id": "Urban MCP synthetic island",
+    "vintage": "Synthetic",
+    "license": "MIT"
+  },
+  "expected": {
+    "schools": {
+      "records": 3,
+      "locations": 2,
+      "shared_locations": 1
+    },
+    "libraries": {
+      "records": 1,
+      "locations": 1,
+      "shared_locations": 0
+    },
+    "cover": {
+      "10": 3,
+      "20": 3,
+      "30": 0,
+      "40": 0,
+      "50": 0,
+      "60": 0,
+      "80": 2
+    },
+    "walking": {
+      "core_m": 2000,
+      "buffer_m": 2000,
+      "snap_m": 150,
+      "threshold_m": 1200,
+      "origins": 3,
+      "routed": 2,
+      "within": 2,
+      "unreachable": 1,
+      "rejected": 0,
+      "unknown_library_access": 1,
+      "within_after": 0,
+      "changed": 2,
+      "lost": 2,
+      "csv_sha256": {
+        "base": "e2d1aefd0c20d56fd4404b587e07876517022d436dacb001e060f8294bffa006",
+        "cut": "71085e92aca06bf7cdaa778e91b2a8a811013e1b3e9770be427bb63598470b26"
+      }
+    },
+    "unknown_access": 1,
+    "matched": 3
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "municipal_code": "11020",
+  "name": "León, Guanajuato",
+  "kind": "municipal_candidate",
+  "boundary": {
+    "sha256": "3c9123f28afcd193ae525da4d5e7ac0ccba7e630195a13b09d7373d39997b3f5",
+    "source_id": "INEGI Marco Geoestadístico",
+    "vintage": "2025-12",
+    "license": "INEGI free use https://www.inegi.org.mx/inegi/terminos.html",
+    "filename": "leon.geojson"
+  },
+  "population_vintage": "2020",
+  "schools": {
+    "sha256": "9b5651ac297a27757b33ee7e0448e7fb327400adeb45bd4763de2c7f78f90b73",
+    "source_id": "INEGI DENUE 611121 and 611122",
+    "vintage": "2026-11",
+    "license": "INEGI free use https://www.inegi.org.mx/inegi/terminos.html"
+  },
+  "libraries": {
+    "sha256": "948aa6abeb71858226fc6b24ca5ff810d08d1eef7b072a953001e07b12093896",
+    "source_id": "Secretaría de Cultura, SIC Bibliotecas DGB Guanajuato",
+    "vintage": "Updated 2022, retrieved 2026-12-17",
+    "license": "SIC directory, local review only"
+  },
+  "cover": {
+    "sha256": "2841622d203b1e4ee8b1ddbb549f78de2458046ba887d86d08533b20395d6547",
+    "source_id": "ESA WorldCover v200",
+    "vintage": "2021",
+    "license": "CC BY 4.0, ESA WorldCover consortium, modified Copernicus Sentinel data (2021)"
+  },
+  "walking": {
+    "sha256": "794219e1145989171c230709565ec002f8edf14b234ba967cb9bf3bdb8eed081",
+    "source_id": "© OpenStreetMap contributors",
+    "vintage": "2026-12-17",
+    "license": "ODbL-1.0 for streets, other inputs retain their terms"
+  },
+  "expected": {
+    "schools": {
+      "records": 403,
+      "locations": 333,
+      "shared_locations": 68
+    },
+    "libraries": {
+      "records": 24,
+      "locations": 24,
+      "shared_locations": 0
+    },
+    "cover": {
+      "10": 910271,
+      "20": 4256827,
+      "30": 1872722,
+      "40": 2974360,
+      "50": 2025550,
+      "60": 128561,
+      "80": 60017
+    },
+    "walking": {
+      "core_m": 2000,
+      "buffer_m": 1500,
+      "snap_m": 150,
+      "threshold_m": 1200,
+      "origins": 52,
+      "routed": 50,
+      "within": 25,
+      "unreachable": 2,
+      "rejected": 0,
+      "unknown_library_access": 7,
+      "within_after": 25,
+      "changed": 10,
+      "lost": 0,
+      "csv_sha256": {
+        "base": "a3811fc02f4e6cec239c8faadde6cea1c59bfb8ff66e5fce99bd9d97609ec9d6",
+        "cut": "aa548785b841cc63e169d5f64182f2718816d9207cc06085240f5b7ad9ae7152"
+      }
+    },
+    "unknown_access": 24,
+    "matched": 403
+  }
+}
