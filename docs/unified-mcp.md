@@ -1,6 +1,6 @@
 # Urban MCP in Codex
 
-The [local gateway](../tools/unified_mcp.py) exposes one stdio endpoint named `urban_mcp`. It retains each backend's tool schema and results. Ask for `urban_catalog` with no arguments for names, or pass a module such as `walking` to inspect the original instructions and resource paths. A listing describes the last complete discovery. Each backend checks its live tool names and input schemas on first use.
+The [local gateway](../tools/unified_mcp.py) exposes one stdio endpoint named `urban_mcp`. It retains each backend's tool schema and results. Ask for `urban_catalog` with no arguments for names, or pass a module such as `walking` to inspect the original instructions and resource paths. A listing describes the last complete discovery. The gateway checks live tool names, input and output schemas and annotations when each backend starts.
 
 | Modules | Tools | Scope |
 |---|---:|---|
@@ -18,6 +18,25 @@ The [local gateway](../tools/unified_mcp.py) exposes one stdio endpoint named `u
 Start with the relevant status before any preparation. Keep research candidates separate from executable tools. Refer to [qualification](product-qualification.md) for the limits of historical and synthetic cases. SWMM sessions belong to the connection that opened them. Close sessions when done. The upstream two-worker limit remains in effect. Use distinct run IDs for new work. Do not write from multiple clients to the same workspace concurrently.
 
 Unprefixed GDAL names use inventory files. Duplicate GDAL tools and prompts for vegetation have the prefix `vegetation_`. Duplicate resource schemes use `vegetation-`, for example `vegetation-catalog://workspace/summary/all`. The gateway strips these prefixes before dispatch. Other tool names are unchanged.
+
+## Search the current connection
+
+Ask your AI client to find tools before choosing an analysis. For example, “Which operations can measure a distance in metres? Show me the supported study areas, required inputs and possible writes before running anything.” The client can send these `tools/call` parameters.
+
+```json
+{"name":"urban_catalog","arguments":{"query":"radius_m"}}
+```
+
+Use `{"query":"raster_info"}` to compare the two GDAL workspaces, or `{"module":"vegetation","query":"raster_info"}` to narrow the results. Pass the public `name` to the gateway. For example, `vegetation_raster_info` calls `raster_info` inside vegetation. The bare name always belongs to municipal inventory. A vegetation-only installation still uses the prefix. Never substitute the backend name across workspaces.
+
+* With no arguments, inspect all configured `modules`, their `module_info` and `unavailable_modules`. Supply just `module` for the original server instructions, resource names, templates and prompts.
+* Supply `query` for up to six `operations` per page. All space-separated terms must occur as case-insensitive substrings across names, summaries, units, effects or scope. An empty string browses every operation. Keep the query and module unchanged and pass `next_offset` as `offset` until null. An unscoped search returns module details for the current page only. `match_count` counts listed matches. `tool_count` always counts all unique public names on the connection, including the gateway itself.
+* Check `module_info` for coverage, prerequisites, limitations and an example starting call. Its `kind` distinguishes reference cases, examples, user inputs, discovery and research. The registry searches candidates. Its results confer no execution capability. A global text search can return `unavailable_matches` separately for known modules outside this profile. These have no callable examples. A listed module may still need a running engine or prepared inputs. Use `doctor`, the relevant status tool or `check_analysis_readiness`.
+* Inspect the operation's `required`, `input_units`, `effect` and any additional prerequisites. Confirm the complete input schema and description in `tools/list`. Summaries stop at 350 characters. An empty units map means no explicit unit guidance for that operation. Never guess missing units. Treat `may_write` as a possible workspace or session change, `network_and_write` as potential acquisition and storage, and `may_delete` as possible removal. `read` describes the intended operation. These hints do not authorize any actions.
+
+The `schema_sha256` digest covers the input schema, optional output schema and tool annotations. Object key order and top-level descriptions do not affect it. Array order and JSON types matter. When a backend starts, the gateway checks the live contracts against the saved discovery before forwarding. Duplicate names, changed schemas and changed annotations block dispatch. Review the change before refreshing the profile.
+
+With the [development dependencies](../requirements-dev.txt), an existing complete catalog and the local BIM image, run `python -B tools/check_unified.py --discovery` to compare every page against `tools/list`, validate the example arguments, check the namespaces and execute the BIM example. This reads the complete saved listing and starts only the BIM backend. Run `python -B tools/check_unified_profile.py` for the isolated BIM-only check. Neither test establishes live readiness of other engines.
 
 ## Start with one module
 
@@ -116,4 +135,4 @@ The [stdio client](../tools/check_unified.py) uses a new temporary folder under 
 
 To split the work, pass one or more group names after the script name. The groups are `municipal`, `walking`, `vegetation`, `sumo`, `swmm` and `examples`. The last group includes the local walking study, both SUMO reference services, both Toolkit services, the module index and the [41 small-case requests](../tests/unified-examples.json). Its hand-entered sensor, queue, geometry, energy and consultation values exercise interfaces only.
 
-Each completed group prints its folder name. Pass `--verify` followed by the six folder names from the same revision to check the recorded response hashes and produce compact per-tool call counts. The verifier requires one successful group of each kind, identical tool lists and exactly 165 distinct successful names. Repeated steps and simulations increase the call count only. Successful calls require content and no MCP error. Selected checks also verify returned IDs, generated files, a planar area, a hotstart and an explicit cancellation state. Model quality, all input combinations and human review require separate evidence.
+Each completed group prints its folder name. Pass `--verify` followed by the six folder names from the same revision to check the recorded response hashes and produce compact per-tool call counts. The verifier requires one successful group of each kind, identical duplicate-free tool lists and successful coverage of every advertised name. The recorded full profile had 165 names. The verifier derives the required set from discovery. Repeated steps and simulations increase the call count only. Successful calls require content and no MCP error. Selected checks also verify returned IDs, generated files, a planar area, a hotstart and an explicit cancellation state. Model quality, all input combinations and human review require separate evidence.

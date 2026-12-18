@@ -1,6 +1,7 @@
 """Single local MCP endpoint for Urban MCP's isolated Docker services (Python 3.11+)."""
 import asyncio
 from functools import cache
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -376,12 +377,184 @@ Unprefixed GDAL tools use Helsinki inventory. vegetation_* GDAL tools use vegeta
 Research catalog entries are not installed tools. Preserve sources, dates, rights and limits."""
 
 
+def schema_index(items):
+    """Fingerprint JSON contracts by tool name, preserving array order and JSON scalar types."""
+    if not isinstance(items, list):
+        raise ValueError("Expected a list of tools")
+    result = {}
+    for tool in items:
+        name = tool.get("name") if isinstance(tool, dict) else None
+        if not isinstance(name, str) or not name.strip() or name in result:
+            raise ValueError("Invalid or duplicate tool name")
+        contract = {k: tool[k] for k in ("inputSchema", "outputSchema", "annotations") if k in tool}
+        if "inputSchema" not in contract or not all(isinstance(v, dict) for v in contract.values()):
+            raise ValueError("Invalid tool schema or annotations")
+        raw = json.dumps(contract, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        result[name] = sha256(raw.encode()).hexdigest()
+    return result
+
+
+# Coverage describes the provisioned examples. It is not an admission of a new study area.
+# Each example is an entry point, never a template for inventing the user's inputs.
+SCOPES = {
+    "gateway": ("discovery", "Current connection", "Discovery only. Check readiness separately.", "urban_catalog"),
+    "starter": ("example", "Synthetic or supplied interval load", "No grid simulation or forecast.", "starter_load_summary"),
+    "projects": ("user_data", "Local project workspace", "Check permissions and analysis readiness.", "list_projects"),
+    "municipal": ("reference", "Helsinki inventory and bare GDAL workspace",
+                  "Registrations cannot confirm service access.", "municipal_status"),
+    "walking": ("reference", "Helsinki and Amsterdam walking studies",
+                "Mapped objects and graph paths. Verify access in the field.", "walking_status"),
+    "vegetation": ("reference", "Helsinki and Amsterdam land cover and vegetation_ GDAL workspace",
+                   "Historical classes. No current canopy survey.", "vegetation_status"),
+    "sumo": ("reference", "Bologna and Ingolstadt SUMO traffic", "Historical replay without calibration.", "sumo_status"),
+    "swmm": ("reference", "Odense and Utrecht SWMM drainage",
+             "Historical replay without calibration. Two workers per backend.", "swmm_status"),
+    "local": ("example", "Synthetic walking grid", "Artificial distances only.", "walking_local_preflight"),
+    "hello": ("example", "Synthetic SUMO route", "Single demonstration route.", "inspect_sumo_hello_route"),
+    "trip": ("example", "Synthetic SUMO trip", "No measured traffic demand.", "check_sumo_hello_inputs"),
+    "bim": ("example", "Estonian IFC slabs", "Example geometry only.", "bim_slab_inventory"),
+    "land": ("example", "England land use", "April 2022 geography.", "find_land_use_areas"),
+    "city": ("example", "Delft building meshes", "Check mesh validity before volume.", "city_model_compare"),
+    "lidar": ("example", "Zürich height sample", "2018 sample only.", "lidar_height_summary"),
+    "participation": ("example", "Madrid consultations", "Responses may overlap.", "consultation_channels"),
+    "queue": ("example", "Hamburg bicycle queues", "Hypothetical counters.", "queue_seed_sweep"),
+    "sensor": ("example", "Hamburg bicycle sensors", "One week in December 2026.", "bike_sensor_week"),
+    "noise": ("example", "Madrid sound levels", "Respect missing periods.", "noise_month"),
+    "load": ("example", "Konstanz electricity and interval profiles", "No demand forecast.", "grid_import_summary"),
+    "office": ("example", "Chicago reference office", "Simulated energy only.", "office_energy_profile"),
+    "shaking": ("example", "Mexico City shaking exposure", "Historical intensity, no prediction.", "metro_shaking_summary"),
+    "temperature": ("example", "REDMET station temperatures", "2024 observations only.", "temperature_stations"),
+    "registry": ("research", "Toolkit research index", "Candidates do not imply installed adapters.", "catalog_search"),
+    "shapely": ("user_data", "Supplied planar geometry", "Local metric coordinates only.", "geometry_validate"),
+}
+EXAMPLE_ARGS = {
+    "queue": {"date_cet": "2026-12-07"}, "local": {"city": "synthetic-grid"}, "noise": {"month": "2025-10"}, "shaking": {"threshold": 7},
+    "temperature": {"month": 5}, "office": {"weekday_percent": 60}, "registry": {"query": "traffic", "limit": 2},
+    "shapely": {"crs": "LOCAL_METRIC", "geometry": {"type": "Polygon",
+                "coordinates": [[[0, 0], [3, 0], [3, 4], [0, 4], [0, 0]]]}},
+}
+UNITS = {
+    "latitude": "degrees", "longitude": "degrees", "start_utc": "UTC", "date_cet": "CET",
+    "hectares": "ha", "distance": "layer CRS units", "tolerance": "layer CRS units",
+    "threshold_m3": "m³", "speed_kph": "km/h", "laeq_db": "dB",
+    "weekday_percent": "%", "col": "pixels", "row": "pixels", "band": "band index",
+    "seconds": "s", "counts_by_interval": "crossings per interval", "readings": "counts per slot",
+}
+READS = {
+    "service_catalog", "raster_info", "raster_stats", "vector_info", "vegetation_class_catalog",
+    "get_sumo_info", "sumo_network_info", "query_simulation_state", "run_analysis", "inspect_swmm_case",
+    "model_inspect", "model_list_objects", "simulation_task_status", "simulation_observe", "run_summary",
+    "output_inspect", "output_query_series", "output_query_snapshot",
+}
+
+
+def input_units(key, name, fields):
+    units = {}
+    for field in fields:
+        if field in UNITS:
+            units[field] = UNITS[field]
+        for suffix, unit in (("_mm", "mm"), ("_m", "m"), ("_seconds", "s"), ("_minutes", "min")):
+            if field.endswith(suffix):
+                units[field] = unit
+    if "resolution" in fields:
+        units["resolution"] = "segments per quadrant" if name == "vector_buffer" else "target CRS units"
+    if key == "vegetation" and "threshold" in fields:
+        units["threshold"] = "fraction"
+    if key == "swmm":
+        for field in ("node_generated_inflows", "outfall_stages", "raingage_total_precipitation"):
+            if field in fields:
+                units[field] = "model-specific units, inspect the model first"
+    if "bounds" in fields:
+        units["bounds"] = "declared CRS units" if "crs" in fields else "layer CRS units"
+    if key == "walking" and "rings" in fields:
+        units["rings"] = "WGS84 longitude and latitude in degrees"
+    if key == "shaking" and "coordinates" in fields:
+        units["coordinates"] = "longitude and latitude in degrees"
+    if key in ("municipal", "vegetation") and "geometry" in fields:
+        units["geometry"] = "source layer CRS units"
+    if key == "projects":
+        for k, v in (("boundary", "declared CRS and units"), ("distance_crs", "metric UTM"),
+                     ("coordinates", "declared CRS units"), ("window", "pixels")):
+            if k in fields:
+                units[k] = v
+    if "series" in fields:
+        units["series"] = "declared by unit"
+    if "profile" in fields and key == "starter":
+        units["profile"] = "W, kW or MW, interval_minutes in minutes, start_utc in UTC"
+    if key == "shaking" and "threshold" in fields:
+        units["threshold"] = "MMI"
+    if key == "shapely" and "geometry" in fields:
+        units["geometry"] = "m"
+    if "points" in fields and key == "lidar":
+        units["points"] = "east, north and z in cm, class code"
+    return units
+
+
+def effect(key, name, hints):
+    if name == "run_cleanup":
+        return "may_delete"
+    if name.startswith("harvest_") or name == "download_open_data":
+        return "network_and_write"
+    if hints.get("destructiveHint") is True and hints.get("readOnlyHint") is not True:
+        return "may_delete"
+    if hints.get("readOnlyHint") is False:
+        return "may_write"
+    if (hints.get("readOnlyHint") is True or key in ("registry", "shapely") or name in READS
+            or name.endswith("_status") or name.startswith("read_")):
+        return "read"
+    return "may_write"
+
+
+def module_info(key, available):
+    kind, scope, limits, example = SCOPES[key]
+    if key in ("starter", "gateway"):
+        needs = "Current launcher or gateway."
+    elif key == "projects":
+        needs = "Writable projects root. Select a project before analysis. Check optional geo and engine support."
+    elif key in ("registry", "shapely"):
+        needs = "Provisioned Toolkit environment."
+    else:
+        needs = "Provisioned Docker runtime and module image."
+        if key in MAIN:
+            needs += " Check case status and required source snapshots before analysis."
+    info = dict(kind=kind, coverage=scope, limits=limits, prerequisites=needs,
+                availability="listed" if available else "unavailable_in_profile")
+    if available and example in available:
+        info["example"] = dict(name=example, arguments=EXAMPLE_ARGS.get(key, {}))
+    return info
+
+
+def operation_info(tool, key, original, digest):
+    name = tool["name"]
+    schema = tool["inputSchema"]
+    fields = schema.get("properties", {})
+    row = dict(name=name, module=key, backend_name=original, schema_sha256=digest,
+               effect=effect(key, original, tool.get("annotations", {})),
+               required=schema.get("required", []), input_units=input_units(key, original, fields),
+               summary=(tool.get("description") or name)[:350])
+    if vegetation_alias("tools", original) and key in ("municipal", "vegetation"):
+        row["namespace"] = "GDAL inventory" if key == "municipal" else "GDAL vegetation"
+        row["prerequisites"] = "Use this workspace's files and justification prompts."
+    if name in ("block_shape_metrics", "walking_passage_summary"):
+        row.update(coverage="User-supplied inputs", prerequisites="No city snapshot required.")
+    if key == "projects" and "project_id" in fields:
+        row["prerequisites"] = "Use an existing ID from list_projects."
+        if name != "select_project":
+            row["prerequisites"] += " Select that project first."
+        if name.startswith("project_"):
+            row["prerequisites"] += " Check the bound engine package with check_analysis_readiness."
+    return row
+
+
 def index_tool(modules):
     return {
         "name": "urban_catalog",
-        "description": "List configured modules and tools. Set module for original instructions and resources.",
-        "inputSchema": {"type": "object", "properties": {"module": {"type": "string", "enum": list(modules)}},
-                        "additionalProperties": False},
+        "description": "Find installed operations, coverage, effects, units and prerequisites. Set module for "
+                       "instructions. Set query to search, or an empty string to browse. Page with next_offset.",
+        "inputSchema": {"type": "object", "properties": {
+            "module": {"type": "string", "enum": list(modules)},
+            "query": {"type": "string", "maxLength": 120},
+            "offset": {"type": "integer", "minimum": 0}}, "additionalProperties": False},
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
     }
 
@@ -408,10 +581,10 @@ class Gateway:
     def from_catalog(cls, data, modules, projects=None):
         for key in modules:
             record = data[key]
+            schema_index(record["tools"])
             if (not all(isinstance(record[f], list) for f in FAMILIES.values())
                     or not record["tools"] or not isinstance(record["server"], dict)
-                    or not isinstance(record["instructions"], str)
-                    or any(not isinstance(t["inputSchema"], dict) for t in record["tools"])):
+                    or not isinstance(record["instructions"], str)):
                 raise ValueError(f"Invalid discovery for {key}")
         return cls(data, modules, projects)
 
@@ -448,17 +621,63 @@ class Gateway:
                     if family == "resourceTemplates":
                         self.templates.append((template_pattern(name), key, len(name) - len(original)))
 
+        contracts = schema_index(self.public["tools"])
+        self.operations = []
+        for tool in self.public["tools"]:
+            name = tool["name"]
+            owner, original = self.routes["tools"].get(name, ("gateway", "urban_catalog"))
+            self.operations.append(operation_info(tool, owner, original, contracts[name]))
+
     def index(self, args):
         key = args.get("module")
-        if args and (set(args) != {"module"} or key not in self.data):
-            raise ValueError("Unknown module")
-        info = {"tool_count": len(self.public["tools"]), "guide": self.guide, "modules": {}}
+        query = args.get("query", "")
+        offset = args.get("offset", 0)
+        search = "query" in args or "offset" in args
+        if (set(args) - {"module", "query", "offset"}
+                or ("module" in args and (not isinstance(key, str) or key not in self.data))
+                or not isinstance(query, str) or len(query) > 120 or type(offset) is not int or offset < 0):
+            raise ValueError("Check module, query and offset")
+        info = {"tool_count": len(self.operations), "guide": self.guide, "modules": {},
+                "module_info": {}, "unavailable_modules": [k for k in SCOPES if k != "gateway" and k not in self.data],
+                "availability": "Listed in this profile. Verify live dependencies and inputs before use."}
         for k in [key] if key else self.data:
             record = {f: [name for name, (owner, _) in table.items() if owner == k]
                       for f, table in self.routes.items() if key or f == "tools"}
             if key:
                 record.update(instructions=self.data[k]["instructions"], server=self.data[k]["server"])
             info["modules"][k] = record
+            info["module_info"][k] = module_info(k, record["tools"])
+        if search:
+            if not key:
+                info["module_info"]["gateway"] = module_info("gateway", ["urban_catalog"])
+            terms = query.casefold().split()
+            info["unavailable_matches"] = {}
+            if terms and not key:
+                for missing in info["unavailable_modules"]:
+                    details = module_info(missing, [])
+                    text = (missing + " " + " ".join(details.values())).casefold()
+                    if all(term in text for term in terms):
+                        info["unavailable_matches"][missing] = details
+            matches = []
+            for row in self.operations:
+                owner = row["module"]
+                if key and key != owner:
+                    continue
+                module = info["module_info"][owner]
+                text = " ".join(str(value) for field, value in row.items() if field != "schema_sha256")
+                text += " " + " ".join(module[k] for k in ("kind", "coverage", "limits", "prerequisites"))
+                if all(term in text.casefold() for term in terms):
+                    matches.append(row)
+            end = offset + 6
+            rows = matches[offset:end]
+            info.update(match_count=len(matches), operations=rows,
+                        next_offset=end if end < len(matches) else None)
+            if not key:
+                # Keep search pages small even with every module enabled.
+                owners = {row["module"] for row in rows}
+                info["module_info"] = {k: v for k, v in info["module_info"].items() if k in owners}
+                info["modules"] = {k: {"tools": [r["name"] for r in rows if r["module"] == k]}
+                                   for k in self.data if k in owners}
         return {"content": [{"type": "text", "text": json.dumps(info)}], "structuredContent": info}
 
     def resource(self, uri):
@@ -478,9 +697,11 @@ class Gateway:
                         await service.stop()
                         await service.start()
                         live = await service.listing("tools/list")
-                        def schema(items):
-                            return {t["name"]: t["inputSchema"] for t in items}
-                        if schema(live) != schema(self.data[key]["tools"]):
+                        try:
+                            current = schema_index(live)
+                        except ValueError as exc:
+                            raise RuntimeError(f"Invalid live contracts for {key}. Check the backend and refresh.") from exc
+                        if current != schema_index(self.data[key]["tools"]):
                             raise RuntimeError(f"Refresh the catalog for {key}")
                     return await service.rpc(method, params)
             except RemoteError:

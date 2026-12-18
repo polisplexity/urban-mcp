@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Searchable operation discovery · 18 December 2026
+
+A connected client can [search the active catalog](docs/unified-mcp.md#search-the-current-connection) by public or backend name, units, effect and scope before choosing a municipal workflow. Existing names and no-argument discovery remain available. The gateway distinguishes example, reference, research and project capabilities and marks modules outside the current profile separately. When a service starts, changed contracts or duplicate live names stop dispatch.
+
+The 0.8.0.dev1 development wheel (SHA-256 `86405199df43f16f5d389007d637b19a63dfd80240746a10f3d7042bdf1bf23a`) passed the offline Windows install, stdio, project and geo checks, replacement and removal. The starter found the kW example and computed 8 kW and 6.5 kWh. An isolated BIM profile recovered from a missing Docker context and returned 15 slabs. On the complete saved profile, `python -B tools/check_unified.py --discovery` matched all 165 unique tool contracts across 28 pages to `tools/list`, distinguished both GDAL namespaces and validated starting arguments for 22 modules plus the gateway. The advertised BIM call returned 15 slabs. Counts come from discovery.
+
+Repository validation, 438 Python tests and five Node tests passed. Synthetic backend tests rejected duplicates, removals, renames and input, output or annotation drift before forwarding. A description-only edit recovered successfully. This check did not rerun every backend or refresh any historical study. Search metadata cannot establish live dependencies, permissions, calibration or independent qualification.
+
 ## Municipal transfer walkthrough · 18 December 2026
 
 The [two-area client](docs/municipal-transfer/README.md) ran against the installed 0.7.0.dev7 launcher with geo dependencies, the local walking runtime and Docker. The León replay used the 17 December archive from `3a8a915` (private comparison table SHA-256 `a52ed59b49e92556cadfe980190eefae31fae868b359bf996c8bb2cdeff5faa7`). All 403 primary IDs matched the archived straight-line table within 0.05 m. Municipal counts were 333 locations, 24 libraries with unverified access and 12,228,308 valid cover pixels. For the 2 km core, 50 of 52 origins routed and 25 met the threshold before and after the hypothetical closure. The two missing routes were disconnected, with zero snap rejections. Both complete walking CSV hashes and the seven cover counts matched the [reference](docs/municipal-transfer/leon.json).
