@@ -497,6 +497,34 @@ async def check_services(entry, env, version, work, storage):
     print("Passed service counts, CSV export, duplicate handling and UTM nearest with both access policies.")
 
 
+async def check_land_cover(entry, env, version, work, storage):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require("land_cover" in names, "Missing project land cover")
+        listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        pid = listing["projects"][0]["project_id"]
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        kinds = ["tree", "water", "other", "other", "other", "other_vegetation"]
+        classes = [dict(code=i, label=f"Class {i}", kind=kind, color=color)
+                   for i, (kind, color) in enumerate(zip(kinds, ["#008800", "#0044ff", "#ddddaa",
+                                                               "#ff6600", "#cc5544", "#88cc33"], strict=True))]
+        params = dict(dataset_id="cover", band=1, vintage="Synthetic 2020", classes=classes, export_map=True)
+        for left, expected in [(500000, [2, 3, 1, 1, 1, 1]), (500060, [2, 0, 1, 1, 1, 0])]:
+            ring = [[left, 1999910], [500120, 1999910], [500120, 2000000], [left, 2000000], [left, 1999910]]
+            area = dict(name="Synthetic grid", source_id="Example", crs="EPSG:32614", units="m",
+                        geometry=dict(type="Polygon", coordinates=[ring]))
+            answer(await rpc("tools/call", name="set_study_area", arguments=dict(project_id=pid, boundary=area)))
+            check = dict(project_id=pid, operation="land_cover", arguments=params)
+            ready = answer(await rpc("tools/call", name="check_analysis_readiness", arguments=check))
+            result = answer(await rpc("tools/call", **ready["operations"]["land_cover"]["next_call"]))
+            total = result["total"]
+            require([row["pixels"] for row in total["classes"]] == expected
+                    and total["valid_area_m2"] == sum(expected) * 900, "Boundary count or area mismatch")
+            export = result["report"]["export"]
+            data = (storage / pid / export["directory"] / "cover.tif").read_bytes()
+            require(sha256(data).hexdigest() == export["sha256"]["cover.tif"], "Land cover export mismatch")
+    print("Passed classified land cover on two study boundaries, area checks and map digests.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -570,6 +598,7 @@ def check(wheel, root, geo_wheels=None):
         asyncio.run(check_discovery(project_entry, env, version, work, storage))
         asyncio.run(check_downloads(project_entry, env, version, work, storage))
         asyncio.run(check_services(project_entry, env, version, work, storage))
+        asyncio.run(check_land_cover(project_entry, env, version, work, storage))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)

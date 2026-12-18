@@ -2,15 +2,14 @@
 from functools import partial
 import re
 
-from . import coordinates, datasets, exports, rasters, services, study_area, walking
+from . import coordinates, datasets, exports, land_cover, rasters, services, study_area, walking
 from .layers import DatasetError, UseRestriction, require
 from .storage import directory, read_record
 
-OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *exports.TOOLS, *services.TOOLS]
+OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *exports.TOOLS, *services.TOOLS, land_cover.TOOL]
               if t["name"] != "import_raster"}
 # These are requirements for future project bindings, never routes into reference workspaces.
 UNBOUND = {
-    "land_cover": ("a classified raster, class definitions and named zones", 105),
     "sumo_scenario": ("a SUMO network, demand, signals, seed and horizon", 106),
     "swmm_scenario": ("a SWMM model, rainfall series, units and simulation interval", 107),
 }
@@ -39,7 +38,7 @@ def runtime():
 def available_tools():
     installed = runtime()
     tools = datasets.TOOLS + coordinates.TOOLS + exports.TOOLS + services.TOOLS if installed["vector"] else []
-    return tools + rasters.TOOLS if installed["raster"] else tools
+    return tools + rasters.TOOLS + [land_cover.TOOL] if installed["raster"] else tools
 
 
 def dataset_call(path, name, args):
@@ -84,8 +83,9 @@ def execute(path, name, args, *, preview=False):
     rules = restrictions(path)
     require(not denied(rules, key, name), "Restricted use. " + POLICY)
     require(name in {t["name"] for t in available_tools()}, RUNTIME)
-    if name in services.SCHEMAS:
-        handler = partial(services.run, permitted=lambda layer, op: not denied(rules, layer, op))
+    if name in services.SCHEMAS or name == "land_cover":
+        operation = land_cover.run if name == "land_cover" else services.run
+        handler = partial(operation, permitted=lambda layer, op: not denied(rules, layer, op))
     elif name in ("export_results", "read_result_page"):
         handler = partial(exports.call, permitted=lambda operation: not denied(rules, key, operation))
     else:
@@ -119,8 +119,7 @@ def regional_matches(name, layers):
         if ((name in services.SCHEMAS and kinds == {"Point"})
                 or (name == "walking" and kinds & {"Point", "MultiPoint"})):
             matches.setdefault("points", []).append(layer["dataset_id"])
-        if ((name == "service_inventory" and kinds and kinds <= {"Polygon", "MultiPolygon"})
-                or (name == "land_cover" and kinds & {"Polygon", "MultiPolygon"})):
+        if name in ("service_inventory", "land_cover") and kinds and kinds <= {"Polygon", "MultiPolygon"}:
             matches.setdefault("polygons", []).append(layer["dataset_id"])
         if "categorical" in layer.get("band_semantics", []) and name == "land_cover":
             matches.setdefault("classified_grids", []).append(layer["dataset_id"])
@@ -146,22 +145,28 @@ def regional(name, area, layers):
 
 
 def local(path, name, params, area, installed, layers, complete, rules):
-    raster = name == "crop_raster"
+    raster = name in ("crop_raster", "land_cover")
+    needs_study = name != "crop_raster"
     kind = "raster" if raster else "vector"
     schema = OPERATIONS[name]["inputSchema"]
     required = [field for field in schema["required"] if field != "project_id"]
     reasons = []
-    result = dict(requirements=dict(layer=kind, study_area=not raster, runtime=kind, arguments=required),
+    result = dict(requirements=dict(layer=kind, study_area=needs_study, runtime=kind, arguments=required),
                   blockers=reasons)
     if not installed[kind]:
         fix = RUNTIME + (" Check rasterio.warp and libexpat on Linux." if raster else "")
         reasons.append(blocker("missing_runtime", f"Local {kind} libraries.", fix))
-    if not raster and area is None:
+    if needs_study and area is None:
         reasons.append(blocker("missing_data", "Study boundary.", "Call set_study_area with an authorized boundary."))
     key = params.get("dataset_id")
     candidates = [item for item in layers if item["kind"] == kind]
     result["type_matches_on_page"] = {kind: [item["dataset_id"] for item in candidates
                                              if name not in item["restricted_operations"]]}
+    if name == "land_cover":
+        matches = regional_matches(name, layers)
+        result["type_matches_on_page"] = matches
+        if complete and key is None and not matches.get("classified_grids"):
+            reasons.append(blocker("missing_data", "Available categorical band.", "Import a classified GeoTIFF."))
     if name in services.SCHEMAS:
         result["type_matches_on_page"] = regional_matches(name, layers)
         secondary = "districts_id" if name == "service_inventory" else "origins_id"
