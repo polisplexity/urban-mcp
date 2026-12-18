@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev4-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev5-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev4-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev5-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev4-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev5-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev4-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev4-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev5-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev5-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -348,9 +348,9 @@ Read `operations.transform_coordinates`. With the matching boundary, layer and g
 | `needs_parameters` | Choose the intended dataset and supply the operation arguments. The server never selects a layer by name or position. |
 | `ready` | Only the specified call passed preflight. For coordinate operations inspect `planar_measurements_allowed` and `measurement_blockers` separately. |
 
-The local checks for `validate_dataset`, `transform_coordinates`, `crop_raster`, `service_inventory`, `nearest_service`, `export_results` and `read_result_page` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
+The local checks for `validate_dataset`, `transform_coordinates`, `crop_raster`, [`land_cover`](#measure-classified-land-cover), `service_inventory`, `nearest_service`, `export_results` and `read_result_page` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
 
-For [project walking](#run-a-project-walking-study), request the dedicated preflight. The overview also lists `land_cover`, `sumo_scenario` and `swmm_scenario`. These project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
+For [project walking](#run-a-project-walking-study), request the dedicated preflight. The overview also lists `sumo_scenario` and `swmm_scenario`. Both project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
 
 ### Operator restrictions
 
@@ -417,6 +417,35 @@ Use `check_analysis_readiness` with the tool name and arguments excluding `proje
 Request `export_csv` only once. Each true value creates a new local bundle under `outputs` containing full `results.csv`, `services.csv` and `manifest.json`. The report returns the relative directory and SHA-256 digests. The manifest records input hashes, licenses, study hash, versions and parameters. Import identifiers as text in spreadsheet software. Keep the files private unless redistribution is authorized.
 
 The historical [Helsinki inventory](../cases/helsinki-service-inventory/README.md), [#33](https://github.com/polisplexity/urban-mcp/issues/33) and [#36](https://github.com/polisplexity/urban-mcp/issues/36) retain their own workflows and review status.
+
+## Measure classified land cover
+
+With the [geo extra](#set-a-study-area), select a project, set its boundary and [import a classified GeoTIFF](#import-and-crop-a-geotiff). Use a local UTM grid in metres or EPSG:4326. To compare neighborhoods, [import polygons](#import-project-layers) in the study CRS with a unique name or ID per row. The server projects polygon vertices to the grid locally if necessary. Check projection suitability and densify long segments before import.
+
+Call `check_analysis_readiness` with `operation` set to `land_cover` and the following example as `arguments`. Use the actual band, codes, observation vintage and layer IDs from your authorized sources. The codes below belong to a [synthetic test](../tests/test_land_cover.py). Review the returned `next_call` and invoke it to obtain results.
+
+```json
+{
+  "dataset_id": "geo",
+  "band": 1,
+  "vintage": "Synthetic 2020",
+  "classes": [
+    {"code": 0, "label": "Trees", "kind": "tree", "color": "#008844"},
+    {"code": 1, "label": "Water", "kind": "water", "color": "#3366cc"},
+    {"code": 2, "label": "Bare", "kind": "other", "color": "#ffaa33"}
+  ],
+  "zones_id": "zones",
+  "zone_field": "name",
+  "export_map": true
+}
+```
+
+- Use `list_project_layers` to check the one-based band and all valid codes. Supply up to 32 distinct integer codes, labels and colors. Use `tree`, `other_vegetation`, `water` or `other`. Gray `#808080` is reserved for missing pixels. A valid source code of zero counts normally.
+- Omit both zone fields for a study total alone. Each zone is intersected with the study independently. Overlapping zones cannot be added together. Use up to 100 zones and 64 million window pixels times zone count. Pass `next_offset` as `offset` until null. Keep the same study revision and source hashes across calls.
+- For an aligned query add `"window": {"col": 1, "row": 1, "width": 3, "height": 2}`. Offsets start at zero. A false `window_covers_study` indicates partial extent. Even full extent can contain gaps. Only cell centers strictly inside the polygons count. The tool never resamples the grid or assigns fractional cells.
+- `share_valid` divides a class count by all valid pixels including water. `tree_share_nonwater` excludes water. Empty denominators yield null. The mask and NoData are combined once. Compare `selected_pixels`, `missing_pixels` and `valid_pixels` before interpreting a zero. Areas sum whole UTM grid cells or WGS84 geodesic quadrilaterals by latitude row. Pixel shares may differ from area shares.
+- `export_map` creates a new local directory on each execution. Request it once and omit it when paging. Open `cover.tif` in a GIS with the accompanying `manifest.json` for the source legend, hashes, total and all zones. Index 0 is outside the study, 1 is missing and indices 2 onward map to the supplied classes in order. The map shows the study within the chosen window. The zone statistics are in the manifest.
+- Verify classification quality, vintage and permissions separately. Mapped tree classes do not establish canopy density, legal zoning, public access or population exposure. The related [urban nature](https://github.com/polisplexity/urban-mcp/issues/17) and [Earth observation](https://github.com/polisplexity/urban-mcp/issues/24) research topics remain separate.
 
 ## Run a project walking study
 
@@ -567,4 +596,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev4-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev5-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

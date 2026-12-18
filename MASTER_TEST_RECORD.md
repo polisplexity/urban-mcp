@@ -2,6 +2,15 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Classified land cover in a selected project · 17 December 2026
+
+A client can [measure a supplied categorical band](launcher/README.md#measure-classified-land-cover) over the current study and named zones. The local map and JSON carry the class legend and source lineage. The following checks concern computation and data handling. They establish neither the accuracy of a municipal classification nor legal land use.
+
+- Run `python -m unittest discover -s tests -p test_land_cover.py -v` with the development dependencies. The [six synthetic tests](tests/test_land_cover.py) include two boundaries on a 30 × 20 m UTM grid. A polygon with a hole returned 2 tree, 5 water and 1 bare cell (4,800 m² valid). The central strip returned 2, 1 and 2 respectively (3,000 m² valid). Separate Rasterio masks, native counts and cell areas agreed. Zero was a valid tree code. The mask and NoData excluded cells independently.
+- The geographic example checked latitude-dependent areas and 23 paged polygons, including overlapping, water-only, empty and missing-data zones. Other checks covered projection, permissions, incomplete legends, source changes, Web Mercator rejection and an unsplit antimeridian zone. An aligned window reopened with matching indices, palette, mask, CRS, transform and hashes. Preflight left no export.
+- Run [the offline wheel check](launcher/README.md#repeat-the-wheel-check) with `--geo-wheels`. Launcher 0.7.0.dev5 (SHA-256 `dd4d609227f211a2963e52d0d60178686ad2f30925e935233fabe28007381fa7`) ran over stdio on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. A second 30 × 30 m synthetic grid yielded 9 and 5 valid cells (8,100 and 4,500 m²) after changing the study. Both calls verified the exported GeoTIFF digest.
+- Separately, [the historical vegetation suite](cases/two-city-vegetation/README.md) ran offline on copies of the locked inputs. Native and MCP checks passed in Helsinki (376) and Amsterdam (745), exercising 26 tools per city. All 27 categorical and snapshot tests and 69 original GDAL tests passed. The upstream synthetic audit still reproduced the documented limitations. Neither historical case substitutes for a new project's data or field validation.
+
 ## Project walking studies · 17 December 2026
 
 A connected client can [check a local graph, run a baseline and closure, compare runs and page the results](launcher/README.md#run-a-project-walking-study) in a selected project. Launcher 0.7.0.dev4 passed the starter and geo wheel checks on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Both used wheel SHA-256 `1d65d1717c666c7877e8a651ec1f8c5799ac4fb5489654c8df33ad12ee3acdb5`. The additional live project tests used the installed Windows launcher with the local Linux walking image and current runtime code. A Linux host running the Docker launcher was not tested.

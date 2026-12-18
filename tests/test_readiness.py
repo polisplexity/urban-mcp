@@ -113,7 +113,8 @@ class ReadinessTest(unittest.TestCase):
             self.assertNotIn("next_call", operations[name])
             self.assertEqual(operations[name]["type_matches_on_page"], {"points": ["points"]})
         self.assertIn("missing_data", codes(operations["service_inventory"]))
-        for name in ("land_cover", "sumo_scenario", "swmm_scenario"):
+        self.assertEqual(operations["land_cover"]["status"], "needs_parameters")
+        for name in ("sumo_scenario", "swmm_scenario"):
             entry = operations[name]
             self.assertIn("unsupported_geography", codes(entry))
             self.assertFalse(entry["ready"])

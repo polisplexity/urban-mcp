@@ -194,18 +194,22 @@ def csv_bytes(rows):
 
 def publish(path, report, rows, audit, preview):
     files = {"results.csv": csv_bytes(rows), "services.csv": csv_bytes(audit)}
+    publish_bundle(path, "services", report, files, preview)
+
+
+def publish_bundle(path, prefix, report, files, preview):
     hashes = {name: sha256(data).hexdigest() for name, data in files.items()}
     files["manifest.json"] = json.dumps(dict(report, sha256=hashes), allow_nan=False, sort_keys=True).encode()
     if preview:
         return
     root = directory(path / "outputs")
-    target = root / ("services-" + uuid4().hex)
+    target = root / (prefix + "-" + uuid4().hex)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         staged = Path(tmp) / "bundle"
         staged.mkdir(mode=0o700)
         for name, data in files.items():
             (staged / name).write_bytes(data)
-            require(read_bytes(staged / name, len(data)) == data, "Cannot verify service export.")
+            require(read_bytes(staged / name, len(data)) == data, "Cannot verify project export.")
         require(not os.path.lexists(target), "Choose a new export.")
         staged.rename(target)
     report["export"] = dict(directory=target.relative_to(path).as_posix(), sha256=hashes,
