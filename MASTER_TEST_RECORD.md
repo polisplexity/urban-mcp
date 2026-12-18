@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Test Record 18 December 2026 — urban-mcp 0.9.0.dev3
+
+This record covers scratch-project session isolation for municipal energy planning workflows on an authenticated local HTTP server with `--scratch-projects` enabled, installed from the wheel on Windows Python 3.11.9.
+
+Two concurrent synthetic users each called `create_project`, `select_project`, and `run_load_calculation` supplying a `project_id` and a load profile, then confirmed the returned receipt contained a `run_id`, a URI, and a `receipt_hash`. Both users retrieved their results by calling `get_run_artifact` with `project_id` and `run_id` and by calling `resources/read` on the receipt URI, observing 5 kWh and 3 kW in both paths, then verified the SHA-256 digest of the exact UTF-8 resource text against the `receipt_hash`. Repeated calls produced distinct random run IDs each time. Each user listed only their own projects. Attempts to select a foreign project, read a foreign artifact, supply mixed session and project IDs, and delete a foreign artifact were all denied. A cancellation notification and a DELETE carrying another session ID were denied. Closing one session left the other session fully operational with results unchanged. Requests carrying insufficient permissions were rejected. Cleanup of the per-session temporary directory was confirmed at normal close.
+
+Limits include no real municipal data, no energy forecast, no test of stopping an active simulation, and no production deployment or independent qualification. An earlier development test incorrectly looked for metrics on the receipt object and now correctly reads the artifact before checking values.
+
 ## HTTP bearer grants and scoped calls · 18 December 2026
 
 A municipal integrator can [test separate permissions](launcher/README.md#start-an-authenticated-client-test) for discovery, temporary project reads, project creation and load calculations. Launcher 0.9.0.dev2 now requires an explicit trusted issuer snapshot for loopback HTTP. This supersedes the unauthenticated development startup described in the earlier entry. Stdio remains unchanged.

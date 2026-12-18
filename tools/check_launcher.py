@@ -82,6 +82,8 @@ def http_fixture():
     tokens, records = {}, []
     for subject, scope in (("calc", "discovery jobs:run"), ("reader", "discovery projects:read"),
                            ("editor", "discovery projects:read projects:write"),
+                           ("alice", "discovery projects:read projects:write jobs:run"),
+                           ("bob",   "discovery projects:read projects:write jobs:run"),
                            ("expired", "discovery"), ("other", "discovery")):
         token = secrets.token_urlsafe(32)
         tokens[subject] = token
@@ -111,10 +113,11 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
         port = int(url[len(prefix):-4])
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
 
-        def exchange(method, message=None):
+        def exchange(method, message=None, _hdrs=None):
             with closing(HTTPConnection("127.0.0.1", port, timeout=10)) as channel:
                 body = json.dumps(message).encode() if message is not None else None
-                channel.request(method, "/mcp", body, headers)
+                _h = headers if _hdrs is None else _hdrs
+                channel.request(method, "/mcp", body, _h)
                 response = channel.getresponse()
                 data = response.read()
                 require(all(t.encode() not in data and t not in str(response.getheaders()) for t in tokens.values()),
@@ -160,6 +163,228 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
                     "Scoped project mismatch")
             await invoke(4, "starter_load_summary", 403)
             require((await asyncio.to_thread(exchange, "DELETE"))[0] == 204, "Editor disconnect failed")
+
+            async def _post(hdrs, msg):
+                return await asyncio.to_thread(exchange, "POST", msg, hdrs)
+
+            async def _delete(hdrs):
+                return await asyncio.to_thread(exchange, "DELETE", None, hdrs)
+
+            async def _tool(hdrs, rid, tool_name, tool_args):
+                st, _, raw = await _post(hdrs,
+                    dict(jsonrpc="2.0", id=rid, method="tools/call",
+                         params=dict(name=tool_name, arguments=tool_args)))
+                require(st == 200, "expected HTTP 200 for tools/call")
+                return response_result(json.loads(raw), rid)
+
+            async def _read_uri(hdrs, rid, uri):
+                st, _, raw = await _post(hdrs,
+                    dict(jsonrpc="2.0", id=rid, method="resources/read",
+                         params=dict(uri=uri)))
+                require(st == 200, "expected HTTP 200 for resources/read")
+                return response_result(json.loads(raw), rid)
+
+            await start("alice")
+            alice_hdrs = dict(headers)
+            await start("bob")
+            bob_hdrs = dict(headers)
+
+            async def _setup_user(hdrs):
+                r1 = await _tool(hdrs, 1, "create_project", {"name": "Study"})
+                sc = answer(r1)
+                pid = sc["project"]["project_id"]
+                await _tool(hdrs, 2, "select_project", {"project_id": pid})
+                return pid
+
+            alice_pid, bob_pid = await asyncio.gather(
+                _setup_user(alice_hdrs), _setup_user(bob_hdrs))
+            require(alice_pid != bob_pid, "project_ids must be distinct")
+
+            async def _list_own(hdrs, own_pid):
+                r = await _tool(hdrs, 3, "list_projects", {})
+                sc = answer(r)
+                ids = [p["project_id"] for p in sc["projects"]]
+                require(own_pid in ids,  "own project must appear in list")
+                require(len(ids) == 1,   "must see only own project")
+
+            await asyncio.gather(_list_own(alice_hdrs, alice_pid),
+                                 _list_own(bob_hdrs,   bob_pid))
+
+            _profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W",
+                            interval_minutes=60,
+                            series={"a": [1000, 2000], "b": [2000, 0]})
+
+            async def _run_calc(hdrs, pid):
+                r = await _tool(hdrs, 4, "run_load_calculation",
+                                {"project_id": pid, "profile": _profile})
+                sc = answer(r)
+                receipt = sc["receipt"] if "receipt" in sc else sc
+                for k in ("project_id", "run_id", "uri", "receipt_hash"):
+                    require(k in receipt, "receipt missing key " + k)
+                return receipt
+
+            a_receipt, b_receipt = await asyncio.gather(
+                _run_calc(alice_hdrs, alice_pid), _run_calc(bob_hdrs, bob_pid))
+
+            async def _get_artifact(hdrs, pid, run_id):
+                r = await _tool(hdrs, 5, "get_run_artifact",
+                                {"project_id": pid, "run_id": run_id})
+                sc = answer(r)
+                return sc["artifact"]
+
+            a_art, b_art = await asyncio.gather(
+                _get_artifact(alice_hdrs, alice_pid, a_receipt["run_id"]),
+                _get_artifact(bob_hdrs,   bob_pid,   b_receipt["run_id"]))
+
+            for art in (a_art, b_art):
+                require("energy_kwh"       in art, "artifact missing energy_kwh")
+                require("coincident_peak_kw" in art, "artifact missing coincident_peak_kw")
+                require(art["energy_kwh"]        == 5, "energy_kwh must equal 5")
+                require(art["coincident_peak_kw"] == 3, "coincident_peak_kw must equal 3")
+
+            async def _check_uri(hdrs, receipt, art):
+                r = await _read_uri(hdrs, 6, receipt["uri"])
+                text = r["contents"][0]["text"]
+                parsed = json.loads(text)
+                require(parsed == art, "URI resource must match artifact")
+                require(sha256(text.encode()).hexdigest() == receipt["receipt_hash"],
+                        "sha256 of resource text must match receipt_hash")
+
+            await asyncio.gather(_check_uri(alice_hdrs, a_receipt, a_art),
+                                 _check_uri(bob_hdrs,   b_receipt, b_art))
+
+            async def _run_repeat(hdrs, pid):
+                r = await _tool(hdrs, 7, "run_load_calculation",
+                                {"project_id": pid, "profile": _profile})
+                sc = answer(r)
+                return (sc["receipt"] if "receipt" in sc else sc)["run_id"]
+
+            a_run2, b_run2 = await asyncio.gather(
+                _run_repeat(alice_hdrs, alice_pid), _run_repeat(bob_hdrs, bob_pid))
+            require(a_run2 != a_receipt["run_id"], "repeated run must have distinct run_id")
+            require(b_run2 != b_receipt["run_id"], "repeated run must have distinct run_id")
+
+            async def _extra_field_denied(hdrs, pid):
+                st, _, raw = await _post(hdrs,
+                    dict(jsonrpc="2.0", id=8, method="tools/call",
+                         params=dict(name="run_load_calculation",
+                                     arguments={"project_id": pid,
+                                                "profile": _profile,
+                                                "extra": "bad"})))
+                require(st == 200, "expected 200 even for arg error")
+                res = json.loads(raw)
+                result = response_result(res, 8)
+                require(result.get("isError") is True, "extra field must be denied")
+
+            await asyncio.gather(_extra_field_denied(alice_hdrs, alice_pid),
+                                 _extra_field_denied(bob_hdrs,   bob_pid))
+
+            async def _bob_cannot_access_alice(a_pid, a_run_id, a_uri):
+                async def _denied_tool(rid, name, args):
+                    st, _, raw = await _post(bob_hdrs,
+                        dict(jsonrpc="2.0", id=rid, method="tools/call",
+                             params=dict(name=name, arguments=args)))
+                    require(st == 200, "expected 200")
+                    res = response_result(json.loads(raw), rid)
+                    require(res.get("isError") is True,
+                            name + " must be denied for non-owner")
+
+                await _denied_tool(9,  "select_project",    {"project_id": a_pid})
+                await _denied_tool(16, "get_run_artifact",  {"project_id": bob_pid, "run_id": a_run_id})
+                await _denied_tool(10, "get_run_artifact",
+                                   {"project_id": a_pid, "run_id": a_run_id})
+                await _denied_tool(11, "delete_run_artifact",
+                                   {"project_id": a_pid, "run_id": a_run_id})
+                await _denied_tool(12, "delete_run_artifact",
+                                   {"project_id": bob_pid, "run_id": a_run_id})
+
+                st_uri, _, raw_uri = await _post(bob_hdrs,
+                    dict(jsonrpc="2.0", id=13, method="resources/read",
+                         params=dict(uri=a_uri)))
+                require(st_uri == 200, "expected 200 envelope")
+                parsed_uri = json.loads(raw_uri)
+                if "error" not in parsed_uri:
+                    res_uri = response_result(parsed_uri, 13)
+                    require(res_uri.get("isError") is True,
+                            "URI read must be denied for non-owner")
+
+                stolen_hdrs = dict(bob_hdrs)
+                stolen_hdrs["Mcp-Session-Id"] = alice_hdrs["Mcp-Session-Id"]
+                st_cancel, _, _ = await asyncio.to_thread(exchange, "POST",
+                    dict(jsonrpc="2.0", method="notifications/cancelled",
+                         params=dict(requestId=1)),
+                    stolen_hdrs)
+                require(st_cancel == 404, "stolen session must 404 on notifications")
+                st_del, _, _ = await asyncio.to_thread(exchange, "DELETE",
+                                                       None, stolen_hdrs)
+                require(st_del == 404, "stolen session must 404 on DELETE")
+
+            await _bob_cannot_access_alice(alice_pid, a_receipt["run_id"],
+                                           a_receipt["uri"])
+
+            a_art_check = await _get_artifact(alice_hdrs, alice_pid,
+                                              a_receipt["run_id"])
+            require(a_art_check == a_art, "Alice artifact must be unchanged")
+
+            r_del = await _tool(alice_hdrs, 14, "delete_run_artifact",
+                                {"project_id": alice_pid,
+                                 "run_id": a_receipt["run_id"]})
+            sc_del = answer(r_del)
+            require(sc_del.get("deleted") is True, "delete must return deleted True")
+
+            st_rd, _, raw_rd = await _post(alice_hdrs,
+                dict(jsonrpc="2.0", id=15, method="tools/call",
+                     params=dict(name="get_run_artifact",
+                                 arguments={"project_id": alice_pid,
+                                            "run_id": a_receipt["run_id"]})))
+            require(st_rd == 200, "expected 200")
+            res_rd = response_result(json.loads(raw_rd), 15)
+            require(res_rd.get("isError") is True,
+                    "deleted artifact must be denied on subsequent read")
+
+            st_a_close, _, _ = await _delete(alice_hdrs)
+            require(st_a_close == 204, "Alice DELETE must be 204")
+
+            b_art_after = await _get_artifact(bob_hdrs, bob_pid,
+                                              b_receipt["run_id"])
+            require(b_art_after == b_art, "Bob artifact must survive Alice close")
+
+            st_b_close, _, _ = await _delete(bob_hdrs)
+            require(st_b_close == 204, "Bob DELETE must be 204")
+
+            await start("calc")
+            calc_hdrs = dict(headers)
+            await start("editor")
+            editor_hdrs = dict(headers)
+            await start("reader")
+            reader_hdrs = dict(headers)
+
+            async def _scope_denied_run(hdrs, label):
+                st, _, raw = await _post(hdrs,
+                    dict(jsonrpc="2.0", id=20, method="tools/call",
+                         params=dict(name="run_load_calculation",
+                                     arguments={"project_id": "a" * 32,
+                                                "profile": _profile})))
+                require(st == 403, label + " run_load_calculation must be HTTP 403")
+
+            async def _scope_denied_delete(hdrs, label):
+                st, _, raw = await _post(hdrs,
+                    dict(jsonrpc="2.0", id=21, method="tools/call",
+                         params=dict(name="delete_run_artifact",
+                                     arguments={"project_id": "a" * 32,
+                                                "run_id":     "b" * 32})))
+                require(st == 403, label + " delete_run_artifact must be HTTP 403")
+
+            await asyncio.gather(
+                _scope_denied_run(calc_hdrs,   "calc"),
+                _scope_denied_run(editor_hdrs, "editor"),
+                _scope_denied_delete(reader_hdrs, "reader"),
+            )
+
+            for h in (calc_hdrs, editor_hdrs, reader_hdrs):
+                st_c, _, _ = await _delete(h)
+                require(st_c == 204, "scope session DELETE must be 204")
+
             require(not list(Path(env["TMP"]).glob("urban-http-*")), "Temporary project survived DELETE")
             print("Passed HTTP project reads and writes, denied execution, unchanged state and cleanup.")
             return
