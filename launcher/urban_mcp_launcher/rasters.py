@@ -199,13 +199,15 @@ def encode(data, args, band, width, height):
     return encoded, report
 
 
-def crop(path, args):
+def crop(path, args, *, preview=False):
     import rasterio
 
     item, data, manifest_hash = datasets.load_snapshot(path, args.get("dataset_id"))
     require(item["format"] in ("tif", "tiff"), "Select a raster dataset.")
     band, width, height = crop_grid(args, item)
     encoded, report = encode(data, args, band, width, height)
+    if preview:
+        return dict(grid=report)
     root = directory(path / "prepared") / "rasters"
     root.mkdir(mode=0o700, exist_ok=True)
     key = uuid4().hex
@@ -224,7 +226,7 @@ def crop(path, args):
     return {"receipt": receipt}
 
 
-def call(path, name, args):
+def call(path, name, args, *, preview=False):
     import rasterio
     from rasterio.errors import RasterioError
 
@@ -234,6 +236,6 @@ def call(path, name, args):
             if name == "import_raster":
                 return {"layer": datasets.save(directory(path / "inputs"), args, schema=IMPORT, inspector=inspect)}
             require(name == "crop_raster", "Unknown raster tool.")
-            return crop(path, args)
+            return crop(path, args, preview=preview)
     except RasterioError:
         raise DatasetError("Check the GeoTIFF, embedded grid and local raster libraries.") from None

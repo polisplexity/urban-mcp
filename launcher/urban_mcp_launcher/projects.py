@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, coordinates, datasets, rasters, study_area
+from . import __version__, datasets, readiness, study_area
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -23,6 +23,7 @@ def tool(name, description, properties, read_only):
 
 
 TOOLS = [
+    readiness.TOOL,
     tool("create_project", "Create a project with a display name and a new ID. Selection remains unchanged.",
          {"name": {"type": "string", "minLength": 1, "maxLength": 80}}, False),
     tool("list_projects", "List project metadata and the current connection's selected ID.",
@@ -46,10 +47,7 @@ class Projects:
         tools = list(TOOLS)
         if study_area.available():
             tools.append(study_area.TOOL)
-            if datasets.available():
-                tools.extend(datasets.TOOLS + coordinates.TOOLS)
-                if rasters.available():
-                    tools.extend(rasters.TOOLS)
+        tools.extend(readiness.available_tools())
         return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=GUIDE,
                     server={"name": "urban-mcp", "version": __version__})
 
@@ -114,15 +112,15 @@ class Projects:
             elif name == "set_study_area" and study_area.available():
                 path = self.selected_directory(args.get("project_id"))
                 value = {"study_area": study_area.save(path, args)}
-            elif (name in ("import_dataset", "list_project_layers", "validate_dataset", "transform_coordinates")
-                  and study_area.available() and datasets.available()):
+            elif name == "check_analysis_readiness":
                 path = self.selected_directory(args.get("project_id"))
-                handler = datasets.call if name in ("import_dataset", "list_project_layers") else coordinates.run
-                value = datasets.guarded(handler, path, name, args)
-            elif (name in ("import_raster", "crop_raster") and study_area.available()
-                  and datasets.available() and rasters.available()):
+                value = readiness.report(path, args)
+            elif name in readiness.OPERATIONS:
                 path = self.selected_directory(args.get("project_id"))
-                value = datasets.guarded(rasters.call, path, name, args)
+                value = readiness.execute(path, name, args)
+            elif name in ("import_dataset", "list_project_layers", "import_raster"):
+                path = self.selected_directory(args.get("project_id"))
+                value = readiness.dataset_call(path, name, args)
             else:
                 raise ValueError("Unexpected project arguments.")
         except (study_area.StudyError, datasets.DatasetError) as exc:

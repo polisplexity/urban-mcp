@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev5-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.6.0.dev6-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev5-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.6.0.dev6-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev5-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.6.0.dev6-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -81,13 +81,15 @@ Each project directory uses a generated 32-character lowercase hexadecimal ID. I
 
 Every client with this root can list its project metadata and explicitly select any of its projects. Use separate roots and OS permissions for separate trust groups. Keep the local filesystem under operator control during use. These tools do not protect against another process replacing files during a request. Selection does not redirect existing case workspaces or the command-line export destination.
 
+Check [analysis readiness](#check-analysis-readiness) to identify missing inputs and local dependencies before running an operation.
+
 ## Set a study area
 
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev5-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev5-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.6.0.dev6-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.6.0.dev6-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -227,6 +229,48 @@ Use `none` for a pixel-aligned crop without resizing. For a new grid over the sa
 
 Limits are 8 MiB per input, 8 bands, 8,192 pixels per side, 4,194,304 samples per file and storage block, 256 distinct valid codes per categorical band and 24,000 bytes of import metadata. Use a north-up, unrotated grid with a two-dimensional EPSG CRS, unit scale and zero offset. Use 8-bit unsigned, 16- or 32-bit signed or unsigned integers for classes. Continuous bands may also use 32- or 64-bit floating point. Outputs are limited to 48 MiB. Palette styling, auxiliary tags and overviews are outside the crop contract. Confirm the publisher's class definitions and permissions before analysis.
 
+## Check analysis readiness
+
+After selecting a project, call `check_analysis_readiness` with its `project_id` for an overview. This tool is available even without the geo extra. It reports the current study revision, local library availability, imported layers and requirements for each operation. To read another page, repeat the call with `next_offset` as `offset` until it returns null. Type matches refer to the current page. A point layer alone cannot establish that its features are schools or services.
+
+To check one request, include the same top-level `project_id` and supply the following additional arguments. This example uses the [synthetic stops](#import-project-layers) and [study triangle](#set-a-study-area).
+
+```json
+{
+  "operation": "transform_coordinates",
+  "arguments": {
+    "dataset_id": "stops_v1",
+    "axis_order": "xy",
+    "x_unit": "degree",
+    "y_unit": "degree",
+    "target_crs": "EPSG:32618",
+    "target_unit": "m"
+  }
+}
+```
+
+Read `operations.transform_coordinates`. With the matching boundary, layer and geo dependencies, this example should return `ready` and a `next_call` containing the tool name and complete arguments. Review those arguments before executing the call. No output is saved by the check. The server runs the operation's input checks again on execution. Storage capacity and successful publication are outside the preflight.
+
+| Status | How to proceed |
+|---|---|
+| `blocked` | Read each blocker's `code`, `unmet` and `action`. Resolve the reported data, runtime, geography, use or parameter issue before retrying. |
+| `needs_parameters` | Choose the intended dataset and supply the operation arguments. The server never selects a layer by name or position. |
+| `ready` | Only the specified call passed preflight. For coordinate operations inspect `planar_measurements_allowed` and `measurement_blockers` separately. |
+
+The local checks for `validate_dataset`, `transform_coordinates` and `crop_raster` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
+
+The overview also lists `service_inventory`, `nearest_service`, `walking`, `land_cover`, `sumo_scenario` and `swmm_scenario`. These project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
+
+### Operator restrictions
+
+The operator may add a UTF-8 `inputs/use-restrictions.json` in the selected project. For example, the following file blocks cropping the `cover` dataset.
+
+```json
+{"schema_version": 1, "deny": {"cover": ["crop_raster"]}}
+```
+
+Use a dataset ID or `*` for all datasets. Each nonempty list contains operation names from the report or `*` for every operation. The server checks the file at preflight and again on direct project analysis calls. An unreadable, linked, malformed or oversized file (over 16 KiB) blocks those calls. Missing files impose no additional restrictions. The file cannot grant rights. Verify permissions independently before staging data. Metadata discovery, import and other workspaces remain separate. Use OS permissions and separate roots to control who can access project data.
+
 ## Calculate and export
 
 In PowerShell or a POSIX shell, start in a private working directory outside the environment. The one-shot command prints the full MCP result and saves its `structuredContent` object as UTF-8 JSON. Only the local caller chooses the filename. The stdio server accepts no export path for this tool.
@@ -289,4 +333,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev5-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.6.0.dev6-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

@@ -85,6 +85,10 @@ def in_domain(geometries, crs):
     return bool(np.all(horizontal & (lat >= south) & (lat <= north)))
 
 
+class GeographyError(DatasetError):
+    """The requested operation would exceed its geographic scope."""
+
+
 def coverage(geometries, boundary):
     import shapely
 
@@ -95,7 +99,7 @@ def coverage(geometries, boundary):
     swapped = shapely.transform(geometries, lambda x, y: (y, x), interleaved=False)
     if shapely.covers(area, swapped).all():
         raise DatasetError("Likely reversed axes. Verify x/y and reimport. No axes were swapped.")
-    raise DatasetError("Features outside the study area. Check extent, axes, units and CRS.")
+    raise GeographyError("Features outside the study area. Check extent, axes, units and CRS.")
 
 
 def assessment(geometries, code, crs, unit):
@@ -160,7 +164,7 @@ def verify(path, key, origin):
     return dict(validation=receipt["result"], receipt=receipt)
 
 
-def check(path, args, convert):
+def check(path, args, convert, *, preview=False):
     import pyproj
     from pyproj.exceptions import ProjError
 
@@ -187,9 +191,10 @@ def check(path, args, convert):
     if source == study:
         coverage(shapes, boundary)
     elif not convert:
-        raise DatasetError("Different study CRS. Request transform_coordinates explicitly to compare coverage.")
+        raise GeographyError("Different study CRS. Request transform_coordinates explicitly to compare coverage.")
     try:
-        require(in_domain(shapes, source), "Outside source CRS area of use. Check axes, units and CRS.")
+        if not in_domain(shapes, source):
+            raise GeographyError("Outside source CRS area of use. Check axes, units and CRS.")
         if not convert:
             return dict(validation=assessment(shapes, item["crs"], source, unit), origin=origin)
         target, target_unit = system(args["target_crs"])
@@ -203,23 +208,28 @@ def check(path, args, convert):
             else:
                 compared, comparison = project(shapes, source, study)
                 coverage(compared, boundary)
-        require(in_domain(output, target), "Outside target CRS area of use. Choose a suitable projection.")
+        if not in_domain(output, target):
+            raise GeographyError("Outside target CRS area of use. Choose a suitable projection.")
     except ProjError:
         raise DatasetError("Local projection failed. Verify CRS, axes and available grids.") from None
     result = assessment(output, args["target_crs"], target, target_unit)
+    if preview:
+        return dict(validation=result)
     receipt = dict(schema_version=1, origin=origin, result=result, operation=operation,
                    comparison_operation=comparison, always_xy=True, pyproj_version=pyproj.__version__,
                    proj_version=pyproj.proj_version_str)
     return dict(receipt=publish(path, receipt, output, decoded.fids))
 
 
-def run(path, name, args):
+def run(path, name, args, *, preview=False):
     if name == "transform_coordinates":
         require(args.keys() == CONVERT.keys(), "Declare source axes, units and an explicit target CRS and unit.")
-        return check(path, args, True)
+        return check(path, args, True, preview=preview)
     require(name == "validate_dataset" and SOURCE.keys() <= args.keys() <= SOURCE.keys() | {"conversion_id"},
             "Declare source axis order and both units.")
     try:
         return check(path, args, False)
     except DatasetError as exc:
+        if preview:
+            raise
         return dict(validation=dict(planar_measurements_allowed=False, blockers=[str(exc)]))
