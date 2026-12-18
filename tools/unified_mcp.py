@@ -731,6 +731,8 @@ class Gateway:
         if method == "resources/read":
             uri = params["uri"]
             key, raw = self.resource(uri)
+            if key == "projects":
+                return self.projects.resource(raw)
             result = await self.forward(key, method, {"uri": raw})
             if raw != uri:
                 for item in result["contents"]:
@@ -747,6 +749,8 @@ class Gateway:
             return self.index(args)
         key, real = self.routes[family][name]
         if key == "projects":
+            if family == "prompts":
+                return await self.projects.prompt(real, args)
             return await self.projects.request(real, args)
         return await self.forward(key, method, {"name": real, "arguments": args})
 

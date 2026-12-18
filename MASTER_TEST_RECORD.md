@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## From user layers to a GIS export · 18 December 2026
+
+A municipality can request [project_gis_export](launcher/README.md#guide-an-ai-from-project-layers-to-gis-files) in English or Spanish. The prompt checks project selection, boundary revision and available inputs before giving guidance. Two JSON resources provide qualified examples. The prompt can guide a whole-layer export or a district service inventory with separate tabular and geometry files. It never supplies a substitute layer.
+
+The Windows offline [installed-wheel check](tools/check_launcher.py) used Python 3.11.9, launcher 0.8.0.dev3 (SHA-256 `e5811d27fdbbedc55a028d0fa1942470065b117c6fae76403b2f3e7ca10d5b2b`) and the pinned geo dependencies. It retrieved both resources and exercised prompt recovery from an unconfirmed area and missing layers over stdio. The first test helper conflicted with the tool parameters `name` and `operation`. Making its dispatch argument positional-only resolved both collisions.
+
+The check imported six synthetic service rows and two EPSG:4326 districts and verified both preflights before writing. District 01 had two school registrations, one with unknown access, and a rate of five per 10,000. District 02 had one registration and a null rate for missing population. Two duplicate rows and one other category were excluded. Complete structured results agreed with the reopened count and audit CSVs, the two GeoJSON features and both manifests. Source, study and output digests matched. Each vector page held one district.
+
+Repository validation, 452 Python tests, five Node tests, the live 15-slab BIM check and the Python and Node stdio compatibility suite with both GDAL modules passed. The bilingual project workflow ran through the Python client. [Gateway tests](tests/test_project_workflow.py) exercise selection mismatch, stale revisions, denied operations, malformed requests and missing geo dependencies. The examples and prompt do not prove behavior by an AI host, authorize redistribution or establish actual access to services. Geometry and counts remain separate exports. A human must confirm the intended area and data rights.
+
 ## Two independent stdio clients · 18 December 2026
 
 A municipal integrator can [repeat the connection check](docs/unified-mcp.md#check-two-independent-stdio-clients) with generated TOML and JSON settings before connecting an AI host. On Windows, Python 3.11.9 and Node v24.13.0 independently exercised launcher 0.8.0.dev2 (wheel SHA-256 `d9d033898071f7701e95553c26ba50682724a6223ebe961e2c10697754a25c21`) over MCP 2025-11-25 and 2025-06-18 respectively.

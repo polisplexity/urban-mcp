@@ -1,6 +1,7 @@
 """Exercise an actual wheel in a disposable environment with no source imports."""
 import argparse
 import asyncio
+import csv
 from contextlib import asynccontextmanager
 from hashlib import sha256
 import json
@@ -467,6 +468,118 @@ async def check_downloads(entry, env, version, work, storage):
     print("Passed locked acquisition, drift and truncation rejection, refresh, replay and GeoJSON import.")
 
 
+async def check_gis_workflow(rpc, storage):
+    """Exercise both localized resources against an isolated synthetic project."""
+    prompt = "project_gis_export"
+    require(prompt in {p["name"] for p in (await rpc("prompts/list"))["prompts"]}, "Missing GIS prompt")
+    uris = {r["uri"] for r in (await rpc("resources/list"))["resources"]}
+    examples = []
+    for lang in ("en", "es"):
+        uri = "urban://projects/gis-export/" + lang
+        require(uri in uris, "Missing workflow resource")
+        item, = (await rpc("resources/read", uri=uri))["contents"]
+        require(item["uri"] == uri and item["mimeType"] == "application/json", "Unexpected resource")
+        example = json.loads(item["text"])["example"]
+        require(example.pop("question") and example.pop("answer") and example["synthetic"], "Unlabeled example")
+        examples.append(example)
+    require(examples[0] == examples[1], "Examples disagree")
+    sample = examples[0]
+
+    async def tool(operation, /, **args):
+        return answer(await rpc("tools/call", name=operation, arguments=args))
+
+    pid = (await tool("create_project", name="Synthetic districts"))["project"]["project_id"]
+    await tool("select_project", project_id=pid)
+    project = storage / pid
+    stage = project / "inputs/staging"
+    stage.mkdir()
+
+    async def guide(lang, **args):
+        params = dict(language=lang, project_id=pid, goal="inventory", **args)
+        message, = (await rpc("prompts/get", name=prompt, arguments=params))["messages"]
+        return message["content"]["text"]
+
+    def box(west, east):
+        return dict(type="Polygon", coordinates=[[[west, 44], [east, 44], [east, 46], [west, 46], [west, 44]]])
+
+    require("set_study_area" in await guide("es"), "Ambiguous study was accepted")
+    area = dict(name="Synthetic valley", source_id="Synthetic study", crs="EPSG:4326", units="degree",
+                geometry=box(-76, -74))
+    study = (await tool("set_study_area", project_id=pid, boundary=area))["study_area"]
+    revision = str(study["revision"])
+    zones = [dict(type="Feature", geometry=box(w, w + 1), properties=dict(zone=k, people=n))
+             for k, w, n in [("01", -76, "4000"), ("02", -75, None)]]
+    points = ("x,y,key,kind,access\n-75.8,45,A,school,open\n-75.7,45,B,school,\n-74.2,45,C,school,closed\n"
+              "-74.3,45,D,school,open\n-75.1,45,D,school,open\n-74.1,45,E,shop,open\n")
+    files = {"sites.csv": points, "zones.geojson": json.dumps(dict(type="FeatureCollection", features=zones))}
+    for file, data in files.items():
+        require("import_dataset" in await guide("en", study_revision=revision), "Missing layer accepted")
+        (stage / file).write_bytes(data.encode())
+        params = dict(coordinates=dict(x="x", y="y", crs="EPSG:4326")) if file.endswith(".csv") else {}
+        await tool("import_dataset", project_id=pid, dataset_id=file.split(".")[0], filename=file,
+                   source_id="Synthetic districts", license="Example only", **params)
+    for lang in ("en", "es"):
+        plan = await guide(lang, study_revision=revision)
+        require(all(name in plan for name in ("list_project_layers", "check_analysis_readiness", "service_inventory",
+                                              "export_results", "read_result_page")), "Incomplete guidance")
+    layers = await tool("list_project_layers", project_id=pid)
+    hashes = {row["dataset_id"]: row["sha256"] for row in layers["layers"]}
+    require(hashes == {k.split(".")[0]: sha256(v.encode()).hexdigest() for k, v in files.items()}
+            and layers["next_offset"] is None, "Unexpected imported data")
+    calls = []
+    for name in ("service_inventory", "export_results"):
+        args = sample[name]
+        view = await tool("check_analysis_readiness", project_id=pid, operation=name, arguments=args)
+        operation = view["operations"][name]
+        require(operation["ready"] and operation["next_call"] == dict(name=name, arguments=dict(project_id=pid, **args)),
+                "Unexpected preflight")
+        calls.append(operation["next_call"])
+    require(not any((project / "outputs").iterdir()), "Preview wrote an output")
+    counts, vector = [answer(await rpc("tools/call", **call)) for call in calls]
+    report = counts["report"]
+    expected = sample["expected"]
+    require(counts["next_offset"] is None and len(counts["service_audit"]) == 6
+            and report["summary"]["duplicate_rows"] == expected["duplicate_rows"] == 2, "Invalid audit")
+    require(counts["rows"] == [
+        dict(district_id="01", registered=2, population=4000, unknown_access=1, per_10000=5),
+        dict(district_id="02", registered=1, population=None, unknown_access=0, per_10000=None)
+    ], "Wrong school totals")
+    for key in ("registered", "unknown_access", "per_10000"):
+        require({r["district_id"]: r[key] for r in counts["rows"]} == expected[key], "Incorrect example")
+    bundle = report["export"]
+    folder = project / bundle["directory"]
+    for file, key in (("results.csv", "rows"), ("services.csv", "service_audit")):
+        data = (folder / file).read_bytes()
+        rows = [{k: "" if v is None else str(v) for k, v in row.items()} for row in counts[key]]
+        require(sha256(data).hexdigest() == bundle["sha256"][file]
+                and list(csv.DictReader(data.decode().splitlines())) == rows, "CSV differs from MCP")
+    receipt = (folder / "manifest.json").read_bytes()
+    require(sha256(receipt).hexdigest() == bundle["manifest_sha256"]
+            and json.loads(receipt) == dict({k: v for k, v in report.items() if k != "export"}, sha256=bundle["sha256"]),
+            "Inventory receipt mismatch")
+
+    manifest = vector["manifest"]
+    file = project / manifest["output"]
+    receipt = (file.parent / "manifest.json").read_bytes()
+    require(json.loads(receipt) == manifest and sha256(receipt).hexdigest() == vector["manifest_sha256"]
+            and sha256(file.read_bytes()).hexdigest() == manifest["output_sha256"], "GIS receipt mismatch")
+    require(manifest["origin"]["study_sha256"] == study["record_sha256"] == report["study_sha256"]
+            and manifest["origin"]["source_sha256"] == hashes["zones"]
+            and {s["dataset_id"]: s["sha256"] for s in report["sources"]} == hashes, "Different sources")
+    features = json.loads(file.read_bytes())["features"]
+    require(len(features) == manifest["row_count"] == 2 and manifest["crs"] == expected["crs"] == "EPSG:4326",
+            "Wrong export extent or count")
+    for i, feature in enumerate(features):
+        page = (await tool("read_result_page", project_id=pid, dataset_id="zones",
+                           export_id=manifest["export_id"], offset=i, limit=1))["page"]
+        props = dict(source_row=i + 1, zone=counts["rows"][i]["district_id"])
+        ring = zones[i]["geometry"]["coordinates"][0]
+        wkt = "POLYGON ((" + ", ".join(f"{x} {y}" for x, y in ring) + "))"
+        require(feature["geometry"] == zones[i]["geometry"] and feature["properties"] == props
+                and page["rows"] == [dict(props, geometry_wkt=wkt)] and page["next_offset"] == (1 if i == 0 else None)
+                and page["output_sha256"] == manifest["output_sha256"], "Reopened district mismatch")
+
+
 async def check_services(entry, env, version, work, storage):
     async with client_session(entry, env, version, work) as (rpc, names):
         require({"service_inventory", "nearest_service"} <= set(names), "Missing service tools")
@@ -622,6 +735,16 @@ def check(wheel, root, geo_wheels=None):
         asyncio.run(check_downloads(project_entry, env, version, work, storage))
         asyncio.run(check_services(project_entry, env, version, work, storage))
         asyncio.run(check_land_cover(project_entry, env, version, work, storage))
+        isolated = root / "workflow"
+        isolated.mkdir()
+        entry = json.loads(run(command, "--projects-root", isolated, "setup", "--client", "json"))["mcpServers"]["urban_mcp"]
+
+        async def workflow_session():
+            async with client_session(entry, env, version, work) as (rpc, _):
+                await check_gis_workflow(rpc, isolated)
+
+        asyncio.run(workflow_session())
+        print("Passed bilingual GIS workflow, two districts, reopened GeoJSON, counts, audit and receipts.")
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)

@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.8.0.dev2-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.8.0.dev3-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.8.0.dev2-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.8.0.dev3-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.8.0.dev2-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.8.0.dev3-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.8.0.dev2-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.8.0.dev2-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.8.0.dev3-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.8.0.dev3-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -361,6 +361,45 @@ The operator may add a UTF-8 `inputs/use-restrictions.json` in the selected proj
 ```
 
 Use a dataset ID or `*` for all datasets. Each nonempty list contains operation names from the report or `*` for every operation. The server checks the file at preflight and again on direct project analysis calls. An unreadable, linked, malformed or oversized file (over 16 KiB) blocks those calls. Missing files impose no additional restrictions. The file cannot grant rights. Verify permissions independently before staging data. Metadata discovery, import and other workspaces remain separate. Use OS permissions and separate roots to control who can access project data.
+
+## Guide an AI from project layers to GIS files
+
+Connect your MCP client with [a private projects root](#create-and-reopen-projects) and [the geo extra](#set-a-study-area). The server lists the `project_gis_export` prompt and two JSON resources when vector exports are available. The prompt checks session state and returns instructions in a user message. Retrieving it never selects a project, imports data or writes an export. The client still has to invoke the tools and respect the user's permissions.
+
+Start with this `prompts/get` parameter object.
+
+```json
+{"name":"project_gis_export","arguments":{"language":"es","goal":"inventory"}}
+```
+
+Use `en` or `es`. Choose `layer` for a vector copy or `inventory` for a district count and a separate district layer. Ask which outcome is wanted if unclear. Send all prompt arguments as strings. After `list_projects` and `select_project`, add the exact `project_id` and the user-confirmed `study_revision` from `study_area.revision`. Request the prompt again whenever the selection, boundary or inputs change.
+
+| Situation | English example | Spanish example |
+|---|---|---|
+| Ambiguous area | “Count schools in León.” Ask which jurisdiction, boundary, source and date to use. Confirm the saved revision. | «Cuenta las escuelas de León». Pregunta qué jurisdicción, límite, fuente y fecha usar. Confirma la revisión guardada. |
+| Missing districts | “I only have the school points.” Ask for authorized district polygons, source, license, CRS and a district key. | «Solo tengo los puntos de las escuelas». Pide polígonos autorizados, fuente, licencia, sistema de referencia y clave distrital. |
+| Recovery | After approved staging and import, repeat discovery and preflight. After a disconnect, reselect and check for prior outputs before writing again. | Tras preparar e importar las capas autorizadas, repite la inspección y la comprobación previa. Si se corta la conexión, selecciona de nuevo el proyecto y revisa las salidas antes de repetir una escritura. |
+
+Use `resources/read` with `urban://projects/gis-export/en` or `urban://projects/gis-export/es` for the full guidance and a **synthetic** request, sample arguments and qualified answer. These examples are never loaded as project data. Keep real names, identifiers and files private unless the connected client is authorized to receive them.
+
+1. Inspect all pages of `list_project_layers` and `check_analysis_readiness`. A first page can be incomplete. Verify source rights, study hash, layer roles and field meanings. Confirm the exact category for an inventory. If the workflow is unavailable, check the project settings and dependencies.
+2. Preflight the chosen operations with their exact arguments under `arguments`, keeping `project_id` at the outer level. Verify each `next_call` against the user's intent. Stop on a blocker. For the inventory, check both operations before publication. Each write is separate.
+3. For counts, request [service_inventory](#count-registrations-by-district) with `export_csv` once. Read all count and audit pages without requesting another export. Use [export_results](#export-portable-gis-results) to save the whole district layer with its authorized key. Keep leading zeros when matching that key to `district_id` in `results.csv`. The GIS file has no joined counts and is never clipped.
+4. Use `read_result_page` through the final page. Return project-relative paths, export ID, CRS, units, attribution, limits and source, study, output and manifest hashes. If local access is authorized, reopen both bundles and match counts, audit, keys and geometry. State any checks you could not perform. Only the vector export supports `read_result_page`.
+
+### Repeat the synthetic district example
+
+From the repository root, use the matching local binary dependencies prepared above.
+
+```sh
+python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.8.0.dev3-py3-none-any.whl --geo-wheels geo-wheels
+```
+
+The [wheel check](../tools/check_launcher.py) uses a disposable project, six point rows and two EPSG:4326 polygons. One row has another category. Two rows with a repeated ID are excluded. The check compares both resources, verified calls, reopened GeoJSON, both CSVs and both manifests.
+
+**English** — In this synthetic example district 01 has two school registrations, one with unknown access, and five registrations per 10,000 residents. District 02 has one registration. Its rate is unknown because population is missing. The separate district file contains both polygons. Registrations alone cannot establish public access, capacity or routes.
+
+**Español** — En este ejemplo sintético el distrito 01 tiene dos registros escolares, uno con acceso desconocido, y cinco registros por cada 10 000 habitantes. El distrito 02 tiene un registro. Se desconoce su tasa porque falta la población. El archivo distrital separado contiene ambos polígonos. Los registros por sí solos no acreditan acceso público, capacidad ni rutas.
 
 ## Count services and find the nearest registration
 
@@ -710,4 +749,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.8.0.dev2-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.8.0.dev3-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
