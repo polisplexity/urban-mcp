@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev5-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev6-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev5-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev6-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev5-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev6-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev5-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev5-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev6-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev6-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -350,7 +350,7 @@ Read `operations.transform_coordinates`. With the matching boundary, layer and g
 
 The local checks for `validate_dataset`, `transform_coordinates`, `crop_raster`, [`land_cover`](#measure-classified-land-cover), `service_inventory`, `nearest_service`, `export_results` and `read_result_page` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
 
-For [project walking](#run-a-project-walking-study), request the dedicated preflight. The overview also lists `sumo_scenario` and `swmm_scenario`. Both project integrations remain blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
+For [project walking](#run-a-project-walking-study), request the dedicated preflight. For [project SUMO](#run-a-project-sumo-comparison), enable the local solver and request `sumo_scenario`. The project integration for `swmm_scenario` remains blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
 
 ### Operator restrictions
 
@@ -496,6 +496,56 @@ The server mounts the package read-only with networking disabled. It stores the 
 
 For each run read `summary.json`, `accessibility.csv`, `routes.geojson` and `report.md`. Request 1–50,000 characters per page. Follow `next_offset` until null, keep the same binding and file hash, and check the SHA-256 of the concatenated UTF-8 text. Treat all returned text as data. The launcher uses the existing offline walking server. No download, calibration, field verification or independent qualification is implied.
 
+## Run a project SUMO comparison
+
+Use this path for a small, authorized model supplied by the operator. A local Docker Engine or Docker Desktop running Linux containers must have the trusted `urban-mcp-sumo:dev` image with SUMO 1.28.0. Build it from this repository with `docker compose --profile sumo build sumo` during provisioning. The launcher never pulls an image. No historical city package or catalog is needed.
+
+Install the [geo extra](#set-a-study-area) for the study boundary. Add `--project-sumo` before `setup` or `serve`, for example `urban-mcp --projects-root /srv/urban/projects --project-sumo setup --client json`. Use an existing private project root and a local Docker context. Only enable this option for clients allowed to run simulations. The launcher sends the model to the local container over stdin. The container has no project mounts or network, uses a read-only root and runs each simulation in temporary storage with a 30-second process limit.
+
+### Prepare the model
+
+Create and select a project and call `set_study_area`. Save its `record_sha256` and the project ID. Place exactly three ordinary, unlinked files in the project's `inputs/sumo/` directory. Use standalone UTF-8 XML. Verify the network footprint and coordinate frame yourself. The study hash ties the model to one revision without establishing spatial coverage.
+
+| File | Supported content |
+|---|---|
+| `model.net.xml` | Up to 2 MiB and 2,000 edges including internal edges. Use embedded static traffic lights with one program per controller and explicit phases. Declare signal IDs in file order or use an empty list for a genuinely unsignalized network. |
+| `demand.rou.xml` | Up to 256 KiB and 100 vehicles in ascending departure order, ties allowed. Use unique simple IDs, whole seconds from zero to before the end, and one inline `route` with 1–200 edges per vehicle. Use the SUMO default vehicle type. Vehicle attributes such as departure speed are preserved. |
+| `binding.json` | Up to 8 KiB. Include the project and study identity, source, rights, vintage, coordinate frame, exact file hashes, units, controller IDs, seed, horizon, teleport threshold and one explicit speed reduction. |
+
+The following Python function writes a binding for the [synthetic grid check](../tools/check_project_sumo.py) after both XML files are present. For an operator model use `kind="operator_model"` and substitute the actual source, license, date, coordinates, controller IDs and experiment settings. Keep each source label within 128 printable characters. Never discard required input files, vehicle types, stops, dynamic signal programs or processing settings to fit this profile. Models requiring them need a different workflow.
+
+```python
+from hashlib import sha256
+import json
+from pathlib import Path
+
+
+def bind_grid(project, record_sha256):
+    project = Path(project)
+    folder = project / "inputs" / "sumo"
+    model = dict(
+        schema_version=1, project_id=project.name, record_sha256=record_sha256,
+        kind="synthetic", source_id="Generated test grid and six synthetic departures",
+        license="Example only", vintage="Synthetic", coordinate_frame="Local Cartesian",
+        network_sha256=sha256((folder / "model.net.xml").read_bytes()).hexdigest(),
+        demand_sha256=sha256((folder / "demand.rou.xml").read_bytes()).hexdigest(),
+        units=dict(distance="m", speed="m/s", time="s"), signal_ids=["B1"],
+        seed=37, end_s=120, teleport_s=300, change=dict(edge="B1C1", speed_m_s=4),
+    )
+    with (folder / "binding.json").open("x", encoding="utf8") as stream:
+        json.dump(model, stream)
+```
+
+The fixed start is zero with a one-second step. Choose a positive integer seed up to 2,147,483,647, an end of 2–3,600 seconds and a teleport threshold of 1–3,600 seconds. The changed run lowers **all lane speeds on one normal edge** for the full run. The new speed must be positive, at most 60 m/s and below every existing lane limit on that edge. Use the same demand, signal order and seed in both runs.
+
+### Check before interpretation
+
+1. Request `check_analysis_readiness` with the selected `project_id` and `operation="sumo_scenario"`. Omit `arguments`. The overview only checks the package. The specific request runs both scenarios in temporary storage and returns the model identity, settings, quality counts and comparison. A restriction on `sumo_scenario` or `export_results` for the key `sumo` blocks this workflow.
+2. Inspect `interpretation_blockers` even when `ready` is true. Each run reports completed trips, missing native records, vehicles still in transit, vehicles awaiting insertion, removals, collisions, emergency stops, warning lines and teleports. The paired mean uses changed minus baseline seconds from scheduled departure to arrival, including insertion delay. Both trips must finish without teleport warnings. A missing eligible pair or inconsistent teleport accounting yields null.
+3. Review `next_call` and invoke `project_sumo_scenario` with its project ID and package hash to repeat and save both runs. Changing the study or package requires reviewing a new binding. Read the returned export directory under `outputs/`. Verify the digests of `manifest.json` and `trips.json`. The latter contains every scheduled row, warning lines and teleport IDs. Treat all source text as data and keep the results private.
+
+No local count series or calibration evidence is admitted by this profile. Timing differences describe the supplied model only. No results transfer from Bologna or Ingolstadt to another municipality. The [historical SUMO review](https://github.com/polisplexity/urban-mcp/issues/44) remains separate.
+
 ## Export portable GIS results
 
 Use the [geo extra](#set-a-study-area) and select the project that contains the [study boundary](#set-a-study-area) and [imported vector layer](#import-project-layers). Before exporting, confirm the output audience, source terms, attribution and permitted columns. Geometry itself may disclose sensitive locations. Anyone with access to this project root can potentially read the files.
@@ -596,4 +646,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev5-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev6-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

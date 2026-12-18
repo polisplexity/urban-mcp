@@ -2,6 +2,24 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Local project traffic replay · 17 December 2026
+
+A municipality can [inspect its own small SUMO package](launcher/README.md#run-a-project-sumo-comparison), test one lower edge speed against a same-seed baseline, and see which trips were excluded. The study hash binds the package to a selected project. It does not verify the physical location of the network. No counts, calibration, forecast or independent qualification were accepted. [Review #44](https://github.com/polisplexity/urban-mcp/issues/44) remains open.
+
+### Native and installed client evidence
+
+- Launcher 0.7.0.dev6 wheel SHA-256 `fd85ee7b50c6c062fae8df96fa7a5778a2a14782623d5733ce43dd120b6b8e5b` passed starter and geo checks on Windows Python 3.11 and offline Linux Python 3.12 with libexpat1. The project SUMO test used the installed Windows command and a local Linux container with SUMO 1.28.0. No live model provider or historical city was needed.
+- With the local image provisioned, run `python tools/check_project_sumo.py /absolute/path/to/urban-mcp --context local-context` using the installed executable and your local Docker context. The [test](tools/check_project_sumo.py) generates a synthetic 3 × 3 grid with an embedded static controller. It compares every scheduled vehicle over MCP with a separate direct CLI run. The generated JSON client setup launched the server. The Codex TOML and example binding also passed local checks.
+- Six departures, seed 37, 120 seconds, a one-second step and a 4 m/s limit on B1C1 gave three completed pairs, two unfinished vehicles and one awaiting insertion per run. No teleports occurred at the 300-second threshold. Mean elapsed time from scheduled departure increased by 29 seconds among the three pairs. An initial comparison misclassified vehicles carrying SUMO's end-of-run marker as removals. The corrected states matched the native records.
+- With a deliberately short three-second teleport threshold, the native logs and statistics agreed on three events per run. Three censored pairs and two additional completed pairs with teleports left just one eligible pair (+18 seconds). These synthetic results do not estimate traffic in León or any real municipality.
+- An incomplete package stopped before execution. A route referencing a missing edge failed native preflight. Stale settings and changed demand were rejected. The [contract tests](tests/test_project_sumo.py) also check missing fields, units, signal declarations, input restrictions, process isolation, missing trips and unmatched teleport evidence. Preflight writes no project output. Published bundles retain all scheduled rows, warnings, hashes and exclusions.
+
+### Separate historical regressions
+
+The [two-city procedure](cases/two-city-sumo/README.md) used fresh copies of the locked inputs, the default time limits and no network. Bologna passed 100 checks and Ingolstadt 89, including native XML, TraCI, stdio, all 14 tools, resources and the prompt. The 12 synthetic contracts passed. The original-method audit initially failed to fetch sources offline. Supplying identical local source bytes verified against the [published digests](cases/two-city-sumo/evidence/upstream-audit.json) through the URL reader allowed all seven isolated probes to run. No upstream code changed.
+
+Both Ingolstadt runs retained 20 teleport events and two simulated collisions each, with 222 baseline and 227 works emergency stops. Bologna showed zero for these three diagnostics in both runs. The repository suite also checked archived host pages, artifacts, numerical claims and the separate prose verdicts. No new agent-host review or independent city evidence is claimed.
+
 ## Classified land cover in a selected project · 17 December 2026
 
 A client can [measure a supplied categorical band](launcher/README.md#measure-classified-land-cover) over the current study and named zones. The local map and JSON carry the class legend and source lineage. The following checks concern computation and data handling. They establish neither the accuracy of a municipal classification nor legal land use.

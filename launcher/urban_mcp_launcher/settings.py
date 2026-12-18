@@ -23,10 +23,12 @@ def launcher_path(argv0):
     return checked_path(path)
 
 
-def render(client, argv0, runtime=None, modules=None, projects_root=None):
+def render(client, argv0, runtime=None, modules=None, projects_root=None, project_sumo=False):
     args = ["--runtime", checked_path(runtime)] if runtime is not None else []
     if projects_root is not None:
         args.extend(["--projects-root", checked_path(projects_root)])
+    if project_sumo:
+        args.append("--project-sumo")
     entry = {"command": launcher_path(argv0), "args": [*args, "serve"]}
     if client == "codex":
         entry.update(startup_timeout_sec=60, tool_timeout_sec=600)

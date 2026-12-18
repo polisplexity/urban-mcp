@@ -89,6 +89,7 @@ def main():
     parser.add_argument("--version", action="version", version=f"urban-mcp {__version__}")
     parser.add_argument("--runtime", type=Path, help="Absolute path to a trusted provisioned Urban MCP runtime")
     parser.add_argument("--projects-root", type=Path, help="Existing private directory for local MCP projects")
+    parser.add_argument("--project-sumo", action="store_true", help="Enable isolated local SUMO project runs")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor").add_argument("--json", action="store_true")
     setup = commands.add_parser("setup", help="Print validated stdio settings without changing any client files")
@@ -110,9 +111,13 @@ def main():
             parser.error("--runtime requires an absolute Urban MCP directory containing cases/")
         modules = gateway.profile(selection)
         projects = Projects(args.projects_root) if args.projects_root is not None else None
+        if args.project_sumo:
+            if projects is None:
+                parser.error("--project-sumo requires --projects-root")
+            projects.sumo = gateway
         if args.command == "setup":
             text = settings.render(args.client, sys.argv[0], args.runtime,
-                                   modules if selection is not None else None, args.projects_root)
+                                   modules if selection is not None else None, args.projects_root, args.project_sumo)
             sys.stdout.buffer.write(text.encode("utf-8"))
             if args.dry_run:
                 print("Executable and settings verified. No files changed or server launched.", file=sys.stderr)
