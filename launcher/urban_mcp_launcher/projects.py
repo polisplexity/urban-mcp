@@ -7,7 +7,8 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, datasets, discovery, downloads, project_sumo, project_swmm, readiness, study_area, walking
+from . import (__version__, datasets, discovery, downloads, gis_workflow, project_sumo, project_swmm,
+               readiness, study_area, walking)
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -68,8 +69,19 @@ class Projects:
             tools.extend(walking.TOOLS)
             guide += (" Use project_walking_* for selected projects. The walking_local_* tools keep "
                       "their separate synthetic example.")
-        return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=guide,
+        resources, prompts = [], []
+        if any(t["name"] == "export_results" for t in tools):
+            resources, prompts = gis_workflow.RESOURCES, [gis_workflow.PROMPT]
+            guide += " Request project_gis_export for English or Spanish guidance on user layers and GIS exports."
+        return dict(tools=tools, resources=resources, resourceTemplates=[], prompts=prompts, instructions=guide,
                     server={"name": "urban-mcp", "version": __version__})
+
+    def resource(self, uri):
+        return gis_workflow.resource(uri)
+
+    async def prompt(self, name, args):
+        async with self.lock:
+            return gis_workflow.prompt(self, name, args)
 
     def create(self, name):
         project_id = uuid4().hex
