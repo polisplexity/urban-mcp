@@ -101,6 +101,240 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.rpc("notifications/initialized", sid, ident=None))[0], 202)
         return sid
 
+    async def test_healthz_alive_no_session(self):
+        status, hdrs, body = await self.exchange(
+            method="GET", path="/healthz",
+            headers={"Authorization": self.discovery},
+        )
+        self.assertEqual(status, 200)
+        import json
+        data = json.loads(body)
+        self.assertTrue(data.get("alive"))
+        self.assertNotIn("Mcp-Session-Id", hdrs)
+        self.assertNotIn("mcp-session-id", (body.decode() if body else ""))
+
+    async def test_readyz_no_ready_attribute_fails_closed(self):
+        # Default factory is Observer which has NO ready attribute
+        status, hdrs, body = await self.exchange(
+            method="GET", path="/readyz",
+            headers={"Authorization": self.discovery},
+        )
+        self.assertEqual(status, 503)
+        import json
+        data = json.loads(body)
+        self.assertFalse(data["ready"])
+        self.assertEqual(data["starter"], "unavailable")
+        self.assertFalse(data["qualified"])
+
+    async def test_readyz_healthy_listener(self):
+        class ReadyObserver(http.Observer if hasattr(http, "Observer") else type(
+            "ReadyObserver", (), {})):
+            _healthy = True
+            @staticmethod
+            def ready():
+                return ReadyObserver._healthy
+
+        async with http.listen(ReadyObserver, grants=self.grants) as local:
+            port = local.sockets[0].getsockname()[1]
+            status, _, body = await self.exchange(
+                method="GET", path="/readyz",
+                headers={"Authorization": self.discovery},
+                port=port,
+            )
+            import json
+            self.assertEqual(status, 200)
+            self.assertTrue(json.loads(body)["ready"])
+
+            ReadyObserver._healthy = False
+            status2, _, body2 = await self.exchange(
+                method="GET", path="/readyz",
+                headers={"Authorization": self.discovery},
+                port=port,
+            )
+            self.assertEqual(status2, 503)
+            self.assertFalse(json.loads(body2)["ready"])
+
+            ReadyObserver._healthy = True
+            status3, _, body3 = await self.exchange(
+                method="GET", path="/readyz",
+                headers={"Authorization": self.discovery},
+                port=port,
+            )
+            self.assertEqual(status3, 200)
+            self.assertTrue(json.loads(body3)["ready"])
+
+    async def test_healthz_independent_of_readyz(self):
+        # liveness always 200 even when readyz would 503
+        status, _, body = await self.exchange(
+            method="GET", path="/healthz",
+            headers={"Authorization": self.discovery},
+        )
+        self.assertEqual(status, 200)
+        import json
+        self.assertIn("alive", json.loads(body))
+
+    async def test_get_mcp_still_405(self):
+        status, _, _ = await self.exchange(method="GET", path="/mcp")
+        self.assertEqual(status, 405)
+
+    async def test_probe_no_auth_denied(self):
+        status, _, _ = await self.exchange(
+            method="GET", path="/healthz",
+            headers={"Authorization": None},
+        )
+        self.assertIn(status, (401, 403))
+
+    async def test_probe_post_method_rejected(self):
+        status, _, _ = await self.exchange(
+            method="POST", path="/healthz",
+            headers={"Authorization": self.discovery},
+            body=b"",
+        )
+        self.assertEqual(status, 404)
+
+    async def test_probe_transfer_encoding_rejected(self):
+        status, _, _ = await self.exchange(
+            method="GET", path="/healthz",
+            headers={
+                "Authorization": self.discovery,
+                "transfer-encoding": "chunked",
+            },
+        )
+        self.assertEqual(status, 400)
+
+    async def test_probe_query_string_rejected(self):
+        status, _, _ = await self.exchange(
+            method="GET", path="/healthz?foo=1",
+            headers={"Authorization": self.discovery},
+        )
+        self.assertIn(status, (400, 404))
+
+    async def test_no_sessions_created_by_probes(self):
+        before = len(self.routers) if hasattr(self, "routers") else 0
+        await self.exchange(
+            method="GET", path="/healthz",
+            headers={"Authorization": self.discovery},
+        )
+        await self.exchange(
+            method="GET", path="/readyz",
+            headers={"Authorization": self.discovery},
+        )
+        after = len(self.routers) if hasattr(self, "routers") else 0
+        self.assertEqual(before, after)
+
+    async def test_response_no_leaked_fields(self):
+        import json
+        for path in ("/healthz", "/readyz"):
+            _, hdrs, body = await self.exchange(
+                method="GET", path=path,
+                headers={"Authorization": self.discovery},
+            )
+            text = body.decode(errors="replace")
+            for bad in ("Exception", "Traceback", "Error", "/healthz",
+                        "/readyz", "127.0.0.", "localhost"):
+                self.assertNotIn(bad, text)
+            self.assertIn("no-store", hdrs.get("Cache-Control", ""))
+
+    async def test_probe_bad_headers_rejected(self):
+        async with http.listen(Observer, grants=self.grants) as local:
+            port = local.sockets[0].getsockname()[1]
+            base = {"Authorization": self.discovery}
+
+            for bad_header, value in [
+                ("Mcp-Session-Id", "sess-abc123"),
+                ("Content-Length", "00"),
+                ("Content-Length", "1"),
+                ("Expect", "100-continue"),
+                ("Upgrade", "websocket"),
+                ("Content-Encoding", "gzip"),
+            ]:
+                s, _, _ = await self.exchange(
+                    method="GET", path="/healthz",
+                    headers={**base, bad_header: value}, port=port,
+                )
+                assert s == 400, f"Expected 400 for {bad_header}: {value!r}, got {s}"
+
+            s_host, _, _ = await self.exchange(
+                method="GET", path="/healthz",
+                headers={**base, "Host": "attacker.example.com"}, port=port,
+            )
+            assert s_host == 403, f"Expected 403 for wrong Host, got {s_host}"
+
+            s_origin, _, _ = await self.exchange(
+                method="GET", path="/healthz",
+                headers={**base, "Origin": "https://evil.example.net"}, port=port,
+            )
+            assert s_origin == 403, f"Expected 403 for wrong Origin, got {s_origin}"
+
+    async def test_restart_after_readiness_failure(self):
+        import contextlib
+        import io
+
+        class Broken(Observer):
+            @staticmethod
+            def ready():
+                raise RuntimeError("fake-marker")
+
+        class Working(Observer):
+            @staticmethod
+            def ready():
+                return True
+
+        buf = io.StringIO()
+        async with http.listen(Broken, grants=self.grants) as local:
+            port = local.sockets[0].getsockname()[1]
+            with contextlib.redirect_stderr(buf):
+                status, _, body = await self.exchange(method="GET", path="/readyz", headers={"Authorization": self.discovery}, port=port)
+            self.assertEqual(status, 503)
+            self.assertEqual(json.loads(body), {"ready": False, "starter": "unavailable", "qualified": False})
+            stderr_text = buf.getvalue()
+            self.assertIn("starter-unavailable", stderr_text)
+            self.assertNotIn("fake-marker", stderr_text)
+            self.assertNotIn("fake-marker", body.decode() if isinstance(body, (bytes, bytearray)) else body)
+            buf2 = io.StringIO()
+            with contextlib.redirect_stderr(buf2):
+                h_status, _, h_body = await self.exchange(method="GET", path="/healthz", headers={"Authorization": self.discovery}, port=port)
+            self.assertEqual(h_status, 200)
+            self.assertEqual(json.loads(h_body), {"alive": True})
+
+        async with http.listen(Working, grants=self.grants) as local2:
+            port2 = local2.sockets[0].getsockname()[1]
+            w_status, _, w_body = await self.exchange(method="GET", path="/readyz", headers={"Authorization": self.discovery}, port=port2)
+            self.assertEqual(w_status, 200)
+            self.assertEqual(json.loads(w_body), {"ready": True, "starter": "available", "qualified": False})
+
+    def test_record_bounded_stderr(self):
+        import contextlib
+        import io
+
+        endpoint = http.Endpoint(Observer, None, self.grants)
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            endpoint._record(401, None)
+            endpoint._record(403, None)
+            endpoint._record(503, {"starter": "unavailable"})
+            endpoint._record(503, None)
+            endpoint._record(500, None)
+            endpoint._record(200, {"error": "fake-marker"})
+            endpoint._record(200, {"result": {"isError": True, "content": "fake-marker"}})
+            endpoint._record(200, {"result": {"isError": False}})
+            for _ in range(20):
+                endpoint._record(500, None)
+
+        lines = buf.getvalue().splitlines()
+        expected_events = (
+            ["authentication-failure", "access-denied", "starter-unavailable"]
+            + ["server-error"] * 2
+            + ["mcp-error"] * 2
+            + ["server-error"] * 9
+        )
+        self.assertEqual(len(lines), len(expected_events))
+        for line, event in zip(lines, expected_events):
+            self.assertIn("event=" + event, line)
+        total_bytes = len(buf.getvalue().encode("utf-8"))
+        self.assertLessEqual(total_bytes, 1024)
+        self.assertNotIn("fake-marker", buf.getvalue())
+
     async def test_missing_invalid_and_expired_grants_do_not_dispatch(self):
         for value in (None, "Bearer invalid", "Basic invalid", "Bearer " + secrets.token_urlsafe(32)):
             status, headers, body = await self.rpc("initialize", params=INIT, headers={"Authorization": value})

@@ -2,6 +2,29 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Local health and project recovery — 18 December 2026 — urban-mcp 0.9.0.dev5
+
+**Purpose** Municipal energy calculations served over authenticated local HTTP (Urban MCP).
+
+**Environment** Windows, Python 3.11.9, Node 24.13.0.
+
+**Earlier failures**
+
+- The loopback HTTP listener failed all probe requests because `read_request` returned three values while callers unpacked two.
+- An earlier revision of the restore check — `RuntimeWarning: coroutine was never awaited`
+
+**Corrected evidence**
+
+- `python tools/validate.py`
+- `python -m unittest discover -s tests`
+- `node --test tests/inventory_client.test.mjs`
+- `python -I -B tools/check_launcher.py WHEEL --geo-wheels GEO_WHEELS`
+- `python -I -B tools/check_mcp_clients.py WHEEL NEW_OUTPUT`
+
+The launcher check covers installed local synthetic projects, recovery steps and HTTP listener checks. The client check covers the stdio starter and restart behaviour.
+
+**Limits** No external validation service was contacted. No public deployment was made. No scientific qualification is claimed. The `qualified` field remains `false` throughout.
+
 ## Load Job Tools — 18 December 2026 — urban-mcp 0.9.0.dev4
 
 **Municipal use** Disposable synthetic load data under `--scratch-projects`.

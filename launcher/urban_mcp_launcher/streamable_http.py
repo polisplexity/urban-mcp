@@ -51,6 +51,20 @@ async def read_request(reader, authority, origin):
         headers[key] = value.strip()
     if headers.get("host") != authority or ("origin" in headers and headers["origin"] != origin):
         raise Reject(403)
+    _PROBE_PATHS = frozenset({"/healthz", "/readyz"})
+
+    if target in _PROBE_PATHS:
+        if method != "GET":
+            raise Reject(404)
+        for bad in ("transfer-encoding", "content-encoding", "upgrade",
+                    "expect", "mcp-session-id"):
+            if bad in headers:
+                raise Reject(400)
+        cl = headers.get("content-length", "0")
+        if cl != "0":
+            raise Reject(400)
+        return headers, target
+
     if target != "/mcp":
         raise Reject(404)
     if method not in ("POST", "DELETE"):
@@ -149,6 +163,23 @@ class Endpoint:
 
     async def dispatch(self, headers, msg):
         grant = self.grants.authenticate(headers)
+        if isinstance(msg, str):
+            grant.authorize(None)
+            if msg == "/healthz":
+                return (200, {"alive": True}, None)
+            # /readyz
+            _ready = False
+            try:
+                _ready = self.factory.ready() is True
+            except Exception:
+                _ready = False
+            _starter = "available" if _ready else "unavailable"
+            return (
+                200 if _ready else 503,
+                {"ready": _ready, "starter": _starter, "qualified": False},
+                None,
+            )
+
         sid = headers.get("mcp-session-id")
         version = headers.get("mcp-protocol-version")
         if version is not None and version not in VERSIONS:
@@ -194,6 +225,38 @@ class Endpoint:
         session.touched = time.monotonic()
         return await session.post(msg)
 
+    def _record(self, status, result):
+        import sys
+        count = getattr(self, "_event_count", 0)
+        if count >= 16:
+            return
+        event = None
+        if status == 401:
+            event = "authentication-failure"
+        elif status == 403:
+            event = "access-denied"
+        elif status == 503:
+            if isinstance(result, dict) and result.get("starter") == "unavailable":
+                event = "starter-unavailable"
+            else:
+                event = "server-error"
+        elif status and status >= 500:
+            event = "server-error"
+        elif status == 200 and isinstance(result, dict):
+            if "error" in result:
+                event = "mcp-error"
+            elif isinstance(result.get("result"), dict) and result["result"].get("isError"):
+                event = "mcp-error"
+        if event is None:
+            return
+        line = f"event={event}\n"
+        try:
+            sys.stderr.write(line)
+            sys.stderr.flush()
+        except Exception:
+            pass
+        self._event_count = count + 1
+
     async def handle(self, reader, writer):
         challenge = None
         try:
@@ -215,6 +278,8 @@ class Endpoint:
             status, body, sid = 408, b"", None
         except Exception:
             status, body, sid = 500, b"", None
+        self._record(status, locals().get("result"))
+
         fields = [f"HTTP/1.1 {status} {HTTPStatus(status).phrase}", "Connection: close", "Cache-Control: no-store"]
         if challenge:
             fields.append("WWW-Authenticate: " + challenge)

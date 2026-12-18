@@ -59,6 +59,14 @@ class Starter(gateway.Gateway):
              "This is interval arithmetic only. No grid simulation, calibration or forecast.")
     server_version = __version__
 
+    @staticmethod
+    def ready():
+        result = calculate({})
+        return bool(
+            result.get("coincident_peak_kw") == 8
+            and result.get("energy_kwh") == 6.5
+        )
+
     def __init__(self, projects=None):
         record = dict(tools=[TOOL], resources=[], resourceTemplates=[], prompts=[], instructions=self.guide,
                       server={"name": "urban-mcp", "version": __version__})
