@@ -31,6 +31,7 @@ only-include = [
   "launcher/urban_mcp_launcher/metadata.py",
   "launcher/urban_mcp_launcher/projects.py",
   "launcher/urban_mcp_launcher/discovery.py",
+  "launcher/urban_mcp_launcher/downloads.py",
   "launcher/urban_mcp_launcher/rasters.py",
   "launcher/urban_mcp_launcher/readiness.py",
   "launcher/urban_mcp_launcher/settings.py",
@@ -38,6 +39,7 @@ only-include = [
   "launcher/urban_mcp_launcher/study_area.py",
   "launcher/urban_mcp_launcher/example.json",
   "tools/unified_mcp.py",
+  "tools/reference_case.py",
   "urban_mcp_load/prepare.py",
   "urban_mcp_load/profiles.py",
 ]
@@ -59,6 +61,7 @@ only-include = [
   "launcher/urban_mcp_launcher/metadata.py",
   "launcher/urban_mcp_launcher/projects.py",
   "launcher/urban_mcp_launcher/discovery.py",
+  "launcher/urban_mcp_launcher/downloads.py",
   "launcher/urban_mcp_launcher/rasters.py",
   "launcher/urban_mcp_launcher/readiness.py",
   "launcher/urban_mcp_launcher/settings.py",
@@ -66,6 +69,7 @@ only-include = [
   "launcher/urban_mcp_launcher/study_area.py",
   "launcher/urban_mcp_launcher/example.json",
   "tools/unified_mcp.py",
+  "tools/reference_case.py",
   "urban_mcp_load/prepare.py",
   "urban_mcp_load/profiles.py",
 ]

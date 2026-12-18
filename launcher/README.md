@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev1-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev2-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev1-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev2-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev1-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev2-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev1-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev1-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev2-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev2-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -159,6 +159,54 @@ Place one ordinary unlinked UTF-8 file named `inputs/sources.json` in the projec
 Use up to five entries with a unique `local-` ID followed by 1–40 lowercase ASCII letters, digits or hyphens starting with a letter or digit. Include `provider` and `title`. Omit unknown optional keys from `coverage`, `vintage`, `access`, `license`, `size_bytes` (positive integer below 2⁵³), `required_fields` (1–12 labels) and `use_restrictions`. Keep labels printable and trimmed within 120 characters. The file limit is 8 KiB with up to 12,000 characters for the ASCII-escaped source list. A stale or invalid file blocks discovery until it is reviewed and updated or removed.
 
 Only supply public metadata suitable for the connected AI. Treat all labels as data and keep credentials, paths and signed URLs out of this file. Discovery never opens catalog links, retrieves assets or changes project layers. Before admission, verify the exact asset, publication and retrieval dates, area, units, CRS, cost, permissions, transformations and hash. This follows the source review in [#9](https://github.com/polisplexity/urban-mcp/issues/9). Live catalog federation remains separate work tracked in [#30](https://github.com/polisplexity/urban-mcp/issues/30).
+
+## Download and replay approved public data
+
+`download_open_data` works in a selected project with a current study revision and a five-digit Mexican municipal code. The operator must independently confirm the code, study, edition, [INEGI terms](https://www.inegi.org.mx/inegi/terminos.html), expected length and SHA-256 of the exact public response. A discovery result cannot authorize a request. The first adapter covers three assets under the INEGI geographic catalog lead `inegi-boundaries`.
+
+| Asset | GET path on `https://gaia.inegi.org.mx` | Restored file |
+| --- | --- | --- |
+| `boundary` | `/wscatgeo/v2/geo/mgem/{code}` | GeoJSON candidate |
+| `municipality` | `/wscatgeo/v2/mgem/{code}` | JSON |
+| `localities` | `/wscatgeo/v2/localidades/{code}` | JSON |
+
+### Prepare an approval
+
+The operator places a UTF-8 JSON file of at most 4096 bytes at `inputs/downloads/{asset}.json`. Keep inputs and snapshots outside Git. For an offline test, run this Python example in an empty test project's directory after setting a synthetic Mexican study area. Supply the current `record_sha256` from `select_project` when prompted. Both files use exclusive creation.
+
+```python
+from hashlib import sha256
+import json
+from pathlib import Path
+
+folder = Path("inputs/downloads")
+folder.mkdir(exist_ok=True)
+data = b'{"synthetic":1}'
+approval = dict(schema_version=1, country_code="MX", record_sha256=input("Study record hash > "),
+                asset="municipality", transport="local", license="INEGI free use",
+                bytes=len(data), sha256=sha256(data).hexdigest())
+with (folder / "municipality.bin").open("xb") as stream:
+    stream.write(data)
+with (folder / "municipality.json").open("x", encoding="utf8") as stream:
+    json.dump(approval, stream)
+```
+
+The fixture exercises the approval format. It contains no publisher data. For an actual HTTPS retrieval, set `transport` to `https` in both approval and call, use independently reviewed values for the chosen asset and leave out the binary fixture. Exact byte counts must be between 1 and 8,388,608. Supply a lowercase hexadecimal SHA-256. Never include URLs, headers or credentials. The caller cannot change the host or select restricted downloads.
+
+### Fetch, refresh and replay
+
+Send this first call to `download_open_data` with the selected project's actual ID.
+
+```json
+{"project_id":"0123456789abcdef0123456789abcdef","asset":"municipality","mode":"fetch","transport":"local"}
+```
+
+- Keep the returned `snapshot_id`, the SHA-256 of the receipt. The receipt records the exact intended GET, study and source identity, terms, UTC timestamp and hashes of both approval and payload. A local fixture records `request_sent=false` and no HTTP status. Only an explicit HTTPS call with matching approval sends the code to INEGI.
+- For another retrieval use `mode="refresh"`. A changed response fails against the original approval. Review the new edition independently before updating the approval. Each successful refresh creates a separate snapshot in `prepared/downloads` with its own approval, receipt and file.
+- To restore either version, send `project_id`, `asset`, `mode="replay"` and its `snapshot_id`, omitting `transport`. Replay uses only the current study and saved snapshot. It verifies hashes and restores a separate copy in `inputs/staging`. A conflicting file blocks replay. Keep the original study revision selected and use a single writer on a filesystem that supports hard links.
+- Review the restored file before [import](#import-project-layers). Boundary files still need valid RFC 7946 geometry. The two JSON tables require separate preparation. These checks verify bytes only. They do not establish publication date, field quality, legal rights or coverage.
+
+HTTPS uses a single direct request with a 15-second socket timeout, no redirects or authentication and an uncompressed 200 response with matching Content-Length or chunked framing. Truncated or changed content leaves prior snapshots intact. If no approved hash is available, stop at discovery.
 
 ## Import project layers
 
@@ -414,4 +462,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev1-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev2-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

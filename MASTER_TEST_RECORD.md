@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Locked public data retrieval · 17 December 2026
+
+An analyst can [retrieve an approved INEGI response and restore a chosen snapshot](launcher/README.md#download-and-replay-approved-public-data). Launcher 0.7.0.dev2 passed the [installed-wheel check](launcher/README.md#repeat-the-wheel-check) with local `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Both used wheel SHA-256 `3c48291b2d0faa05fcb230813047ea471c16ef9ba72c7ed0bec22bab0d571e45`.
+
+Actual stdio calls fetched a locked synthetic polygon for code 11020 from a local fixture. A same-length change and a truncated response failed against the original lock. Explicit refresh with a new approval retained both versions. After removal of the working approval and fixture and restart, offline replay restored each version byte for byte. A separate GeoJSON import of the newer copy returned one row with the expected hash.
+
+Run `python -m unittest discover -s tests -p test_downloads.py` for nine targeted tests. These include the standard HTTP response parser with synthetic streams for all three routes, fixed-length and chunked bodies, redirects, partial or ambiguous responses, timeouts, recovery after failure, tampering, stale studies and staging conflicts. Initial reader tests exposed incorrect acceptance of a mutable EOF marker and inconsistent exception types. The integrated reader enforces bytes and consistent validation failures.
+
+The HTTPS transport was exercised with a substituted connection. No live INEGI download, coverage, response schema, current rights or independent user workflow was verified. Only preapproved bytes are supported, with no generic URL or restricted feed. Replay remains scoped to the current study revision. No historical case or product qualification changed.
+
 ## Municipal source discovery · 17 December 2026
 
 A connected client can [identify sources to investigate](launcher/README.md#discover-data-sources) before requesting municipal data. Launcher 0.7.0.dev1 passed the offline installed-wheel check with `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Both used wheel SHA-256 `1614bbe1e2e322399c6a909cdc594e8e9296b67d0a422288fb37eb3481e05aee`. An initial import error prevented startup and was corrected before both clean installs.
