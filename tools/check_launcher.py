@@ -94,6 +94,11 @@ async def check_projects(entry, env, version, work):
         pid = first["project"]["project_id"]
         chosen = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
         require(chosen["selected_project_id"] == pid, "Selection failed")
+        require("check_analysis_readiness" in names, "Missing readiness tool without geo dependencies")
+        view = answer(await rpc("tools/call", name="check_analysis_readiness", arguments={"project_id": pid}))
+        issues = view["operations"]["transform_coordinates"]["blockers"]
+        require(not view["available_layers"] and {"missing_runtime", "missing_data"} <= {b["code"] for b in issues}
+                and not any(op["ready"] for op in view["operations"].values()), "Empty starter was ready")
         second = answer(await rpc("tools/call", name="create_project", arguments={"name": "Hill"}))
         require(second["selected_project_id"] == pid, "Creation switched project")
         bad = await rpc("tools/call", name="select_project", arguments={"project_id": "../inputs"})
@@ -197,6 +202,16 @@ async def check_coordinates(entry, env, version, work, storage):
         initial = source.read_bytes()
         args = dict(project_id=pid, dataset_id="a", axis_order="xy", x_unit="degree", y_unit="degree")
         request = dict(args, target_crs="EPSG:32631", target_unit="m")
+        check = dict(project_id=pid, operation="transform_coordinates",
+                     arguments={k: v for k, v in request.items() if k != "project_id"})
+
+        async def readiness():
+            view = answer(await rpc("tools/call", name="check_analysis_readiness", arguments=check))
+            return view["operations"]["transform_coordinates"]
+
+        blocked = await readiness()
+        require(not blocked["ready"] and "unsupported_geography" in {b["code"] for b in blocked["blockers"]},
+                "Distant study area was ready")
         failed = await rpc("tools/call", name="transform_coordinates", arguments=request)
         require(failed.get("isError") is True and "outside" in failed["content"][0]["text"].lower(),
                 "Previous distant study area should block conversion")
@@ -208,7 +223,10 @@ async def check_coordinates(entry, env, version, work, storage):
                 "Geographic degrees approved for planar measurements")
         invalid = await rpc("tools/call", name="transform_coordinates", arguments=dict(request, target_crs="EPSG:999999"))
         require(invalid.get("isError") is True, "Unknown CRS accepted")
-        receipt = answer(await rpc("tools/call", name="transform_coordinates", arguments=request))["receipt"]
+        ready = await readiness()
+        require(ready["ready"] and not (storage / pid / "prepared/coordinates").exists(),
+                "Preflight failed or wrote a result")
+        receipt = answer(await rpc("tools/call", **ready["next_call"]))["receipt"]
         # Native PROJ UTM 31N reference in metres, 1 mm absolute tolerance per component.
         expected = [277539.363387, 221196.538750, 500000.0, 442127.390253]
         extent = receipt["result"]["extent_xy"]
@@ -261,6 +279,19 @@ with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
         for invalid in (resize, dict(resize, method="bilinear")):
             bad = await rpc("tools/call", name="crop_raster", arguments=invalid)
             require(bad.get("isError") is True, "Implicit or interpolated class resampling succeeded")
+        params = {k: v for k, v in window.items() if k != "project_id"}
+        check = dict(project_id=pid, operation="crop_raster", arguments=dict(params, method="none"))
+        policy = storage / pid / "inputs/use-restrictions.json"
+        policy.write_bytes(json.dumps(dict(schema_version=1, deny={"cover": ["crop_raster"]})).encode())
+        view = answer(await rpc("tools/call", name="check_analysis_readiness", arguments=check))
+        blocked = await rpc("tools/call", name="crop_raster", arguments=dict(window, method="none"))
+        require(view["operations"]["crop_raster"]["blockers"][0]["code"] == "use_restriction"
+                and blocked.get("isError") and "operator" in blocked["content"][0]["text"],
+                "Restricted crop did not explain the block")
+        policy.unlink()
+        view = answer(await rpc("tools/call", name="check_analysis_readiness", arguments=check))
+        require(view["operations"]["crop_raster"]["ready"] and not (storage / pid / "prepared/rasters").exists(),
+                "Crop preflight failed or wrote a result")
         for options, factor in ((dict(window, method="none"), 1), (dict(resize, method="nearest"), 4)):
             receipt = answer(await rpc("tools/call", name="crop_raster", arguments=options))["receipt"]
             output = storage / pid / receipt["output"]
@@ -270,6 +301,7 @@ with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
                     and result["pixel_count"] == 6 * factor and result["bands"][0]["missing_pixels"] == factor
                     and result["bands"][0]["class_counts"] == counts, "Raster read-back or class IDs differ")
     print("Passed GeoTIFF restart, aligned crop, validity mask, class counts and explicit nearest resizing.")
+    print("Passed empty, blocked and ready project checks, operator restrictions and actual follow-up calls.")
 
 
 def clean_environment(root):

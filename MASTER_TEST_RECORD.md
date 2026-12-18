@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Project analysis readiness · 17 December 2026
+
+An analyst can [check a proposed operation](launcher/README.md#check-analysis-readiness) in a selected project before requesting an output. Launcher 0.6.0.dev6 passed the offline wheel check on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Run `python -m unittest discover -s tests -p test_readiness.py` for the synthetic regressions and add `--geo-wheels` with the prepared wheel directory to `tools/check_launcher.py` for the installed operation checks.
+
+Through stdio, the empty starter distinguished missing libraries from absent layers. After installation of the geo extra, a distant boundary blocked the proposed projection and its actual execution. With a covering synthetic boundary the preflight saved no output, and the returned call produced the UTM 31N GeoPackage. An operator rule blocked both a raster check and a direct crop. Once the synthetic restriction was removed, the crop passed preflight and ran. Separate tests covered changed restrictions between calls, malformed rules, incomplete parameters, project isolation, paging and missing calibration.
+
+Readiness applies to one proposed call. It cannot guarantee output storage, license validity, measurement suitability or model quality. Inventory, nearest service, walking, land cover, SUMO and SWMM remain unavailable for arbitrary projects. No reference case, model, live municipal data or independent validation was used.
+
 ## Project GeoTIFF import and crop · 17 December 2026
 
 An analyst can [inspect an authorized grid and crop one band](launcher/README.md#import-and-crop-a-geotiff) while keeping class zero separate from missing data. Launcher 0.6.0.dev5 used Rasterio 1.4.3 with Affine 2.4.0. Run `python -m unittest discover -s tests -p test_rasters.py` for the synthetic fixtures and `tools/check_launcher.py` with `--geo-wheels` for installed stdio checks.

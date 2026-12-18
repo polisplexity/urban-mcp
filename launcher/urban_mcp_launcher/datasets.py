@@ -121,10 +121,17 @@ def snapshot(path, raw, project_id):
     return item, data
 
 
+class MissingLayer(DatasetError):
+    """The requested project has no snapshot for this ID."""
+
+
 def load_snapshot(project, key):
     require(isinstance(key, str) and re.fullmatch(IDENTIFIER, key), "Invalid dataset ID.")
-    root = directory(directory(project / "inputs") / "datasets")
-    path = directory(root / ("ds-" + key))
+    try:
+        root = directory(directory(project / "inputs") / "datasets")
+        path = directory(root / ("ds-" + key))
+    except FileNotFoundError:
+        raise MissingLayer("Choose a dataset_id from list_project_layers or import the missing layer first.") from None
     raw = read_bytes(path / "manifest.json", 24000)
     item, data = snapshot(path, raw, project.name)
     return item, data, sha256(raw).hexdigest()
