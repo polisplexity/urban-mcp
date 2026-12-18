@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, datasets, discovery, downloads, readiness, study_area, walking
+from . import __version__, datasets, discovery, downloads, project_sumo, readiness, study_area, walking
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -46,6 +46,7 @@ class Projects:
             raise ValueError("Use an existing, writable absolute project root without links.") from None
         self.selected = None
         self.walking = None
+        self.sumo = None
         self.lock = asyncio.Lock()
 
     def catalog(self):
@@ -54,6 +55,10 @@ class Projects:
             tools.append(study_area.TOOL)
         tools.extend(readiness.available_tools())
         guide = GUIDE
+        if self.sumo is not None:
+            tools.append(project_sumo.TOOL)
+            guide += (" Check sumo_scenario before project_sumo_scenario. Computational replay only. "
+                      "Never substitute a historical traffic model.")
         if self.walking is not None:
             tools.extend(walking.TOOLS)
             guide += (" Use project_walking_* for selected projects. The walking_local_* tools keep "
@@ -110,18 +115,44 @@ class Projects:
         if self.walking is not None:
             await self.walking.close()
 
+    async def sumo_request(self, name, args):
+        path = self.selected_directory(args.get("project_id"))
+        if name == "check_analysis_readiness":
+            value = readiness.report(path, args, sumo_enabled=self.sumo is not None)
+            entry = value["operations"][project_sumo.OPERATION]
+            if not entry["blockers"]:
+                try:
+                    report = await asyncio.to_thread(project_sumo.replay, path, self.sumo)
+                except datasets.DatasetError as exc:
+                    entry.update(status="blocked", blockers=[readiness.blocker(
+                        "native_preflight", "SUMO package or runtime.", str(exc))])
+                else:
+                    request = dict(project_id=path.name, package_sha256=report["package_sha256"])
+                    entry.update(status="ready", ready=True, preflight=report,
+                                 next_call=dict(name=project_sumo.NAME, arguments=request))
+            return self.answer(value)
+        rules = readiness.restrictions(path)
+        if self.sumo is None or any(readiness.denied(rules, "sumo", action)
+                                    for action in (project_sumo.OPERATION, "export_results")):
+            raise datasets.DatasetError("Check SUMO analysis and output permissions. " + project_sumo.RUNTIME)
+        return self.answer(await asyncio.to_thread(project_sumo.replay, path, self.sumo, args))
+
     async def request(self, name, args):
         # Serialize selection and package lifecycle across concurrent stdio requests.
         async with self.lock:
             if name in ("select_project", "set_study_area"):
                 await self.close()
             check = name == "check_analysis_readiness" and args.get("operation") == "walking"
-            if name not in walking.SCHEMAS and not check:
-                return self.call(name, args)
             try:
+                check_sumo = name == "check_analysis_readiness" and args.get("operation") == project_sumo.OPERATION
+                if name == project_sumo.NAME or check_sumo:
+                    return await self.sumo_request(name, args)
+                if name not in walking.SCHEMAS and not check:
+                    return self.call(name, args)
                 path = self.selected_directory(args.get("project_id"))
                 if check:
-                    value = readiness.report(path, args, walking_enabled=self.walking is not None)
+                    value = readiness.report(path, args, walking_enabled=self.walking is not None,
+                                         sumo_enabled=self.sumo is not None)
                     entry = value["operations"]["walking"]
                     if entry["blockers"]:
                         return self.answer(value)
@@ -170,7 +201,8 @@ class Projects:
                 value = downloads.download(path, args)
             elif name == "check_analysis_readiness":
                 path = self.selected_directory(args.get("project_id"))
-                value = readiness.report(path, args, walking_enabled=self.walking is not None)
+                value = readiness.report(path, args, walking_enabled=self.walking is not None,
+                                         sumo_enabled=self.sumo is not None)
             elif name in readiness.OPERATIONS:
                 path = self.selected_directory(args.get("project_id"))
                 value = readiness.execute(path, name, args)
