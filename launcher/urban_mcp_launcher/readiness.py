@@ -2,15 +2,14 @@
 from functools import partial
 import re
 
-from . import coordinates, datasets, exports, rasters, study_area
+from . import coordinates, datasets, exports, rasters, services, study_area
 from .layers import DatasetError, UseRestriction, require
 from .storage import directory, read_record
 
-OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *exports.TOOLS] if t["name"] != "import_raster"}
+OPERATIONS = {t["name"]: t for t in [*coordinates.TOOLS, *rasters.TOOLS, *exports.TOOLS, *services.TOOLS]
+              if t["name"] != "import_raster"}
 # These are requirements for future project bindings, never routes into reference workspaces.
 UNBOUND = {
-    "service_inventory": ("service points, categories and district polygons", 103),
-    "nearest_service": ("service points, origins and a distance CRS", 103),
     "walking": ("a pedestrian graph, schools, libraries and connector limits", 104),
     "land_cover": ("a classified raster, class definitions and named zones", 105),
     "sumo_scenario": ("a SUMO network, demand, signals, seed and horizon", 106),
@@ -40,7 +39,7 @@ def runtime():
 
 def available_tools():
     installed = runtime()
-    tools = datasets.TOOLS + coordinates.TOOLS + exports.TOOLS if installed["vector"] else []
+    tools = datasets.TOOLS + coordinates.TOOLS + exports.TOOLS + services.TOOLS if installed["vector"] else []
     return tools + rasters.TOOLS if installed["raster"] else tools
 
 
@@ -86,7 +85,9 @@ def execute(path, name, args, *, preview=False):
     rules = restrictions(path)
     require(not denied(rules, key, name), "Restricted use. " + POLICY)
     require(name in {t["name"] for t in available_tools()}, RUNTIME)
-    if name in ("export_results", "read_result_page"):
+    if name in services.SCHEMAS:
+        handler = partial(services.run, permitted=lambda layer, op: not denied(rules, layer, op))
+    elif name in ("export_results", "read_result_page"):
         handler = partial(exports.call, permitted=lambda operation: not denied(rules, key, operation))
     else:
         handler = rasters.call if name == "crop_raster" else coordinates.run
@@ -116,9 +117,11 @@ def regional_matches(name, layers):
         if name in layer["restricted_operations"]:
             continue
         kinds = set(layer.get("geometry_types", []))
-        if kinds & {"Point", "MultiPoint"} and name in ("service_inventory", "nearest_service", "walking"):
+        if ((name in services.SCHEMAS and kinds == {"Point"})
+                or (name == "walking" and kinds & {"Point", "MultiPoint"})):
             matches.setdefault("points", []).append(layer["dataset_id"])
-        if kinds & {"Polygon", "MultiPolygon"} and name in ("service_inventory", "land_cover"):
+        if ((name == "service_inventory" and kinds and kinds <= {"Polygon", "MultiPolygon"})
+                or (name == "land_cover" and kinds & {"Polygon", "MultiPolygon"})):
             matches.setdefault("polygons", []).append(layer["dataset_id"])
         if "categorical" in layer.get("band_semantics", []) and name == "land_cover":
             matches.setdefault("classified_grids", []).append(layer["dataset_id"])
@@ -160,6 +163,17 @@ def local(path, name, params, area, installed, layers, complete, rules):
     candidates = [item for item in layers if item["kind"] == kind]
     result["type_matches_on_page"] = {kind: [item["dataset_id"] for item in candidates
                                              if name not in item["restricted_operations"]]}
+    if name in services.SCHEMAS:
+        result["type_matches_on_page"] = regional_matches(name, layers)
+        secondary = "districts_id" if name == "service_inventory" else "origins_id"
+        other = params.get(secondary)
+        if isinstance(other, str) and rules is not None and denied(rules, other, name):
+            reasons.append(blocker("use_restriction", "Operation denied for the second layer.", POLICY))
+        if complete and key is None and not result["type_matches_on_page"].get("points"):
+            reasons.append(blocker("missing_data", "Available service points.", "Import a permitted point layer."))
+        if (complete and other is None and name == "service_inventory"
+                and not result["type_matches_on_page"].get("polygons")):
+            reasons.append(blocker("missing_data", "Available districts.", "Import district polygons."))
     action = "Import a GeoTIFF with import_raster." if raster else "Import a vector layer with import_dataset."
     if key is None:
         if not candidates and complete:
@@ -195,6 +209,8 @@ def local(path, name, params, area, installed, layers, complete, rules):
                 result["planar_measurements_allowed"] = validation["planar_measurements_allowed"]
                 result["measurement_blockers"] = validation["blockers"]
             result["next_call"] = dict(name=name, arguments=request)
+        except datasets.MissingLayer:
+            reasons.append(blocker("missing_data", "Dataset ID not found.", "Use list_project_layers. " + action))
         except UseRestriction as exc:
             reasons.append(blocker("use_restriction", "Restricted source operation.", str(exc)))
         except coordinates.GeographyError as exc:

@@ -2,6 +2,18 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Project service inventory and nearest registrations · 17 December 2026
+
+A municipal client can [count services and find the nearest registration](launcher/README.md#count-services-and-find-the-nearest-registration) with its own points, categories, districts and origins. Launcher 0.7.0.dev3 passed the [installed-wheel check](launcher/README.md#repeat-the-wheel-check) with local `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. The tested wheel had SHA-256 `111def9d8ccf768d830f8ef894552f877679adc62ae4e244cf8a6fad20936d5f`. Over MCP stdio five synthetic registrations yielded two matching schools after excluding a duplicate pair and one shop. The exported count gave five per 10,000 residents for 4,000 people. A coincident registration with unknown access won under `all_registered`. Limiting the search to records labelled open selected another point about 7.9 km away.
+
+Run `python -m unittest discover -s tests -p test_project_services.py`. In the manual fixture, 12 rows included 10 library records. Two rows shared an ID, one had no ID and one was outside the study. Of six eligible points, three were assigned, one touched two districts, one touched a single edge and one fell in a gap. The CSV returned district counts 2, 1 and 0, with populations 4,000, missing and zero. Only the first rate was defined. Tests also verified a 3–4–5 metre triangle, exact ties, no candidates, pagination, source corruption and export restrictions. An initial preflight misclassified a denied district layer as missing. The corrected check reports the restriction and blocks the direct call.
+
+### Helsinki regression
+
+With networking disabled, the [historical Docker workflow](cases/helsinki-service-inventory/README.md) restored the locked public snapshot `20261110T112344Z-500b5c`, prepared the inputs and ran native service IDs 813 and 703. The existing MCP suite passed 191 checks across all 22 tools, resources and prompt. Both native CSVs matched the committed evidence byte for byte. With the geo dependencies installed, run `python tools/check_project_inventory.py .urban-mcp/helsinki/results` after the native runs. This check imports the two preselected point sets without their district assignments, using district polygons and populations without counts. The project tool reproduced all 34 district rows for each category, including rates at six decimals, for 46 library and 23 health registrations.
+
+The Helsinki comparison reuses the original selection and a synthetic enclosing rectangle. It does not independently validate categorization or access. The new operations require aligned study and layer CRSs, population on district records when used, and a local UTM CRS for straight-line distances. Travel, calibration, independent host testing and third-city qualification remain outside this evidence. Historical reviews [#33](https://github.com/polisplexity/urban-mcp/issues/33) and [#36](https://github.com/polisplexity/urban-mcp/issues/36) remain separate.
+
 ## Locked public data retrieval · 17 December 2026
 
 An analyst can [retrieve an approved INEGI response and restore a chosen snapshot](launcher/README.md#download-and-replay-approved-public-data). Launcher 0.7.0.dev2 passed the [installed-wheel check](launcher/README.md#repeat-the-wheel-check) with local `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Both used wheel SHA-256 `3c48291b2d0faa05fcb230813047ea471c16ef9ba72c7ed0bec22bab0d571e45`.

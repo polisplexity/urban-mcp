@@ -444,6 +444,59 @@ async def check_downloads(entry, env, version, work, storage):
     print("Passed locked acquisition, drift and truncation rejection, refresh, replay and GeoJSON import.")
 
 
+async def check_services(entry, env, version, work, storage):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require({"service_inventory", "nearest_service"} <= set(names), "Missing service tools")
+        listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        pid = listing["projects"][1]["project_id"]
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        stage = storage / pid / "inputs/staging"
+        stage.mkdir(exist_ok=True)
+        ring = [[-76, 44], [-74, 44], [-74, 46], [-76, 46], [-76, 44]]
+        area = dict(name="Synthetic valley", source_id="Example", crs="EPSG:4326", units="degree",
+                    geometry=dict(type="Polygon", coordinates=[ring]))
+        answer(await rpc("tools/call", name="set_study_area", arguments=dict(project_id=pid, boundary=area)))
+        zone = dict(type="Feature", geometry=area["geometry"], properties=dict(zone="01", people=4000))
+        files = {"zones.geojson": json.dumps(dict(type="FeatureCollection", features=[zone])),
+                 "homes.csv": "x,y,home\n-75,45,001\n",
+                 "sites.csv": "x,y,key,kind,access\n-75,45,A,school,\n-75.1,45,B,school,open\n"
+                              "-75.2,45,C,school,open\n-75.3,45,C,school,open\n-75.4,45,D,shop,open\n"}
+        for filename, text in files.items():
+            (stage / filename).write_bytes(text.encode())
+            request = dict(project_id=pid, dataset_id=filename.split(".")[0], filename=filename,
+                           source_id="Synthetic geography", license="Example only")
+            if filename.endswith(".csv"):
+                request["coordinates"] = dict(x="x", y="y", crs="EPSG:4326")
+            answer(await rpc("tools/call", name="import_dataset", arguments=request))
+        common = dict(dataset_id="sites", category_field="kind", category="school",
+                      service_id_field="key", access_field="access")
+        count = dict(common, districts_id="zones", district_id_field="zone", population_field="people",
+                     export_csv=True)
+        nearest = dict(common, origins_id="homes", origin_id_field="home", distance_crs="EPSG:32618",
+                       access_policy="all_registered")
+        for name, params in (("service_inventory", count), ("nearest_service", nearest)):
+            check = dict(project_id=pid, operation=name, arguments=params)
+            view = answer(await rpc("tools/call", name="check_analysis_readiness", arguments=check))
+            ready = view["operations"][name]
+            require(ready["ready"], "Service preflight blocked")
+            result = answer(await rpc("tools/call", **ready["next_call"]))
+            row = result["rows"][0]
+            if name == "service_inventory":
+                require(row["registered"] == 2 and row["per_10000"] == 5 and row["unknown_access"] == 1
+                        and result["report"]["summary"]["duplicate_rows"] == 2, "Manual count differs")
+                export = result["report"]["export"]
+                data = (storage / pid / export["directory"] / "results.csv").read_bytes()
+                require(sha256(data).hexdigest() == export["sha256"]["results.csv"], "Service export mismatch")
+            else:
+                require(row["service_id"] == "A" and row["distance_m"] == 0 and row["access"] == "unknown",
+                        "Nearest registration differs")
+                args = dict(nearest, project_id=pid, access_policy="open_only")
+                open_row = answer(await rpc("tools/call", name=name, arguments=args))["rows"][0]
+                require(open_row["service_id"] == "B" and 7800 < open_row["distance_m"] < 8000,
+                        "Nearest open registration differs")
+    print("Passed service counts, CSV export, duplicate handling and UTM nearest with both access policies.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -516,6 +569,7 @@ def check(wheel, root, geo_wheels=None):
         asyncio.run(check_rasters(project_entry, env, version, work, storage, python))
         asyncio.run(check_discovery(project_entry, env, version, work, storage))
         asyncio.run(check_downloads(project_entry, env, version, work, storage))
+        asyncio.run(check_services(project_entry, env, version, work, storage))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
