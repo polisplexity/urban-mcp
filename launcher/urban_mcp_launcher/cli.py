@@ -96,6 +96,10 @@ def main():
     setup = commands.add_parser("setup", help="Print validated stdio settings without changing any client files")
     setup.add_argument("--client", choices=("codex", "json"), required=True)
     setup.add_argument("--dry-run", action="store_true", help="Also report validation on stderr")
+    http = commands.add_parser("serve-http", help="Serve the offline starter on IPv4 loopback only")
+    http.add_argument("--bind", default="127.0.0.1", choices=["127.0.0.1"])
+    http.add_argument("--port", type=int, default=0, help="Local port, zero selects a free port")
+    http.add_argument("--origin", help="Allow one exact http://127.0.0.1:PORT Origin header")
     call = commands.add_parser("call")
     call.add_argument("--output", type=Path, help="Save successful structured content to a new JSON file")
     for command in ("version", "refresh", "serve"):
@@ -106,6 +110,18 @@ def main():
         return 0
     selection = os.environ.get("URBAN_MCP_MODULES")
     try:
+        if args.command == "serve-http":
+            if (selection is not None or args.runtime is not None or args.projects_root is not None
+                    or args.project_sumo or args.project_swmm):
+                parser.error("Local HTTP supports only the offline starter without projects or runtimes.")
+            from .streamable_http import serve
+            try:
+                asyncio.run(serve(Starter, bind=args.bind, port=args.port, origin=args.origin))
+            except KeyboardInterrupt:
+                pass
+            except OSError:
+                sys.exit("Cannot start local HTTP. Check the loopback port.")
+            return 0
         if args.runtime is None and (selection is not None or args.command == "refresh"):
             parser.error("Use --runtime for URBAN_MCP_MODULES or refresh. The starter needs neither.")
         if args.runtime is not None and (not args.runtime.is_absolute() or not (args.runtime / "cases").is_dir()):

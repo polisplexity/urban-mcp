@@ -2,8 +2,9 @@
 import argparse
 import asyncio
 import csv
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from hashlib import sha256
+from http.client import HTTPConnection
 import json
 import os
 from pathlib import Path
@@ -70,6 +71,60 @@ def check_failure(reply, code):
     require(reply.get("isError") is True and "structuredContent" not in reply
             and info["code"] == code and info["next_action"] and info["automatic_retry"] is False
             and len(json.dumps(reply).encode()) <= 1024, "Invalid recovery guidance")
+
+
+async def check_http(python, entry, env, version, work):
+    """Compare the installed launcher across real pipes and direct loopback sockets."""
+    # Invoke the CLI in the child interpreter to avoid orphaned wrapper processes on Windows.
+    proc = await asyncio.create_subprocess_exec(
+        python, "-I", "-B", "-c", "from urban_mcp_launcher.cli import main; raise SystemExit(main())",
+        "serve-http", cwd=work, env=env, stdout=asyncio.subprocess.PIPE)
+    try:
+        url = (await asyncio.wait_for(proc.stdout.readline(), 10)).decode().strip()
+        prefix = "http://127.0.0.1:"
+        require(url.startswith(prefix) and url.endswith("/mcp"), "Unexpected HTTP bind")
+        port = int(url[len(prefix):-4])
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+
+        def exchange(method, message=None):
+            with closing(HTTPConnection("127.0.0.1", port, timeout=10)) as channel:
+                body = json.dumps(message).encode() if message is not None else None
+                channel.request(method, "/mcp", body, headers)
+                response = channel.getresponse()
+                return response.status, response.getheader("Mcp-Session-Id"), response.read()
+
+        hello = dict(jsonrpc="2.0", id=0, method="initialize", params=dict(
+            protocolVersion="2025-11-25", capabilities={}, clientInfo=dict(name="wheel-check", version="1")))
+        status, sid, raw = await asyncio.to_thread(exchange, "POST", hello)
+        require(status == 200 and sid and response_result(json.loads(raw), 0)["serverInfo"]["version"] == version,
+                "HTTP initialization failed")
+        headers.update({"Mcp-Session-Id": sid, "MCP-Protocol-Version": "2025-11-25"})
+        initialized = dict(jsonrpc="2.0", method="notifications/initialized")
+        require(await asyncio.to_thread(exchange, "POST", initialized) == (202, None, b""), "Handshake failed")
+        profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W", interval_minutes=60,
+                       series={"a": [1000, 2000], "b": [2000, 0]})
+        checks = [(name, {}) for name in ("tools/list", "resources/list", "resources/templates/list", "prompts/list")]
+        checks.extend([("tools/call", dict(name="urban_catalog", arguments={"query": "kW"})),
+                       ("tools/call", dict(name="starter_load_summary", arguments={"profile": {}})),
+                       ("tools/call", dict(name="starter_load_summary", arguments={"profile": profile}))])
+        async with client_session(entry, env, version, work) as (rpc, _):
+            for ident, (method, params) in enumerate(checks, 1):
+                msg = dict(jsonrpc="2.0", id=ident, method=method, params=params)
+                status, _, raw = await asyncio.to_thread(exchange, "POST", msg)
+                result = response_result(json.loads(raw), ident)
+                require(status == 200 and result == await rpc(method, **params), "HTTP and stdio replies differ")
+                if params.get("arguments") == {"profile": {}}:
+                    check_failure(result, "invalid_input")
+        values = answer(result)
+        require(values["coincident_peak_kw"] == 3 and values["energy_kwh"] == 5
+                and values["synthetic_example"] is False, "Wrong HTTP calculation")
+        require(await asyncio.to_thread(exchange, "DELETE") == (204, None, b""), "HTTP disconnect failed")
+        require(await asyncio.to_thread(exchange, "POST", msg) == (404, None, b""), "Stale HTTP session")
+        print("Passed local HTTP and stdio parity, corrected input, 3 kW peak, 5 kWh and session deletion.")
+    finally:
+        if proc.returncode is None:
+            proc.terminate()
+        await asyncio.wait_for(proc.wait(), 10)
 
 
 async def session(entry, env, version, work):
@@ -716,6 +771,8 @@ def check(wheel, root, geo_wheels=None):
         expected[output] = exported
         preserved()
         print(f"Passed {client} launch, starter operation, recovery and JSON export.")
+    asyncio.run(check_http(python, entry, env, version, work))
+    preserved()
     storage = root / "project storage"
     storage.mkdir()
     settings = run(command, "--projects-root", storage, "setup", "--client", "json")
