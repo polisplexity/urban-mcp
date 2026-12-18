@@ -2,6 +2,41 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Load Job Tools — 18 December 2026 — urban-mcp 0.9.0.dev4
+
+**Municipal use** Disposable synthetic load data under `--scratch-projects`.
+Not qualified for production deployment or independent regulatory submission.
+
+**Evidence**
+
+Authenticated local HTTP integration test with two users (Alice and Bob).
+Both users submitted 672-offset jobs observed running concurrently, then
+cancelled. A 1 ms deadline timed out as expected. Resubmission returned
+the existing job ID. Cross-user access was denied for status, result and
+cancel. Thirty manager unit tests cover injected worker failure followed by
+a successful subsequent job, and manager restart losing prior job IDs with no
+durable recovery. Site validation rejects strings outside `[a-z][a-z0-9_]{0,23}`.
+
+Profile — `start_utc` 2026-01-01T00:00:00Z, `interval_minutes` 60, `unit` W,
+`series` with site a carrying [1000, 2000] and site b carrying [0, 2000].
+Sweep target site b.
+
+Expected result — `baseline_coincident_peak_kw` 4,
+`best_coincident_peak_kw` 3, `best_shift` 1 interval,
+`best_shift_energy_kwh` 5.
+
+**Corrections in this version**
+
+- Missing deadline
+- Immediate cancellation failure
+
+**Limitations**
+
+No SUMO or SWMM execution through these tools. Cooperative deadline only —
+no hard preemption. Session close cancels running work and discards results.
+New session starts empty with no resume. Native engine limits unchanged.
+No calibration, forecast or operating advice.
+
 ## Test Record 18 December 2026 — urban-mcp 0.9.0.dev3
 
 This record covers scratch-project session isolation for municipal energy planning workflows on an authenticated local HTTP server with `--scratch-projects` enabled, installed from the wheel on Windows Python 3.11.9.

@@ -342,6 +342,161 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
             require(res_rd.get("isError") is True,
                     "deleted artifact must be denied on subsequent read")
 
+            async def _poll(hdrs, pid, jid, timeout=10.0):
+                loop = asyncio.get_running_loop()
+                end = loop.time() + timeout
+                while loop.time() < end:
+                    r = answer(await _tool(hdrs, 110, "load_job_status",
+                                          {"project_id": pid, "job_id": jid}))
+                    if r["state"] in ("succeeded", "timed_out", "cancelled", "failed"):
+                        return r
+                    await asyncio.sleep(.01)
+                raise TimeoutError(f"job {jid} did not reach terminal in {timeout}s")
+
+            small_profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W",
+                                 interval_minutes=60,
+                                 series={"a": [1000, 2000], "b": [0, 2000]})
+
+            sub_a = answer(await _tool(alice_hdrs, 100, "submit_load_job",
+                                       {"project_id": alice_pid, "request_id": "r1",
+                                        "profile": small_profile, "site": "b",
+                                        "timeout_ms": 30000}))
+            require("job_id" in sub_a and sub_a["state"] in ("running", "succeeded"),
+                    "submit_load_job must return job_id and valid state")
+            jid_a = sub_a["job_id"]
+
+            st_a = await _poll(alice_hdrs, alice_pid, jid_a)
+            require(st_a["state"] == "succeeded", "small job alice must succeed")
+            require(st_a["completed"] == 2 and st_a["total"] == 2,
+                    "completed and total must both be 2")
+
+            res_a = answer(await _tool(alice_hdrs, 101, "load_job_result",
+                                       {"project_id": alice_pid, "job_id": jid_a}))
+            require(abs(res_a["baseline_coincident_peak_kw"] - 4.0) < 0.001,
+                    "baseline peak must be 4 kW")
+            require(abs(res_a["best_coincident_peak_kw"] - 3.0) < 0.001,
+                    "best peak must be 3 kW")
+            require(res_a["best_shift"] == 1, "best shift must be 1")
+            require(abs(res_a["best_shift_energy_kwh"] - 5.0) < 0.001,
+                    "shift energy must be 5 kWh")
+
+            idem = answer(await _tool(alice_hdrs, 102, "submit_load_job",
+                                      {"project_id": alice_pid, "request_id": "r1",
+                                       "profile": small_profile, "site": "b",
+                                       "timeout_ms": 30000}))
+            require(idem["job_id"] == jid_a, "idempotent resubmit must return same job_id")
+
+            conflict = await _tool(alice_hdrs, 103, "submit_load_job",
+                                   {"project_id": alice_pid, "request_id": "r1",
+                                    "profile": dict(small_profile, timeout_ms=1),
+                                    "site": "b", "timeout_ms": 20000})
+            require(conflict.get("isError") is True,
+                    "conflicting payload same key must be denied")
+
+            sub_b = answer(await _tool(bob_hdrs, 104, "submit_load_job",
+                                       {"project_id": bob_pid, "request_id": "r1",
+                                        "profile": small_profile, "site": "b",
+                                        "timeout_ms": 30000}))
+            jid_b = sub_b["job_id"]
+            require(jid_b != jid_a,
+                    "concurrent equal-key on distinct sessions must yield distinct ids")
+            await _poll(bob_hdrs, bob_pid, jid_b)
+
+            denied_status = await _tool(bob_hdrs, 105, "load_job_status",
+                                        {"project_id": alice_pid, "job_id": jid_a})
+            require(denied_status.get("isError") is True,
+                    "cross-user status must be denied")
+
+            denied_result = await _tool(bob_hdrs, 106, "load_job_result",
+                                        {"project_id": alice_pid, "job_id": jid_a})
+            require(denied_result.get("isError") is True,
+                    "cross-user result must be denied")
+
+            denied_cancel = await _tool(bob_hdrs, 107, "cancel_load_job",
+                                        {"project_id": alice_pid, "job_id": jid_a})
+            require(denied_cancel.get("isError") is True,
+                    "cross-user cancel must be denied")
+
+            for rpc_id, tool_name in zip(
+                range(140, 143),
+                ["load_job_status", "load_job_result", "cancel_load_job"],
+            ):
+                cross = await _tool(
+                    bob_hdrs,
+                    rpc_id,
+                    tool_name,
+                    {"project_id": bob_pid, "job_id": jid_a},
+                )
+                require(
+                    cross.get("isError") is True,
+                    "cross-user job access must be rejected",
+                )
+
+            bad_site_profile = dict(small_profile)
+            bad_site_profile["site"] = "a" * 25
+            bad_site_result = await _tool(
+                bob_hdrs,
+                143,
+                "submit_load_job",
+                {
+                    "project_id": bob_pid,
+                    "request_id": "r_badsite_01",
+                    "profile": bad_site_profile,
+                    "site": "a" * 25,
+                    "timeout_ms": 10000,
+                },
+            )
+            require(
+                bad_site_result.get("isError") is True,
+                "submit_load_job must reject site longer than 24 characters",
+            )
+
+            large_series = {c: [i * 100 + j for j in range(672)]
+                            for i, c in enumerate("abcdefgh")}
+            large_profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W",
+                                 interval_minutes=15, series=large_series)
+
+            sub_la, sub_lb = await asyncio.gather(
+                _tool(alice_hdrs, 108, "submit_load_job",
+                      {"project_id": alice_pid, "request_id": "large1",
+                       "profile": large_profile, "site": "b", "timeout_ms": 30000}),
+                _tool(bob_hdrs, 109, "submit_load_job",
+                      {"project_id": bob_pid, "request_id": "large1",
+                       "profile": large_profile, "site": "b", "timeout_ms": 30000}),
+            )
+            la = answer(sub_la)
+            lb = answer(sub_lb)
+            jid_la, jid_lb = la["job_id"], lb["job_id"]
+
+            st_la_run = answer(await _tool(alice_hdrs, 110, "load_job_status",
+                                           {"project_id": alice_pid, "job_id": jid_la}))
+            st_lb_run = answer(await _tool(bob_hdrs, 111, "load_job_status",
+                                           {"project_id": bob_pid, "job_id": jid_lb}))
+            require(st_la_run["state"] == "running" and st_lb_run["state"] == "running",
+                    "both large jobs must be running initially")
+            require(st_la_run["total"] == 672 and st_lb_run["total"] == 672,
+                    "total must equal number of offsets")
+
+            can_la, can_lb = await asyncio.gather(
+                _tool(alice_hdrs, 112, "cancel_load_job",
+                      {"project_id": alice_pid, "job_id": jid_la}),
+                _tool(bob_hdrs, 113, "cancel_load_job",
+                      {"project_id": bob_pid, "job_id": jid_lb}),
+            )
+            require(answer(can_la)["state"] == "cancelled",
+                    "alice large job must be cancelled")
+            require(answer(can_lb)["state"] == "cancelled",
+                    "bob large job must be cancelled")
+
+            sub_to = answer(await _tool(alice_hdrs, 114, "submit_load_job",
+                                        {"project_id": alice_pid, "request_id": "timeout1",
+                                         "profile": large_profile, "site": "b",
+                                         "timeout_ms": 1}))
+            jid_to = sub_to["job_id"]
+            st_to = await _poll(alice_hdrs, alice_pid, jid_to)
+            require(st_to["state"] == "timed_out",
+                    "1 ms budget on large profile must time out")
+
             st_a_close, _, _ = await _delete(alice_hdrs)
             require(st_a_close == 204, "Alice DELETE must be 204")
 
@@ -358,6 +513,40 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
             editor_hdrs = dict(headers)
             await start("reader")
             reader_hdrs = dict(headers)
+
+            denied_submit_calc = await _post(calc_hdrs,
+                {"jsonrpc": "2.0", "id": 200, "method": "tools/call",
+                 "params": {"name": "submit_load_job",
+                            "arguments": {"project_id": alice_pid, "request_id": "x",
+                                          "profile": small_profile, "site": "b",
+                                          "timeout_ms": 1000}}})
+            require(denied_submit_calc[0] == 403,
+                    "submit without WRITE (calc_hdrs) must return HTTP 403")
+
+            denied_submit_editor = await _post(editor_hdrs,
+                {"jsonrpc": "2.0", "id": 201, "method": "tools/call",
+                 "params": {"name": "submit_load_job",
+                            "arguments": {"project_id": alice_pid, "request_id": "x",
+                                          "profile": small_profile, "site": "b",
+                                          "timeout_ms": 1000}}})
+            require(denied_submit_editor[0] == 403,
+                    "submit without RUN (editor_hdrs) must return HTTP 403")
+
+            denied_status_calc = await _post(calc_hdrs,
+                {"jsonrpc": "2.0", "id": 202, "method": "tools/call",
+                 "params": {"name": "load_job_status",
+                            "arguments": {"project_id": alice_pid,
+                                          "job_id": jid_a}}})
+            require(denied_status_calc[0] == 403,
+                    "status without READ (calc_hdrs) must return HTTP 403")
+
+            denied_cancel_reader = await _post(reader_hdrs,
+                {"jsonrpc": "2.0", "id": 203, "method": "tools/call",
+                 "params": {"name": "cancel_load_job",
+                            "arguments": {"project_id": alice_pid,
+                                          "job_id": jid_a}}})
+            require(denied_cancel_reader[0] == 403,
+                    "cancel without WRITE or RUN (reader_hdrs) must return HTTP 403")
 
             async def _scope_denied_run(hdrs, label):
                 st, _, raw = await _post(hdrs,

@@ -10,6 +10,7 @@ import tempfile
 
 from . import __version__, profiles, settings, walking, unified_mcp as gateway
 from .projects import Projects
+from . import load_jobs
 
 EXAMPLE = Path(__file__).with_name("example.json")
 EXAMPLE_SHA = "64773039ea6f2387a664b14af2d94230b1e41f9c736bbbeef6294422ee7b3ef7"
@@ -85,6 +86,26 @@ class ScratchProjects(Projects):
 
     # ---- catalog --------------------------------------------------------
 
+    _OWNER = "__scratch_internal__"
+
+    def __init__(self, root):
+        super().__init__(root)
+        self.jobs = load_jobs.LoadJobManager(calculate)
+
+    async def request(self, name, args):
+        if name in ("submit_load_job", "load_job_status", "cancel_load_job", "load_job_result"):
+            async with self.lock:
+                self.selected_directory(args.get("project_id"))
+                dispatch = {
+                    "submit_load_job": self.jobs.submit,
+                    "load_job_status": self.jobs.status,
+                    "cancel_load_job": self.jobs.cancel,
+                    "load_job_result": self.jobs.result,
+                }
+                result = await dispatch[name](self._OWNER, args)
+            return self.answer(result)
+        return await super().request(name, args)
+
     def catalog(self):
         from .projects import TOOLS as BASE_TOOLS
         allowed = {"list_projects", "select_project", "create_project",
@@ -93,6 +114,7 @@ class ScratchProjects(Projects):
         new = [t for t in _SCRATCH_TOOLS if t["name"] in allowed]
         seen = {t["name"] for t in base}
         tools = base + [t for t in new if t["name"] not in seen]
+        tools += load_jobs.tools(TOOL["inputSchema"]["properties"]["profile"])
         return dict(
             tools=tools,
             resources=[],
@@ -276,6 +298,7 @@ class ScratchStarter(Starter):
 
     async def close(self):
         try:
+            await self.projects.jobs.close()
             await super().close()
         finally:
             self.temp.cleanup()
