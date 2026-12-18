@@ -113,11 +113,11 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
         port = int(url[len(prefix):-4])
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
 
-        def exchange(method, message=None, _hdrs=None):
+        def exchange(method, message=None, _hdrs=None, path="/mcp"):
             with closing(HTTPConnection("127.0.0.1", port, timeout=10)) as channel:
                 body = json.dumps(message).encode() if message is not None else None
                 _h = headers if _hdrs is None else _hdrs
-                channel.request(method, "/mcp", body, _h)
+                channel.request(method, path, body, _h)
                 response = channel.getresponse()
                 data = response.read()
                 require(all(t.encode() not in data and t not in str(response.getheaders()) for t in tokens.values()),
@@ -134,6 +134,20 @@ async def check_http(python, entry, env, version, work, *, scratch=False):
         async def start(subject):
             headers.pop("Mcp-Session-Id", None)
             headers["Authorization"] = "Bearer " + tokens[subject]
+            probes = [
+                ("/healthz", {"alive": True}),
+                ("/readyz", {"ready": True, "starter": "available", "qualified": False}),
+            ]
+            for path, expected in probes:
+                status, sid, raw = await asyncio.to_thread(
+                    exchange, "GET", None, dict(headers), path)
+                require(status == 200,
+                        "probe endpoint returned non-200")
+                require(sid is None,
+                        "probe must not set session header")
+                require(json.loads(raw) == expected,
+                        "probe response body mismatch")
+
             status, sid, raw = await asyncio.to_thread(exchange, "POST", hello)
             require(status == 200 and sid and response_result(json.loads(raw), 0)["serverInfo"]["version"] == version,
                     "HTTP initialization failed")
@@ -1261,6 +1275,69 @@ def check(wheel, root, geo_wheels=None):
     require(Path(project_entry["command"]) == command
             and project_entry["args"] == ["--projects-root", str(storage), "serve"], "Unexpected project command")
     asyncio.run(check_projects(project_entry, env, version, work))
+    import shutil
+    backup = root / "backup-storage"
+    restored_dir = root / "restore-storage"
+    shutil.copytree(storage, backup, symlinks=False)
+    shutil.copytree(backup, restored_dir, symlinks=False)
+
+    def sha256_tree(base):
+        import hashlib
+        result = {}
+        for f in sorted(base.rglob("*")):
+            if f.is_file():
+                h = hashlib.sha256(f.read_bytes()).hexdigest()
+                result[f.relative_to(base).as_posix()] = h
+        return result
+
+    orig_hashes = sha256_tree(storage)
+    rest_hashes = sha256_tree(restored_dir)
+    require(orig_hashes == rest_hashes, "backup/restore digest mismatch")
+
+    orig_dirs = sorted(p.relative_to(storage).as_posix()
+                       for p in storage.rglob("*") if p.is_dir())
+    rest_dirs = sorted(p.relative_to(restored_dir).as_posix()
+                       for p in restored_dir.rglob("*") if p.is_dir())
+    require(orig_dirs == rest_dirs, "backup/restore directory list mismatch")
+
+    setup_out = run(command, "--projects-root", str(restored_dir),
+                    "setup", "--client", "json")
+    mcp_config = json.loads(setup_out)["mcpServers"]["urban_mcp"]
+    require(isinstance(mcp_config, dict), "setup json must contain urban_mcp key")
+
+    require(Path(mcp_config["command"]) == command, "Wrong executable")
+    require(mcp_config["args"] == ["--projects-root", str(restored_dir), "serve"], "Wrong restore path")
+
+    async def verify_restored():
+        async with client_session(project_entry, env, version, work) as (rpc, _):
+            original = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        async with client_session(mcp_config, env, version, work) as (rpc, _):
+            listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+            require(listing["selected_project_id"] is None, "selected_project_id not None on open")
+            require(original["selected_project_id"] is None, "original selected_project_id not None")
+            require(listing["projects"] == original["projects"], "Project lists differ")
+            require(len(listing["projects"]) == 2, "Expected exactly two projects")
+            ids = [p["project_id"] for p in listing["projects"]]
+            require(len(set(ids)) == 2, "project_id values not distinct")
+            pid = listing["projects"][0]["project_id"]
+            chosen = answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+            require(chosen["selected_project_id"] == pid, "Selection failed")
+            relisted = answer(await rpc("tools/call", name="list_projects", arguments={}))
+            require(relisted["selected_project_id"] == pid, "selected_project_id not retained after selection")
+
+    asyncio.run(verify_restored())
+    require(sha256_tree(storage) == orig_hashes, "Original changed")
+    print("Passed restored project reopen, metadata and selection.")
+
+    absent = subprocess.run(
+        [command, "--runtime", str(root / "absent-runtime"), "doctor", "--json"],
+        env=env, cwd=work, capture_output=True, timeout=30)
+    require(absent.returncode == 2, "missing runtime must exit 2")
+    combined = absent.stdout + absent.stderr
+    for sensitive in [str(root), str(storage), str(restored_dir)]:
+        require(sensitive.encode() not in combined,
+                "missing runtime output must not reflect sensitive paths")
+
     if geo_wheels is not None:
         require(geo_wheels.is_dir(), "Expected a local directory of geo dependency wheels")
         pip("install", "--no-index", "--only-binary=:all:", "--find-links", geo_wheels, f"{wheel}[geo]")

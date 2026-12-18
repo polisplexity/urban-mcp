@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.9.0.dev4-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.9.0.dev5-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.9.0.dev4-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.9.0.dev5-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.9.0.dev4-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.9.0.dev5-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -41,7 +41,7 @@ The HTTP development endpoint now requires a local test issuer. It uses [Bearer 
 From the repository root, [build the wheel](#build-and-transfer) and run the following command. It launches the installed CLI, provisions separate test identities in memory, exercises permitted and denied operations, closes the sessions and stops the test servers.
 
 ```sh
-python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.9.0.dev4-py3-none-any.whl
+python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.9.0.dev5-py3-none-any.whl
 ```
 
 For your own integration, the local parent process acts as the trusted operator. Create a fresh issuer per launch. For example, the following code prepares the calculation client's header and a separate server snapshot in memory using the installed wheel.
@@ -133,6 +133,37 @@ The default policy rejects any request carrying an `Origin` header. For a local 
 
 The [wheel check](#repeat-the-wheel-check) compares complete HTTP and stdio results on the installed starter. The [socket tests](../tests/test_streamable_http.py) exercise separate sessions, cancellation and shutdown with an instrumented router.
 
+### Check the listener and recover local projects
+
+Urban MCP exposes two read-only probe endpoints on the same local loopback authority as `/mcp`. Set the same `Host` header required by `/mcp` and the same `Authorization` header. The `discovery` scope is required. Send no body, query string or session header.
+
+`GET /healthz` returns `200` with `{"alive": true}` whenever the listener process is running.
+
+`GET /readyz` runs a synthetic built-in starter calculation only and returns `200` with `{"ready": true, "starter": "available", "qualified": false}` when the built-in starter has passed its internal calculation, or `503` with `{"ready": false, "starter": "unavailable", "qualified": false}` otherwise. The field `qualified` is always `false`. Both responses carry `Cache-Control: no-store`. No optional runtime checks are performed.
+
+Each listener instance emits at most 16 event lines to stderr. Each line has the form `event=CATEGORY` followed by a newline.
+
+- `event=authentication-failure` — HTTP 401
+- `event=access-denied` — HTTP 403
+- `event=starter-unavailable` — HTTP 503 with unavailable starter
+- `event=server-error` — other 5xx
+- `event=mcp-error` — HTTP 200 with JSON-RPC top-level `error` or nested `result.isError` true
+
+No user data, field values, or status numbers appear in events. No events are written for ordinary successes.
+
+Run `urban-mcp --runtime ABSOLUTE_PATH doctor --json` to inspect a runtime location. A missing path causes exit code 2 before any JSON is written.
+
+HTTP scratch projects are ephemeral and are not backed up here. The following steps apply only to the persistent local stdio projects tree.
+
+**Backup** Stop all writers before proceeding.
+Keep the trusted current wheel, its hash, any prior compatible wheel and its hash, and the current settings file in a known location.
+Copy the entire private project root to an offline location using a trusted copy tool that rejects symbolic links and compares relative paths and digests after copying.
+Record the SHA-256 digest of every file by relative path. Record the directory listing.
+
+**Restore** Restore by copying the preserved tree into a separate new private directory. Do not overwrite any existing path in the destination. Compare the SHA-256 digests of every file in the restored copy against the recorded digests. Compare the directory listing of the restored copy against the recorded listing. Both comparisons must match before proceeding. Run `urban-mcp --projects-root ABSOLUTE_PATH setup --client json` to print connection settings only. Load the printed settings in your client, connect and confirm `list_projects`, `select_project` and `list_projects` again.
+
+**Rollback** Install the verified previous wheel, make a fresh copy of the matching backup, verify SHA-256 again and reconnect.
+
 ## Generate client settings
 
 Run one of these commands in the environment where you installed the wheel. Choose Codex TOML or a JSON client that accepts the `mcpServers` layout.
@@ -189,8 +220,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.9.0.dev4-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.9.0.dev4-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.9.0.dev5-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.9.0.dev5-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -493,7 +524,7 @@ Use `resources/read` with `urban://projects/gis-export/en` or `urban://projects/
 From the repository root, use the matching local binary dependencies prepared above.
 
 ```sh
-python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.9.0.dev4-py3-none-any.whl --geo-wheels geo-wheels
+python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.9.0.dev5-py3-none-any.whl --geo-wheels geo-wheels
 ```
 
 The [wheel check](../tools/check_launcher.py) uses a disposable project, six point rows and two EPSG:4326 polygons. One row has another category. Two rows with a repeated ID are excluded. The check compares both resources, verified calls, reopened GeoJSON, both CSVs and both manifests.
@@ -850,4 +881,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.9.0.dev4-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.9.0.dev5-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
