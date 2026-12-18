@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Two independent stdio clients · 18 December 2026
+
+A municipal integrator can [repeat the connection check](docs/unified-mcp.md#check-two-independent-stdio-clients) with generated TOML and JSON settings before connecting an AI host. On Windows, Python 3.11.9 and Node v24.13.0 independently exercised launcher 0.8.0.dev2 (wheel SHA-256 `d9d033898071f7701e95553c26ba50682724a6223ebe961e2c10697754a25c21`) over MCP 2025-11-25 and 2025-06-18 respectively.
+
+The [synthetic receipt](docs/stdio-compatibility.json) covers 39 request/reply pairs per client across three sessions. All 32 stable payloads matched in full. Negotiation and project-specific replies were checked separately. The starter exposed eight tools across two catalog pages. Both clients recovered from an unsupported subscription and an invalid profile, calculated 3 kW peak and 5 kWh, then reconnected, reselected the persisted project and obtained 8 kW and 6.5 kWh from the built-in sample.
+
+The isolated municipal and vegetation GDAL profile exposed 49 tools across nine catalog pages, three resources, 34 templates and eight prompts. An initial resource request with literal path separators failed. Encoding the file parameter fixed the request. A helper argument also collided with the project name parameter and was renamed. Both clients then confirmed distinct feature counts of one and two via tools and matching resource reads and retrieved both CRS prompts. All six saved transcript hashes matched the receipt.
+
+Repository validation, 448 Python tests, five Node tests and the live 15-slab BIM check passed. The starter-only compatibility command also passed separately. This is protocol evidence from two test implementations. It covers selected operations with synthetic data, orderly restart and local GDAL images. It establishes neither complete engine coverage nor acceptance by external AI hosts, agents or an independent municipality.
+
 ## Client recovery and session isolation · 18 December 2026
 
 The gateway and one-shot launcher now provide [bounded recovery guidance](docs/unified-mcp.md#recover-from-a-failed-call). For a municipality, this lets a client distinguish missing inputs from unsupported coverage, check permissions and avoid duplicating a run after a connection failure. Successful tool results retain their original diagnostics. Unrecognized failure text and backend stderr are withheld. Older engines can still yield a generic category.

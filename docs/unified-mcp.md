@@ -155,6 +155,29 @@ startup_timeout_sec = 60
 tool_timeout_sec = 600
 ```
 
+## Check two independent stdio clients
+
+From the repository root, use Python 3.11 or later with venv, Node.js 20 or later on PATH and a fresh output directory. The shell examples assume a single launcher wheel in the build directory.
+
+```sh
+python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
+python -I -B tools/check_mcp_clients.py .urban-mcp/dist/urban_mcp-*.whl .urban-mcp/compat-starter
+```
+
+The [Python client](../tools/check_mcp_clients.py) reads the generated Codex TOML entry and sends numeric request IDs with MCP 2025-11-25. The [Node client](../tools/compatibility_client.mjs) reads the generic JSON entry and sends string IDs with MCP 2025-06-18. Each launches the offline installation in its own working directory. Neither edits an AI host profile. Both offer empty client capabilities, verify the server's tools, resources and prompts, and check that a rejected subscription (JSON-RPC `-32601`) leaves the connection responsive. The harness allows 60 seconds for initialization, 120 per subsequent reply and 30 for shutdown.
+
+CI runs the starter check. Both clients page through `urban_catalog`, correct an invalid load profile, create and select a synthetic project, then close stdin. After reconnecting they check that the project persists without an active selection, select it again and repeat a load calculation. The starter has no resources or prompts to retrieve.
+
+To exercise real resources and prompts, use a local Docker context with Compose, access to the temporary mounts and both `urban-mcp-inventory:dev` and `urban-mcp-vegetation:dev` already built. This command includes the starter check.
+
+```sh
+python -I -B tools/check_mcp_clients.py .urban-mcp/dist/urban_mcp-*.whl .urban-mcp/compat-gdal --gdal
+```
+
+Each client gets a disposable runtime with networking disabled for the two engines. The same file name refers to one synthetic point in the municipal workspace and two in vegetation. Both clients match `vector_info` and `vegetation_vector_info` to resource reads under their respective schemes. Encode the entire file parameter, including slashes, as in `metadata://%2Fdata%2Fsample.geojson/vector`. Both retrieve the original and aliased CRS prompts with an explicit destination CRS. The check compares the returned messages without acting on them.
+
+Keep the complete JSONL transcripts private. Each run writes a `receipt.json` with their hashes. The [recorded example](stdio-compatibility.json) includes full error, correction and resource exchanges. The suite compares complete stable replies across clients, verifies negotiation separately and checks generated project metadata within each session. Transcript hashes can vary with project IDs and creation times. Both clients follow MCP list cursors if present. In this run only the catalog needed multiple pages. The tests cover orderly disconnection over stdio. They do not measure host latency, forced crashes, HTTP transport or AI agent behavior.
+
 ## Repeat the integration checks
 
 With just the BIM image built, run `python -B -X utf8 tools/check_unified_profile.py`. This creates a temporary checkout containing the gateway and BIM Compose file, verifies strict startup without a full catalog, checks failed discovery against a missing Docker context, and calls the IFC inventory over stdio after recovery. The full suite below uses all 22 modules.

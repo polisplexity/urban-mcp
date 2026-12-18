@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "wheel_sha256": "d9d033898071f7701e95553c26ba50682724a6223ebe961e2c10697754a25c21",
+  "python": "3.11.9",
+  "node": "v24.13.0",
+  "deadlines_seconds": {
+    "initialize": 60,
+    "request": 120,
+    "shutdown": 30
+  },
+  "sessions": {
+    "starter": {
+      "protocols": {
+        "python": "2025-11-25",
+        "node": "2025-06-18"
+      },
+      "server": {
+        "name": "urban-mcp",
+        "version": "0.8.0.dev2"
+      },
+      "capabilities": {
+        "tools": {},
+        "resources": {},
+        "prompts": {}
+      },
+      "exchanges_per_peer": 13,
+      "discovery": {
+        "tools": 8,
+        "resources": 0,
+        "resourceTemplates": 0,
+        "prompts": 0
+      },
+      "catalog_pages": 2,
+      "compared_result_types": [
+        "content + structuredContent",
+        "error.data",
+        "isError + _meta"
+      ],
+      "identical_payloads": 10,
+      "combined_sha256": "7f51b9eceee86efce111a006e2a19f81bef560b40b8834530e001671478e1cb7"
+    },
+    "restart": {
+      "protocols": {
+        "python": "2025-11-25",
+        "node": "2025-06-18"
+      },
+      "server": {
+        "name": "urban-mcp",
+        "version": "0.8.0.dev2"
+      },
+      "capabilities": {
+        "tools": {},
+        "resources": {},
+        "prompts": {}
+      },
+      "exchanges_per_peer": 4,
+      "discovery": {},
+      "catalog_pages": 0,
+      "compared_result_types": [
+        "content + structuredContent"
+      ],
+      "identical_payloads": 1,
+      "combined_sha256": "86c0c156646d0f3becb3c196fde4c5b5bebd7da7366b566274a36608545bd6e9"
+    },
+    "gdal": {
+      "protocols": {
+        "python": "2025-11-25",
+        "node": "2025-06-18"
+      },
+      "server": {
+        "name": "urban-mcp",
+        "version": "0.8.0.dev2"
+      },
+      "capabilities": {
+        "tools": {},
+        "resources": {},
+        "prompts": {}
+      },
+      "exchanges_per_peer": 22,
+      "discovery": {
+        "tools": 49,
+        "resources": 3,
+        "resourceTemplates": 34,
+        "prompts": 8
+      },
+      "catalog_pages": 9,
+      "compared_result_types": [
+        "content + structuredContent",
+        "contents",
+        "error.data",
+        "messages"
+      ],
+      "identical_payloads": 21,
+      "combined_sha256": "f520efc52f91e7553bbb10779382ae36789602bea691a45b4c40ef25a2fded43"
+    }
+  },
+  "recovery": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "tools/call",
+        "params": {
+          "name": "starter_load_summary",
+          "arguments": {
+            "profile": {}
+          }
+        },
+        "id": 11
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "result": {
+          "isError": true,
+          "content": [
+            {
+              "type": "text",
+              "text": "[invalid_input] Provide one profile with start_utc, interval_minutes, unit and series. Check the method, tool name, required fields and units against tools/list."
+            }
+          ],
+          "_meta": {
+            "org.polisplexity/error": {
+              "code": "invalid_input",
+              "message": "Invalid request or arguments.",
+              "next_action": "Check the method, tool name, required fields and units against tools/list.",
+              "automatic_retry": false,
+              "diagnostic": "Provide one profile with start_utc, interval_minutes, unit and series."
+            }
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "tools/call",
+        "params": {
+          "name": "starter_load_summary",
+          "arguments": {
+            "profile": {
+              "start_utc": "2026-01-01T00:00:00Z",
+              "unit": "W",
+              "interval_minutes": 60,
+              "series": {
+                "a": [
+                  1000,
+                  2000
+                ],
+                "b": [
+                  2000,
+                  0
+                ]
+              }
+            }
+          }
+        },
+        "id": 12
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "result": {
+          "structuredContent": {
+            "start_utc": "2026-01-01T00:00:00Z",
+            "end_exclusive_utc": "2026-01-01T02:00:00Z",
+            "interval_minutes": 60,
+            "intervals": 2,
+            "included_intervals": 2,
+            "flagged_intervals": 0,
+            "include_flagged": false,
+            "energy_kwh": 5.0,
+            "coincident_peak_kw": 3.0,
+            "peak_utc": "2026-01-01T00:00:00Z",
+            "contributions_kw": {
+              "a": 1.0,
+              "b": 2.0
+            },
+            "sum_individual_peaks_kw": 4.0,
+            "peak_gap_kw": 1.0,
+            "coincidence_factor": 0.75,
+            "load_factor": 0.833333,
+            "sites": {
+              "a": {
+                "peak_kw": 2.0,
+                "peak_utc": "2026-01-01T01:00:00Z",
+                "energy_kwh": 3.0,
+                "flagged_intervals": 0
+              },
+              "b": {
+                "peak_kw": 2.0,
+                "peak_utc": "2026-01-01T00:00:00Z",
+                "energy_kwh": 2.0,
+                "flagged_intervals": 0
+              }
+            },
+            "limits": "Active grid import only. No feeder topology, reactive power, losses, equipment limits, safety assessment, tariff or forecast.",
+            "source": "Caller-supplied mean active power. No quality flags supplied.",
+            "input_unit": "W",
+            "synthetic_example": false
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"start_utc\": \"2026-01-01T00:00:00Z\", \"end_exclusive_utc\": \"2026-01-01T02:00:00Z\", \"interval_minutes\": 60, \"intervals\": 2, \"included_intervals\": 2, \"flagged_intervals\": 0, \"include_flagged\": false, \"energy_kwh\": 5.0, \"coincident_peak_kw\": 3.0, \"peak_utc\": \"2026-01-01T00:00:00Z\", \"contributions_kw\": {\"a\": 1.0, \"b\": 2.0}, \"sum_individual_peaks_kw\": 4.0, \"peak_gap_kw\": 1.0, \"coincidence_factor\": 0.75, \"load_factor\": 0.833333, \"sites\": {\"a\": {\"peak_kw\": 2.0, \"peak_utc\": \"2026-01-01T01:00:00Z\", \"energy_kwh\": 3.0, \"flagged_intervals\": 0}, \"b\": {\"peak_kw\": 2.0, \"peak_utc\": \"2026-01-01T00:00:00Z\", \"energy_kwh\": 2.0, \"flagged_intervals\": 0}}, \"limits\": \"Active grid import only. No feeder topology, reactive power, losses, equipment limits, safety assessment, tariff or forecast.\", \"source\": \"Caller-supplied mean active power. No quality flags supplied.\", \"input_unit\": \"W\", \"synthetic_example\": false}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "routes": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "resources/read",
+        "params": {
+          "uri": "metadata://%2Fdata%2Fsample.geojson/vector"
+        },
+        "id": 19
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 19,
+        "result": {
+          "contents": [
+            {
+              "uri": "metadata://%2Fdata%2Fsample.geojson/vector",
+              "mimeType": "text/plain",
+              "text": "{\"path\":\"/data/sample.geojson\",\"driver\":\"GeoJSON\",\"crs\":\"EPSG:4326\",\"layer_count\":1,\"geometry_types\":[\"Point\"],\"feature_count\":1,\"fields\":[[\"code\",\"object\"]],\"bounds\":[0.0,0.0,0.0,0.0]}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "resources/read",
+        "params": {
+          "uri": "vegetation-metadata://%2Fdata%2Fsample.geojson/vector"
+        },
+        "id": 22
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 22,
+        "result": {
+          "contents": [
+            {
+              "uri": "vegetation-metadata://%2Fdata%2Fsample.geojson/vector",
+              "mimeType": "text/plain",
+              "text": "{\"path\":\"/data/sample.geojson\",\"driver\":\"GeoJSON\",\"crs\":\"EPSG:4326\",\"layer_count\":1,\"geometry_types\":[\"Point\"],\"feature_count\":2,\"fields\":[[\"code\",\"object\"]],\"bounds\":[0.0,0.0,0.001,0.0]}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "scope": "Independent protocol clients using synthetic inputs. No AI host or agent assessment.",
+  "traces": {
+    "node-gdal-1.jsonl": "e8f896b10ae4438d58bf8a5424affe1daa567446b834d815b336eac9e0d18e91",
+    "node-starter-1.jsonl": "eebfbc3220d492cdae2f0a85254d3d27c9982e4b48e4c880288a05c663269c1a",
+    "node-starter-2.jsonl": "7e9978ab2f515fb5df7f7badd98dac826f7e735a87a978dcce1be13f69dbe08d",
+    "python-gdal-1.jsonl": "b0911ab26ff1847b24f14b52ba4428e5ce6f3ebe086e0cb9aa0329261bdfef1f",
+    "python-starter-1.jsonl": "d58913eb9853f773a032bf8bfbac7b99b362198a9b39cab5b1b87203cb58c2db",
+    "python-starter-2.jsonl": "c8deda4a784c9daf165d6f58d545e6bd53866753ce89df10778e9574806c8876"
+  }
+}
