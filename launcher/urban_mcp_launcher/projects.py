@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, datasets, discovery, downloads, project_sumo, readiness, study_area, walking
+from . import __version__, datasets, discovery, downloads, project_sumo, project_swmm, readiness, study_area, walking
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -47,6 +47,7 @@ class Projects:
         self.selected = None
         self.walking = None
         self.sumo = None
+        self.swmm = None
         self.lock = asyncio.Lock()
 
     def catalog(self):
@@ -55,6 +56,10 @@ class Projects:
             tools.append(study_area.TOOL)
         tools.extend(readiness.available_tools())
         guide = GUIDE
+        if self.swmm is not None:
+            tools.append(project_swmm.TOOL)
+            guide += (" Check swmm_scenario before project_swmm_scenario. Inspect rainfall and continuity. "
+                      "Keep historical drainage cases separate. No flood forecasts.")
         if self.sumo is not None:
             tools.append(project_sumo.TOOL)
             guide += (" Check sumo_scenario before project_sumo_scenario. Computational replay only. "
@@ -115,27 +120,27 @@ class Projects:
         if self.walking is not None:
             await self.walking.close()
 
-    async def sumo_request(self, name, args):
+    async def model_request(self, name, args, key, model, gateway):
         path = self.selected_directory(args.get("project_id"))
         if name == "check_analysis_readiness":
-            value = readiness.report(path, args, sumo_enabled=self.sumo is not None)
-            entry = value["operations"][project_sumo.OPERATION]
+            value = readiness.report(path, args, sumo_enabled=self.sumo is not None, swmm_enabled=self.swmm is not None)
+            entry = value["operations"][model.OPERATION]
             if not entry["blockers"]:
                 try:
-                    report = await asyncio.to_thread(project_sumo.replay, path, self.sumo)
+                    report = await asyncio.to_thread(model.replay, path, gateway)
                 except datasets.DatasetError as exc:
                     entry.update(status="blocked", blockers=[readiness.blocker(
-                        "native_preflight", "SUMO package or runtime.", str(exc))])
+                        "native_preflight", f"{key.upper()} package or runtime.", str(exc))])
                 else:
                     request = dict(project_id=path.name, package_sha256=report["package_sha256"])
                     entry.update(status="ready", ready=True, preflight=report,
-                                 next_call=dict(name=project_sumo.NAME, arguments=request))
+                                 next_call=dict(name=model.NAME, arguments=request))
             return self.answer(value)
         rules = readiness.restrictions(path)
-        if self.sumo is None or any(readiness.denied(rules, "sumo", action)
-                                    for action in (project_sumo.OPERATION, "export_results")):
-            raise datasets.DatasetError("Check SUMO analysis and output permissions. " + project_sumo.RUNTIME)
-        return self.answer(await asyncio.to_thread(project_sumo.replay, path, self.sumo, args))
+        if gateway is None or any(readiness.denied(rules, key, action)
+                                  for action in (model.OPERATION, "export_results")):
+            raise datasets.DatasetError(f"Check {key.upper()} analysis and output permissions. " + model.RUNTIME)
+        return self.answer(await asyncio.to_thread(model.replay, path, gateway, args))
 
     async def request(self, name, args):
         # Serialize selection and package lifecycle across concurrent stdio requests.
@@ -144,15 +149,16 @@ class Projects:
                 await self.close()
             check = name == "check_analysis_readiness" and args.get("operation") == "walking"
             try:
-                check_sumo = name == "check_analysis_readiness" and args.get("operation") == project_sumo.OPERATION
-                if name == project_sumo.NAME or check_sumo:
-                    return await self.sumo_request(name, args)
+                for key, model, gateway in (("sumo", project_sumo, self.sumo), ("swmm", project_swmm, self.swmm)):
+                    preflight = name == "check_analysis_readiness" and args.get("operation") == model.OPERATION
+                    if name == model.NAME or preflight:
+                        return await self.model_request(name, args, key, model, gateway)
                 if name not in walking.SCHEMAS and not check:
                     return self.call(name, args)
                 path = self.selected_directory(args.get("project_id"))
                 if check:
                     value = readiness.report(path, args, walking_enabled=self.walking is not None,
-                                         sumo_enabled=self.sumo is not None)
+                                         sumo_enabled=self.sumo is not None, swmm_enabled=self.swmm is not None)
                     entry = value["operations"]["walking"]
                     if entry["blockers"]:
                         return self.answer(value)
@@ -202,7 +208,7 @@ class Projects:
             elif name == "check_analysis_readiness":
                 path = self.selected_directory(args.get("project_id"))
                 value = readiness.report(path, args, walking_enabled=self.walking is not None,
-                                         sumo_enabled=self.sumo is not None)
+                                         sumo_enabled=self.sumo is not None, swmm_enabled=self.swmm is not None)
             elif name in readiness.OPERATIONS:
                 path = self.selected_directory(args.get("project_id"))
                 value = readiness.execute(path, name, args)

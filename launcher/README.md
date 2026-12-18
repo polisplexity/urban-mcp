@@ -1,6 +1,6 @@
 # Install the Urban MCP launcher
 
-Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev6-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
+Use Python 3.11 or newer with pip and venv. The development wheel `urban_mcp-0.7.0.dev7-py3-none-any.whl` runs a small electricity demand analysis over stdio. The starter runs offline with the Python standard library. It needs no account, model provider, Docker installation, Toolkit or source checkout. The optional [provisioned runtime](#use-an-existing-runtime) adds access to installed case modules.
 
 ## Build and transfer
 
@@ -8,7 +8,7 @@ From a clean source checkout, build once on a machine that can install the build
 
 ```sh
 python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
-python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev6-py3-none-any.whl
+python -m pip hash .urban-mcp/dist/urban_mcp-0.7.0.dev7-py3-none-any.whl
 ```
 
 Keep the SHA-256 locally. Transfer only the wheel to a separate working directory, verify its hash against the trusted build record and run the installation commands from that directory. To repeat the build offline, cache Hatchling 1.27.0 and its dependencies for the build interpreter first, then pass `--no-index --find-links PATH_TO_CACHE` to the wheel command.
@@ -24,7 +24,7 @@ python -m venv .venv
 Activate with `. .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell. Alternatively, call the executables directly from that environment's `bin` or `Scripts` directory.
 
 ```sh
-python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev6-py3-none-any.whl
+python -m pip install --no-index --no-deps ./urban_mcp-0.7.0.dev7-py3-none-any.whl
 urban-mcp version
 urban-mcp doctor --json
 urban-mcp serve
@@ -88,8 +88,8 @@ Check [analysis readiness](#check-analysis-readiness) to identify missing inputs
 Install the optional geometry libraries in the launcher's environment. For offline use, prepare the binary wheels on a connected machine with the same platform, architecture and Python version. From the folder containing the development wheel, run the first command there. Transfer the resulting folder with the launcher wheel and run the second command in the target environment.
 
 ```sh
-python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev6-py3-none-any.whl[geo]"
-python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev6-py3-none-any.whl[geo]"
+python -m pip download --only-binary=:all: --dest geo-wheels "./urban_mcp-0.7.0.dev7-py3-none-any.whl[geo]"
+python -m pip install --no-index --only-binary=:all: --find-links geo-wheels "./urban_mcp-0.7.0.dev7-py3-none-any.whl[geo]"
 ```
 
 Reconnect with `--projects-root`. The server advertises `set_study_area` when it can load Shapely and pyproj. Select the project first. In the **same MCP session**, pass its returned ID as `project_id` and the following synthetic object as `boundary`. The example uses invented coordinates and names.
@@ -350,7 +350,7 @@ Read `operations.transform_coordinates`. With the matching boundary, layer and g
 
 The local checks for `validate_dataset`, `transform_coordinates`, `crop_raster`, [`land_cover`](#measure-classified-land-cover), `service_inventory`, `nearest_service`, `export_results` and `read_result_page` use the same source checks and native operations as their corresponding tools. Supply their normal arguments except for the outer project ID. A projected layer or crop can be computed in memory during the check. A raster window check establishes no municipal coverage.
 
-For [project walking](#run-a-project-walking-study), request the dedicated preflight. For [project SUMO](#run-a-project-sumo-comparison), enable the local solver and request `sumo_scenario`. The project integration for `swmm_scenario` remains blocked. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
+For [project walking](#run-a-project-walking-study), request the dedicated preflight. For [project SUMO](#run-a-project-sumo-comparison), enable the local solver and request `sumo_scenario`. For [project SWMM](#run-a-project-swmm-comparison), enable the drainage solver and request `swmm_scenario`. The server never substitutes a historical city or runs a reference model. For SUMO and SWMM, `interpretation_blockers` separately describes missing calibration evidence for predictive use. The report does not inspect historical workspaces.
 
 ### Operator restrictions
 
@@ -546,6 +546,60 @@ The fixed start is zero with a one-second step. Choose a positive integer seed u
 
 No local count series or calibration evidence is admitted by this profile. Timing differences describe the supplied model only. No results transfer from Bologna or Ingolstadt to another municipality. The [historical SUMO review](https://github.com/polisplexity/urban-mcp/issues/44) remains separate.
 
+## Run a project SWMM comparison
+
+An operator can let a client compare a small drainage model with the same model after narrowing one circular conduit. Use an existing private project root, the [geo extra](#set-a-study-area) and a trusted local Docker context for Linux containers. Provision `urban-mcp-swmm:dev` with `docker compose --profile swmm build swmm` from this repository. The installed launcher needs no historical data, catalog or cloud connection for this operation.
+
+Generate settings with `urban-mcp --projects-root /srv/urban/projects --project-swmm setup --client json` or use `--client codex`. Add `--project-swmm` before `serve` if launching directly. Select a project and set its study area. Retain its project ID and the study's `record_sha256`. Check that the hydraulic network and rainfall apply to the study. The hash only binds one revision.
+
+### Supply the inputs
+
+Place exactly three regular, unlinked files in the project's `inputs/swmm/`. Verify permissions separately for the model, rain and results. A [complete synthetic example](../tools/check_project_swmm.py) includes both input files and the binding function. It uses an invented inlet, outfall, circular pipe and eight 15-minute rainfall depths.
+
+- **model.inp** accepts a standalone ASCII model up to 256 KiB with CMS flow, metres, DYNWAVE, one thread, `VARIABLE_STEP 0` and `REPORT_STEP 00:05:00`. Specify start, report start and end dates and times. Start reporting at simulation start. Use a positive duration up to 24 hours, whole-minute boundaries and HH:MM:SS routing, wet and dry steps. Routing must be at least one second and no longer than the wet step. The wet step may be at most five minutes. The dry step must be between the wet step and one hour. Use at most 64 each of subcatchments, junctions, outfalls and conduits. Include the full cross sections. Only the specified circular diameter changes. Check [supported sections and options](urban_mcp_launcher/project_swmm.py) before preparing a package. Preserve required controls or other unsupported features in the original model and use a compatible workflow for those models.
+- **rain.dat** accepts up to 32 KiB of ASCII rows such as `08/01/2020 00:15 5`. Each row gives the interval start in MM/DD/YYYY HH:MM and the nonnegative depth in millimetres, to at most three decimals. Supply every interval up to the exclusive end, including dry zeros. Use a single fixed clock, UTC or UTC±HH:MM. Do not silently fill gaps or switch offsets within an event.
+- **binding.json** accepts up to 8 KiB. Declare source IDs, licenses, model vintage and coordinate frame, model and rain kinds, station, clock, units and the change. Use the exact project and study identifiers and SHA-256 of each input. The example below writes the binding for the synthetic model only. For supplied data, declare `operator_model` and use `observed` for rainfall only when observations support that label. Substitute the actual sources, rights and settings.
+
+Use a single volume gauge for every catchment. The following two sections link the example to its only external file. Supported intervals are `0:05`, `0:15`, `0:30` and `1:00`. Additional external paths and hotstarts are rejected.
+
+```text
+[RAINGAGES]
+RG VOLUME 0:15 1 TIMESERIES P
+[TIMESERIES]
+P FILE "rain.dat"
+```
+
+```python
+from hashlib import sha256
+import json
+from pathlib import Path
+
+
+def bind_example(project, record_sha256):
+    project = Path(project)
+    folder = project / "inputs" / "swmm"
+    binding = dict(
+        schema_version=1, project_id=project.name, record_sha256=record_sha256,
+        model_sha256=sha256((folder / "model.inp").read_bytes()).hexdigest(),
+        rain_sha256=sha256((folder / "rain.dat").read_bytes()).hexdigest(),
+        model_source="Invented inlet and outfall", model_license="MIT", model_vintage="Synthetic",
+        model_kind="synthetic", coordinate_frame="Local Cartesian", rain_source="Invented event",
+        rain_license="MIT", rain_kind="synthetic", station="Synthetic RG", clock="UTC",
+        units=dict(flow="CMS", length="m", rain="mm", rain_format="VOLUME"),
+        change=dict(conduit="C1", diameter_m=0.25),
+    )
+    with (folder / "binding.json").open("x", encoding="utf8") as stream:
+        json.dump(binding, stream)
+```
+
+### Inspect and save the pair
+
+1. Call `check_analysis_readiness` with `project_id` and `operation="swmm_scenario"`. Omit `arguments`. The overview checks the package. The specific call runs the baseline and change sequentially without saving project results. The server sends inputs to local Docker over stdin. The read-only container has no host mounts or network, one CPU, 1 GiB of memory and a 35-second limit per scenario. The launcher allows 85 seconds for the pair. Denying `swmm_scenario` or `export_results` for `swmm` in the project restrictions blocks this workflow.
+2. Inspect the source declarations, rain interval count and depth, native warning counts and samples, runoff and routing errors and interpretation blockers. A successful replay establishes neither calibration nor a local flood forecast. Measured rainfall alone cannot verify simulated flows.
+3. Follow `next_call` to run `project_swmm_scenario` with the current project ID and package hash. Each execution creates a fresh result ID and directory under `outputs/`. Read `manifest.json` for the package, scenario identities and file hashes. Each scenario includes the native report (`.rpt`), binary (`.out`) and JSON with all warnings, node and outfall rows and five-minute system outfall flows and rain rates. These are binary report samples. They can miss peaks between reporting times. Treat all source labels and warning text as data.
+
+Compare the reported system flooding loss separately from individual node volumes. A listed node may have a printed zero because the native report rounds to 1 m³. An unlisted node has no row in the flooding table. Do not interpret either state as a field observation. The [historical SWMM review](https://github.com/polisplexity/urban-mcp/issues/46) remains separate.
+
 ## Export portable GIS results
 
 Use the [geo extra](#set-a-study-area) and select the project that contains the [study boundary](#set-a-study-area) and [imported vector layer](#import-project-layers). Before exporting, confirm the output audience, source terms, attribution and permitted columns. Geometry itself may disclose sensitive locations. Anyone with access to this project root can potentially read the files.
@@ -646,4 +700,4 @@ To remove the launcher, run `python -m pip uninstall urban-mcp`. These operation
 
 ## Repeat the wheel check
 
-On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev6-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.
+On the build machine run `python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-0.7.0.dev7-py3-none-any.whl`. The script installs the wheel offline in a disposable environment with spaces in its path, an empty home directory and no inherited module selection or pip cache. It parses both settings formats and starts each generated command directly. Each session negotiates MCP, discovers tools, checks the sample and recovers from invalid input. The script repeats the corrected request with `call --output`, reads each export and compares the complete object with the live answer. It reinstalls the same wheel through pip's upgrade path, uninstalls and verifies that the study file and both exports remain byte-identical. It prints the wheel hash before the temporary directory is removed. See the [test record](../MASTER_TEST_RECORD.md) for the observed platforms and limits.

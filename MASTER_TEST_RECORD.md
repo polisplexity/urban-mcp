@@ -2,6 +2,22 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Local project drainage replay · 17 December 2026
+
+A client can [inspect the selected project's SWMM inputs and replay a pipe diameter reduction](launcher/README.md#run-a-project-swmm-comparison). The package uses one external rainfall file with an explicit interval and fixed model clock. Scenario identities include the study binding and input hashes. Saved results include the native reports, binary outputs, all warnings, node and outfall tables and sampled system flows and rainfall. This is a computational comparison. No local flood forecast, calibration or [independent third-city acceptance](https://github.com/polisplexity/urban-mcp/issues/46) follows from it.
+
+### Project checks
+
+- Launcher 0.7.0.dev7 wheel SHA-256 `15618daab02d1b96ae371e4d4d08396cbdac0bc2f64a0366717ae24af96a7d09` passed starter and geo tests on Windows Python 3.11 and offline Linux Python 3.12. The installed Windows launcher used the local Linux SWMM image with the original EPA CLI, PySWMM 2.2.0, solver 5.2.4 and the existing adapter's pre-close balance fix. The SUMO project check also passed after sharing the readiness dispatcher. Both flags survived the Codex settings round trip.
+- Run [the installed stdio check](tools/check_project_swmm.py) with the installed executable path and `--context` naming a local Docker context. The synthetic two-hour event supplied 40 mm in eight 15-minute depths. Changing C1 from 0.50 to 0.25 m increased reported system flooding loss from 0 to 296 m³. Direct EPA runs and MCP agreed on both node rows, the outfall row and all 24 five-minute outfall and rainfall observations per scenario. The routing errors were −0.0341% and −0.0565%. Runoff error was −0.0377% in both. The 0.00051 percentage point comparison tolerance tests agreement with the printed report only.
+- Missing rain blocked the package. A broken connection failed native preflight. The next valid request succeeded. Cross-project calls, stale hashes, time gaps, unsupported file paths and unit mismatches were rejected. The test verified result digests, empty preflight output directories and container cleanup. See [contract tests](tests/test_project_swmm.py). No operator files were published.
+
+### Separate historical checks
+
+The [two-city procedure](cases/two-city-swmm/README.md) ran offline on fresh copies of the locked sources. The first direct container invocation omitted the Compose init process and failed the orphan-worker test. With the prescribed init process and temporary mounts, all 15 contracts and 22 original tests passed. The seven isolated probes used cached upstream archives verified against the pinned hashes. No upstream implementation changed.
+
+Odense passed 195 checks and Utrecht 179, each exercising 28 tools, eight resource families and the prompt. The complete overflow screens matched the reviewed records. Windows lacked the time zone database for the separate rain check. Running it inside the Linux image verified all 72 hourly intervals per model and both scenarios in each city. Historical coverage and current project limits differ. The project profile accepts at most 24 hours, a single gauge and a restricted set of model sections. Existing host evidence remains distinct from this deterministic replay.
+
 ## Local project traffic replay · 17 December 2026
 
 A municipality can [inspect its own small SUMO package](launcher/README.md#run-a-project-sumo-comparison), test one lower edge speed against a same-seed baseline, and see which trips were excluded. The study hash binds the package to a selected project. It does not verify the physical location of the network. No counts, calibration, forecast or independent qualification were accepted. [Review #44](https://github.com/polisplexity/urban-mcp/issues/44) remains open.

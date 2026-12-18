@@ -116,7 +116,7 @@ class ReadinessTest(unittest.TestCase):
         self.assertEqual(operations["land_cover"]["status"], "needs_parameters")
         self.assertTrue({"missing_data", "missing_runtime"} <= codes(operations["sumo_scenario"]))
         entry = operations["swmm_scenario"]
-        self.assertIn("unsupported_geography", codes(entry))
+        self.assertTrue({"missing_data", "missing_runtime"} <= codes(entry))
         self.assertFalse(entry["ready"])
         self.assertNotIn("next_call", entry)
         self.assertEqual(operations["land_cover"]["type_matches_on_page"], {"classified_grids": ["cover"]})
