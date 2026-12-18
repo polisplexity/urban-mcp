@@ -2,6 +2,14 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Municipal source discovery · 17 December 2026
+
+A connected client can [identify sources to investigate](launcher/README.md#discover-data-sources) before requesting municipal data. Launcher 0.7.0.dev1 passed the offline installed-wheel check with `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Both used wheel SHA-256 `1614bbe1e2e322399c6a909cdc594e8e9296b67d0a422288fb37eb3481e05aee`. An initial import error prevented startup and was corrected before both clean installs.
+
+Over MCP stdio, two separate projects used synthetic triangles. León's declared code 11020 returned selectors 11 and 020 and six leads across INEGI, DENUE, SIC, OpenStreetMap and ESA WorldCover. A synthetic Canadian town returned two global leads and an explicit national catalog gap. Adding a local directory to the same study revision returned an operator lead with unknown rights. No lead was downloaded or admitted.
+
+Run `python -m unittest discover -s tests -p test_discovery.py` for the eight targeted tests, including unchanged file contents with socket creation blocked, leading zeros, country isolation, tampering, stale revisions, bounded metadata and hard links. The [wheel check](launcher/README.md#repeat-the-wheel-check) with local geo dependencies repeats the calls. These checks establish offline discovery only. Actual boundaries, current coverage, publication terms, asset hashes, field availability and independent user workflows remain unverified. No historical case or product qualification changed.
+
 ## Portable project results · 17 December 2026
 
 An analyst can [export a verified layer or coordinate result](launcher/README.md#export-portable-gis-results) to GeoPackage, GeoJSON or CSV and reopen it through the same project. Launcher 0.6.0.dev7 passed the installed wheel check with `--geo-wheels` on Windows Python 3.11 and network-disabled Linux Python 3.12 with libexpat1. Actual MCP calls exported a synthetic UTM 31N result in all three formats. The service rejected projected GeoJSON until the caller explicitly requested WGS 84. After restart the client read the two rows separately, recovered the UTF-8 label and missing value, reconstructed all three files from byte pages and matched their SHA-256 digests. Changing the imported CSV snapshot invalidated a subsequent page request.

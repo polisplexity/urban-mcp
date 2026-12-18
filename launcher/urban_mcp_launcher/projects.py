@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, datasets, readiness, study_area
+from . import __version__, datasets, discovery, readiness, study_area
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -24,6 +24,7 @@ def tool(name, description, properties, read_only):
 
 TOOLS = [
     readiness.TOOL,
+    discovery.TOOL,
     tool("create_project", "Create a project with a display name and a new ID. Selection remains unchanged.",
          {"name": {"type": "string", "minLength": 1, "maxLength": 80}}, False),
     tool("list_projects", "List project metadata and the current connection's selected ID.",
@@ -112,6 +113,9 @@ class Projects:
             elif name == "set_study_area" and study_area.available():
                 path = self.selected_directory(args.get("project_id"))
                 value = {"study_area": study_area.save(path, args)}
+            elif name == "discover_data_sources":
+                path = self.selected_directory(args.get("project_id"))
+                value = discovery.discover(path, args)
             elif name == "check_analysis_readiness":
                 path = self.selected_directory(args.get("project_id"))
                 value = readiness.report(path, args)

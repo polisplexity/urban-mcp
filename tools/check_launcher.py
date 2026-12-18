@@ -353,6 +353,41 @@ with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
     print("Passed empty, blocked and ready project checks, operator restrictions and actual follow-up calls.")
 
 
+async def check_discovery(entry, env, version, work, storage):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require("discover_data_sources" in names, "Missing source discovery")
+        listing = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        for project, country, name, code, x, y in zip(
+                listing["projects"], ("MX", "CA"), ("León", "Synthetic North"), ("11020", "007"),
+                (-101.69, -75), (21.12, 45), strict=True):
+            pid = project["project_id"]
+            answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+            ring = [[x, y], [x + 0.01, y], [x, y + 0.01], [x, y]]
+            area = dict(name=name, municipal_code=code, source_id="Synthetic triangle", crs="EPSG:4326",
+                        units="degree", geometry=dict(type="Polygon", coordinates=[ring]))
+            saved = answer(await rpc("tools/call", name="set_study_area",
+                                     arguments=dict(project_id=pid, boundary=area)))["study_area"]
+            args = dict(project_id=pid, country_code=country)
+            result = answer(await rpc("tools/call", name="discover_data_sources", arguments=args))
+            require(result["record_sha256"] == saved["record_sha256"] and result["municipal_code"] == code
+                    and all(not c["admitted"] and not c["downloaded"] for c in result["candidates"]),
+                    "Discovery should return leads for the current study only")
+            if country == "MX":
+                require(result["mx_selector"] == {"state": "11", "municipality": "020"}
+                        and len(result["candidates"]) == 6, "Unexpected León search scope")
+            else:
+                require("no_builtin_national_catalog" in result["gaps"] and len(result["candidates"]) == 2,
+                        "Missing national catalog was not reported")
+                manifest = dict(schema_version=1, country_code=country, record_sha256=saved["record_sha256"],
+                                sources=[dict(source_id="local-bus", provider="Synthetic town", title="Stops")])
+                (storage / pid / "inputs/sources.json").write_bytes(json.dumps(manifest).encode())
+                updated = answer(await rpc("tools/call", name="discover_data_sources", arguments=args))
+                row = updated["candidates"][-1]
+                require(row["source_id"] == "local-bus" and row["license"] is None and not row["admitted"],
+                        "Expected an unverified operator lead with unknown rights")
+    print("Passed offline source discovery for León 11020 and a synthetic town with a supplied directory.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -423,6 +458,7 @@ def check(wheel, root, geo_wheels=None):
         request = asyncio.run(check_coordinates(project_entry, env, version, work, storage))
         asyncio.run(check_exports(project_entry, env, version, work, storage, request))
         asyncio.run(check_rasters(project_entry, env, version, work, storage, python))
+        asyncio.run(check_discovery(project_entry, env, version, work, storage))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
