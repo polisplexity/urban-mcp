@@ -225,6 +225,53 @@ async def check_coordinates(entry, env, version, work, storage):
     print("Passed study exclusion, explicit UTM projection within 1 mm, source preservation and receipt reopen.")
 
 
+async def check_rasters(entry, env, version, work, storage, python):
+    async with client_session(entry, env, version, work) as (rpc, names):
+        require({"import_raster", "crop_raster"} <= set(names),
+                "Missing GeoTIFF tools. Check rasterio.warp and libexpat.so.1 on Linux.")
+        projects = answer(await rpc("tools/call", name="list_projects", arguments={}))
+        pid = projects["projects"][0]["project_id"]
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        file = storage / pid / "inputs/staging/classes.tif"
+        fixture = """
+import numpy as np
+import rasterio, sys
+from rasterio.transform import from_origin
+with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
+    with rasterio.open(sys.argv[1], "w", driver="GTiff", width=4, height=3, count=1, dtype="uint8",
+                       transform=from_origin(500000, 2000000, 30, 30), crs="EPSG:32614", nodata=255) as dst:
+        dst.write(np.array([[0,1,2,3], [255,1,0,2], [1,5,0,4]], dtype="uint8"), 1)
+        dst.write_mask(np.array([[0,1,1,1], [1,1,1,0], [1,1,1,1]], dtype=bool))
+"""
+        subprocess.run([python, "-I", "-c", fixture, file], env=env, cwd=work, check=True, timeout=30)
+        args = dict(project_id=pid, dataset_id="cover")
+        request = dict(args, filename=file.name, source_id="Synthetic v1", license="Example",
+                       bands=[dict(role="cover", semantics="categorical")])
+        layer = answer(await rpc("tools/call", name="import_raster", arguments=request))["layer"]
+        band = layer["bands"][0]
+        require(layer["sha256"] == sha256(file.read_bytes()).hexdigest() and band["valid_pixels"] == 9
+                and band["valid_zero_pixels"] == 2 and band["missing_pixels"] == 3, "Unexpected raster counts")
+        file.unlink()
+    async with client_session(entry, env, version, work) as (rpc, _):
+        answer(await rpc("tools/call", name="select_project", arguments={"project_id": pid}))
+        layers = answer(await rpc("tools/call", name="list_project_layers", arguments={"project_id": pid}))
+        require(layer in layers["layers"], "Reopened raster schema differs")
+        window = dict(args, band=1, col=1, row=1, width=3, height=2)
+        resize = dict(window, out_width=6, out_height=4)
+        for invalid in (resize, dict(resize, method="bilinear")):
+            bad = await rpc("tools/call", name="crop_raster", arguments=invalid)
+            require(bad.get("isError") is True, "Implicit or interpolated class resampling succeeded")
+        for options, factor in ((dict(window, method="none"), 1), (dict(resize, method="nearest"), 4)):
+            receipt = answer(await rpc("tools/call", name="crop_raster", arguments=options))["receipt"]
+            output = storage / pid / receipt["output"]
+            result = receipt["result"]
+            counts = {"0": 2 * factor, "1": factor, "4": factor, "5": factor}
+            require(receipt["output_sha256"] == sha256(output.read_bytes()).hexdigest()
+                    and result["pixel_count"] == 6 * factor and result["bands"][0]["missing_pixels"] == factor
+                    and result["bands"][0]["class_counts"] == counts, "Raster read-back or class IDs differ")
+    print("Passed GeoTIFF restart, aligned crop, validity mask, class counts and explicit nearest resizing.")
+
+
 def clean_environment(root):
     """Keep platform essentials and isolate user settings, caches and temporary files."""
     home = root / "empty home"
@@ -293,6 +340,7 @@ def check(wheel, root, geo_wheels=None):
         asyncio.run(check_boundaries(project_entry, env, version, work, storage))
         asyncio.run(check_datasets(project_entry, env, version, work, storage, python))
         asyncio.run(check_coordinates(project_entry, env, version, work, storage))
+        asyncio.run(check_rasters(project_entry, env, version, work, storage, python))
     manifests = {path: path.read_bytes() for path in storage.glob("*/project.json")}
     require(len(manifests) == 2, "Project metadata missing")
     pip("install", "--upgrade", "--force-reinstall", "--no-index", "--no-deps", wheel)
@@ -312,7 +360,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--work", type=Path, help="Existing parent for the temporary install")
-    parser.add_argument("--geo-wheels", type=Path, help="Also test boundaries, imports and projections with local binary wheels")
+    parser.add_argument("--geo-wheels", type=Path, help="Also test boundaries, imports, projections and raster crops with local binary wheels")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.work, prefix="wheel check ") as folder:
         check(args.wheel.resolve(strict=True), Path(folder).resolve(),

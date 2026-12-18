@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Project GeoTIFF import and crop · 17 December 2026
+
+An analyst can [inspect an authorized grid and crop one band](launcher/README.md#import-and-crop-a-geotiff) while keeping class zero separate from missing data. Launcher 0.6.0.dev5 used Rasterio 1.4.3 with Affine 2.4.0. Run `python -m unittest discover -s tests -p test_rasters.py` for the synthetic fixtures and `tools/check_launcher.py` with `--geo-wheels` for installed stdio checks.
+
+The fixture contained 12 pixels in EPSG:32614 at 30 m resolution. Two cells were masked and a different cell contained NoData 255. Nine remained valid, including two zeros. After removing the staged file and reconnecting, an aligned 3 × 2 crop returned one masked cell and counts of two for ID 0 and one each for IDs 1, 4 and 5. Nearest resizing to 6 × 4 preserved the extent at 15 m resolution, with four masked cells and each valid count multiplied by four. Missing method and bilinear class requests failed. Tests also covered continuous interpolation, an all-missing window, overlapping mask and NoData, a high unsigned integer ID, source integrity and size limits.
+
+Windows Python 3.11 passed the offline wheel check. The first network-disabled Python 3.12 slim container lacked `libexpat.so.1` and could not load Rasterio. A fresh isolated environment on a local Linux Python 3.12 image with Debian's `libexpat1` passed the same check with networking disabled. Affine 3.0.1 raised pending deprecation warnings with Rasterio 1.4.3. The geo extra now uses the existing project pin of Affine 2.4.0.
+
+The fixtures establish local grid and mask handling. They do not verify a real asset's class meanings, accuracy, suitability, municipal coverage or independent qualification. This change does not modify the historical vegetation adapter or its evidence.
+
 ## Coordinate validation and transformation · 17 December 2026
 
 A municipality can [check imported coordinates](launcher/README.md#check-and-transform-coordinates) against its current study boundary and explicitly create a linked GeoPackage for GIS use. Launcher 0.6.0.dev4 used pyproj 3.7.2, Shapely 2.1.2 and pyogrio 0.11.1. The installed wheel passed `tools/check_launcher.py` with `--geo-wheels` on Windows with Python 3.11 and network-disabled Linux with Python 3.12. Actual MCP requests rejected a distant study boundary and an unknown target CRS. Two synthetic EPSG:4326 points then produced a UTM 31N extent of approximately (277539.363387, 221196.538750, 500000.000000, 442127.390253) metres. All four values agreed with the native PROJ reference within 0.001 m absolute tolerance. The source remained byte-identical and the receipt reopened after restart.

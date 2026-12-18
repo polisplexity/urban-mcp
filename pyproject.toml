@@ -12,7 +12,7 @@ license-files = ["LICENSE"]
 dependencies = []
 
 [project.optional-dependencies]
-geo = ["shapely==2.1.2", "pyproj==3.7.2", "pyogrio==0.11.1"]
+geo = ["shapely==2.1.2", "pyproj==3.7.2", "pyogrio==0.11.1", "rasterio==1.4.3", "affine==2.4.0"]
 
 [project.scripts]
 urban-mcp = "urban_mcp_launcher.cli:main"
@@ -29,6 +29,7 @@ only-include = [
   "launcher/urban_mcp_launcher/layers.py",
   "launcher/urban_mcp_launcher/metadata.py",
   "launcher/urban_mcp_launcher/projects.py",
+  "launcher/urban_mcp_launcher/rasters.py",
   "launcher/urban_mcp_launcher/settings.py",
   "launcher/urban_mcp_launcher/storage.py",
   "launcher/urban_mcp_launcher/study_area.py",
@@ -53,6 +54,7 @@ only-include = [
   "launcher/urban_mcp_launcher/layers.py",
   "launcher/urban_mcp_launcher/metadata.py",
   "launcher/urban_mcp_launcher/projects.py",
+  "launcher/urban_mcp_launcher/rasters.py",
   "launcher/urban_mcp_launcher/settings.py",
   "launcher/urban_mcp_launcher/storage.py",
   "launcher/urban_mcp_launcher/study_area.py",

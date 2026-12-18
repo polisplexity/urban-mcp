@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
-from . import __version__, coordinates, datasets, study_area
+from . import __version__, coordinates, datasets, rasters, study_area
 from .storage import directory, read_record
 from .metadata import ID_PATTERN, valid_id, validate_metadata
 
@@ -48,6 +48,8 @@ class Projects:
             tools.append(study_area.TOOL)
             if datasets.available():
                 tools.extend(datasets.TOOLS + coordinates.TOOLS)
+                if rasters.available():
+                    tools.extend(rasters.TOOLS)
         return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[], instructions=GUIDE,
                     server={"name": "urban-mcp", "version": __version__})
 
@@ -117,6 +119,10 @@ class Projects:
                 path = self.selected_directory(args.get("project_id"))
                 handler = datasets.call if name in ("import_dataset", "list_project_layers") else coordinates.run
                 value = datasets.guarded(handler, path, name, args)
+            elif (name in ("import_raster", "crop_raster") and study_area.available()
+                  and datasets.available() and rasters.available()):
+                path = self.selected_directory(args.get("project_id"))
+                value = datasets.guarded(rasters.call, path, name, args)
             else:
                 raise ValueError("Unexpected project arguments.")
         except (study_area.StudyError, datasets.DatasetError) as exc:
