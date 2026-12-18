@@ -3,6 +3,7 @@ import asyncio
 from functools import cache
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -304,7 +305,7 @@ class Service:
         args, env = await asyncio.to_thread(launcher or launch, self.key)
         self.proc = await asyncio.create_subprocess_exec(
             *args, cwd=ROOT, env=env, stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL if launcher else None,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
             limit=64 * 1024 * 1024)
         info = await self.rpc("initialize", dict(protocolVersion=VERSION, capabilities={},
                                                 clientInfo=dict(name="urban-mcp", version="1.0")))
@@ -695,6 +696,8 @@ class Gateway:
                 async with asyncio.timeout(540):
                     if service.proc is None or service.proc.returncode is not None:
                         await service.stop()
+                        if key == "swmm" and "session_id" in params.get("arguments", {}):
+                            raise ConnectionError("Open a new SWMM session.")
                         await service.start()
                         live = await service.listing("tools/list")
                         try:
@@ -757,6 +760,171 @@ async def serve(modules=SERVICES):
     await serve_stdio(load_gateway(modules))
 
 
+# Only fixed text crosses the client boundary on failure. Provider messages can
+# contain arbitrary input, filesystem paths, URLs, credentials or stack traces.
+ERROR_KEY = "org.polisplexity/error"
+RECOVERY = {
+    "invalid_input": ("Invalid request or arguments.",
+                      "Check the method, tool name, required fields and units against tools/list."),
+    "missing_data": ("Required data is missing or unavailable.",
+                     "Check the module status or project readiness and verify the authorized inputs."),
+    "unsupported_region": ("The requested city or geometry is outside the supported coverage.",
+                           "Check urban_catalog, the study boundary, coordinate order, units and CRS."),
+    "restricted": ("The requested operation is restricted.",
+                   "Ask the project operator to check source rights and permissions."),
+    "project_not_selected": ("This project is not selected on the current connection.",
+                             "Use list_projects, then select_project with the intended project ID."),
+    "session_disconnected": ("The connection or session is no longer available.",
+                             "Reconnect, inspect saved results and open a new session. Discard stale session IDs."),
+    "timeout": ("The operation timed out.",
+                "Check session status and saved outputs before deciding whether to submit a new request."),
+    "contract_changed": ("The live tool contract differs from discovery.",
+                         "Check the backend version, review the changes and refresh the selected profile."),
+    "backend_error": ("The operation could not be completed.",
+                      "Check doctor, engine status, input integrity and existing results before proceeding."),
+}
+SAFE_DIAGNOSTICS = {
+    "All series must have equal length",
+    "interval_minutes must be 15 or 60",
+    "unit must be W, kW or MW of mean active power",
+    "Provide one profile with start_utc, interval_minutes, unit and series.",
+    "Features outside the study area. Check extent, axes, units and CRS.",
+    "Unknown EPSG CRS. Verify the source or target code.",
+    "Likely reversed axes. Verify x/y and reimport. No axes were swapped.",
+    "Use a lowercase dataset ID.",
+    "Declare coordinates for CSV only.",
+    "Values must resolve to whole watts",
+    "Supply 2 to 12 series",
+    "Use short lowercase series IDs with letters, numbers and underscores",
+    "Each series needs at least two intervals and at most seven days",
+    "Supply finite, nonnegative mean loads up to 1 GW per site",
+    "start_utc must use YYYY-MM-DDTHH:MM:00Z",
+    "start_utc must align with the interval and fall within 1900 to 2100",
+    "Dataset ID already exists. Choose a new ID.",
+    "Choose a dataset_id from list_project_layers or import the missing layer first.",
+    "Check module, query and offset",
+    "city must be helsinki or amsterdam",
+    "Choose odense or utrecht",
+    "Unknown city; inspect sumo_status",
+    "Unknown city; inspect vegetation_status for configured cases",
+}
+
+
+def failure(code, diagnostic=""):
+    message, action = RECOVERY[code]
+    info = dict(code=code, message=message, next_action=action, automatic_retry=False)
+    if diagnostic in SAFE_DIAGNOSTICS:
+        info["diagnostic"] = diagnostic
+    return info
+
+
+def classify(text, default):
+    """Use bounded hints from legacy engines only for classification, never for interpolation."""
+    text = text[:1024] if isinstance(text, str) else ""
+    for diagnostic in SAFE_DIAGNOSTICS:
+        if text.endswith(": " + diagnostic):
+            text = diagnostic
+            break
+    hint = text.casefold()
+    for code, markers in (
+        ("timeout", ("timed out", "timeout")),
+        ("session_disconnected", ("disconnected", "session not found", "unknown session", "invalid session",
+                                  "session closed", "session expired", "closed session", "session does not exist")),
+        ("contract_changed", ("refresh the catalog", "invalid live contracts")),
+        ("project_not_selected", ("select this project first",)),
+        ("restricted", ("restricted use", "operator restrictions", "check permission", "check source rights",
+                        "check project restrictions", "check the project operator", "project restrictions",
+                        "check walking permissions", "analysis and output permissions")),
+        ("unsupported_region", ("unknown city", "unsupported city", "unsupported region", "city must be",
+                                "choose odense or utrecht", "outside the study", "outside source crs",
+                                "outside target crs", "unsupported geography", "different study crs")),
+        ("missing_data", ("missing layer", "missing data", "no such file", "file not found", "missing input",
+                          "does not exist under the model root",
+                          "not prepared", "not harvested", "stage an ordinary", "set a study area",
+                          "no study area", "no local boundary", "restore the authorized snapshot")),
+        ("backend_error", ("replay failed", "could not run the isolated", "reinstall the wheel")),
+        ("invalid_input", ("invalid input", "invalid argument", "validation error", "required field",
+                           "invalid parameter", "invalid request", "malformed")),
+    ):
+        if any(marker in hint for marker in markers):
+            return failure(code, text)
+    return failure(default, text)
+
+
+def tool_failure(info):
+    text = f"[{info['code']}] {info.get('diagnostic', info['message'])} {info['next_action']}"
+    return {"isError": True, "content": [{"type": "text", "text": text}], "_meta": {ERROR_KEY: info}}
+
+
+def protocol_failure(code, info=None):
+    info = info or failure("invalid_input")
+    return {"code": code, "message": info["message"], "data": info}
+
+
+def exception_info(exc):
+    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)):
+        return failure("timeout")
+    if isinstance(exc, (ConnectionError, EOFError)):
+        return failure("session_disconnected")
+    if isinstance(exc, FileNotFoundError):
+        return failure("missing_data")
+    if isinstance(exc, PermissionError):
+        return failure("restricted")
+    if isinstance(exc, ValueError) and exc.args:
+        return classify(exc.args[0], "invalid_input")
+    if isinstance(exc, (ValueError, TypeError, KeyError, RecursionError)):
+        return failure("invalid_input")
+    if isinstance(exc, RuntimeError) and exc.args:
+        return classify(exc.args[0], "backend_error")
+    return failure("backend_error")
+
+
+async def client_request(gateway, method, params):
+    """Return one JSON-RPC outcome for stdio or a one-shot client. Never replay a call."""
+    try:
+        if not isinstance(params, dict):
+            return {"error": protocol_failure(-32602)}
+        result = await gateway.request(method, params)
+        if method != "tools/call":
+            return {"result": result}
+        structured = result.get("structuredContent")
+        if result.get("isError") or (isinstance(structured, dict) and structured.get("success") is False):
+            content = result.get("content")
+            text = (content[0].get("text") if isinstance(content, list) and content
+                    and isinstance(content[0], dict) else "")
+            if isinstance(structured, dict) and isinstance(structured.get("error"), str):
+                text = structured["error"]
+            name = params.get("name")
+            owner = gateway.routes["tools"].get(name, (None,))[0]
+            default = "invalid_input" if owner in ("starter", "projects") else "backend_error"
+            # Some SWMM errors arrive without the original exception text.
+            city = params.get("arguments", {}).get("city")
+            if owner == "swmm" and isinstance(city, str) and city not in ("odense", "utrecht"):
+                default = "unsupported_region"
+            result = tool_failure(classify(text, default))
+        return {"result": result}
+    except RemoteError as exc:
+        code = exc.error.get("code")
+        if type(code) is not int or not -32768 <= code <= -32000:
+            code = -32603
+        default = "invalid_input" if code in (-32601, -32602) else "backend_error"
+        return {"error": protocol_failure(code, classify(exc.error.get("message"), default))}
+    except Exception as exc:
+        info = exception_info(exc)
+        if method == "tools/call" and isinstance(params.get("name"), str):
+            name = params["name"]
+            if name == "urban_catalog" or name in gateway.routes["tools"]:
+                return {"result": tool_failure(info)}
+        return {"error": protocol_failure(-32602 if info["code"] == "invalid_input" else -32603, info)}
+
+
+def finite_number(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Invalid JSON number")
+    return number
+
+
 async def serve_stdio(gateway):
     tasks = {}
 
@@ -765,43 +933,40 @@ async def serve_stdio(gateway):
         sys.stdout.buffer.flush()
 
     async def handle(ident, msg):
+        reply = await client_request(gateway, msg["method"], msg.get("params", {}))
         try:
-            result = await gateway.request(msg["method"], msg.get("params") or {})
-            send(ident, result=result)
-        except RemoteError as exc:
-            send(ident, error=exc.error)
-        except (KeyError, TypeError, ValueError) as exc:
-            send(ident, error={"code": -32602, "message": f"Invalid parameters: {exc}"})
-        except Exception as exc:
-            send(ident, error={"code": -32603, "message": f"Urban MCP: {type(exc).__name__} {exc}"})
-        finally:
-            tasks.pop(ident, None)
+            send(ident, **reply)
+        except (ValueError, TypeError, RecursionError):
+            send(ident, error=protocol_failure(-32603, failure("backend_error")))
+
+    def retire(ident, task):
+        if tasks.get(ident) is task:
+            tasks.pop(ident)
 
     try:
         while line := await asyncio.to_thread(sys.stdin.buffer.readline):
             try:
-                msg = json.loads(line)
-            except ValueError:
-                send(None, error={"code": -32700, "message": "Invalid JSON"})
+                msg = json.loads(line, parse_constant=finite_number, parse_float=finite_number)
+            except (ValueError, RecursionError):
+                send(None, error=protocol_failure(-32700))
                 continue
             if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
-                send(None, error={"code": -32600, "message": "Invalid request"})
-                continue
-            if not isinstance(msg.get("params", {}), dict):
-                if "id" in msg:
-                    send(msg["id"], error={"code": -32602, "message": "Expected object parameters"})
+                send(None, error=protocol_failure(-32600))
                 continue
             if "id" not in msg:
-                if msg["method"] == "notifications/cancelled":
-                    cancelled = (msg.get("params") or {}).get("requestId")
-                    if isinstance(cancelled, (str, int)) and cancelled in tasks:
+                params = msg.get("params", {})
+                if msg["method"] == "notifications/cancelled" and isinstance(params, dict):
+                    cancelled = params.get("requestId")
+                    if type(cancelled) in (str, int) and cancelled in tasks:
                         tasks[cancelled].cancel()
                 continue
             ident = msg["id"]
-            if not isinstance(ident, (int, str)) or ident in tasks:
-                send(None, error={"code": -32600, "message": "Invalid request ID"})
+            if type(ident) not in (int, str) or ident in tasks:
+                send(None, error=protocol_failure(-32600))
                 continue
             tasks[ident] = asyncio.create_task(handle(ident, msg))
+            # Cancellation may happen before the coroutine reaches its first instruction.
+            tasks[ident].add_done_callback(lambda task, key=ident: retire(key, task))
     finally:
         pending = list(tasks.values())
         for task in pending:
@@ -822,8 +987,19 @@ async def dispatch_once(gateway, output=None):
                 raise ValueError("Choose a new export filename. Existing files are never replaced.")
             if not output.parent.is_dir():
                 raise ValueError("Choose an existing directory for the export.")
-        result = await gateway.request("tools/call", json.load(sys.stdin))
-        sys.stdout.buffer.write(encode(result))
+        try:
+            params = json.load(sys.stdin, parse_constant=finite_number, parse_float=finite_number)
+        except (ValueError, RecursionError):
+            result = tool_failure(failure("invalid_input"))
+        else:
+            reply = await client_request(gateway, "tools/call", params)
+            result = reply["result"] if "result" in reply else tool_failure(reply["error"]["data"])
+        try:
+            raw = encode(result)
+        except (ValueError, TypeError, RecursionError):
+            result = tool_failure(failure("backend_error"))
+            raw = encode(result)
+        sys.stdout.buffer.write(raw)
         if result.get("isError"):
             return 1
         if output is not None:

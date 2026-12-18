@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Client recovery and session isolation · 18 December 2026
+
+The gateway and one-shot launcher now provide [bounded recovery guidance](docs/unified-mcp.md#recover-from-a-failed-call). For a municipality, this lets a client distinguish missing inputs from unsupported coverage, check permissions and avoid duplicating a run after a connection failure. Successful tool results retain their original diagnostics. Unrecognized failure text and backend stderr are withheld. Older engines can still yield a generic category.
+
+The Windows 0.8.0.dev2 wheel (SHA-256 `d9d033898071f7701e95553c26ba50682724a6223ebe961e2c10697754a25c21`) passed the offline installation and geo checks, including unequal load series followed by a corrected 0.9 kW peak, project reselection after restart, missing input, outside-study data and a restricted raster crop. Early test inputs exercised the minimum series length instead of unequal lengths, then appended a value when the extra sample needed removal. The corrected fixture verifies the original safe diagnostic and the successful result.
+
+The [live recovery check](tools/check_client_recovery.py) used a synthetic inlet and a local SWMM image. An early unsupported city produced a generic error and verbose backend stderr. The gateway now keeps stderr private and classifies that failed case using its declared coverage. The final check rejected an unsupported city and a missing model, then started, advanced, stopped and closed a session. A second stdio connection rejected the stale ID and opened a different session. Both sessions reached 00:00:30 with zero depth at N1. This exercises lifecycle recovery only.
+
+Repository validation, 444 Python tests, five Node tests and the 15-slab BIM check passed. [Instrumented tests](tests/test_client_recovery.py) covered in-flight cancellation, timeout, disconnect, sensitive error text, fresh requests and dispatch counts. Each interrupted write was dispatched once. These tests do not establish rollback, cancellation of every native engine, calibration or third-party host acceptance.
+
 ## Searchable operation discovery · 18 December 2026
 
 A connected client can [search the active catalog](docs/unified-mcp.md#search-the-current-connection) by public or backend name, units, effect and scope before choosing a municipal workflow. Existing names and no-argument discovery remain available. The gateway distinguishes example, reference, research and project capabilities and marks modules outside the current profile separately. When a service starts, changed contracts or duplicate live names stop dispatch.
