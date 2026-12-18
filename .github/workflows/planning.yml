@@ -20,6 +20,8 @@ jobs:
         run: |
           python -m pip wheel --no-cache-dir --no-deps --wheel-dir .urban-mcp/dist .
           python -I -B tools/check_launcher.py .urban-mcp/dist/urban_mcp-*.whl
+      - name: Exercise the offline starter with independent Python and Node clients
+        run: python -I -B tools/check_mcp_clients.py .urban-mcp/dist/urban_mcp-*.whl .urban-mcp/compatibility
       - run: python tools/reference_case.py --fetch-for-review
       # Fetch the pinned public Python image without inheriting runner registry credentials.
       - run: DOCKER_CONFIG="$(mktemp -d)" docker compose --profile preflight run --rm --build preflight
