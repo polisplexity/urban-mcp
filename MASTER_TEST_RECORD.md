@@ -2,6 +2,42 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Urban MCP #119 — Staging rehearsal
+
+**Date** 18 December 2026
+
+**Platform** Windows, Python 3.11.9, OpenSSL 3.5.9
+
+**Wheel** urban-mcp 0.9.0.dev5
+
+The initial run failed with 401 on the baseline GET because
+`_base_headers` was not called for that request.
+
+    [ok] baseline /readyz 200 ready=true qualified=false
+    [ok] unauthenticated /readyz => 401
+    [ok] resources/read hash verified energy_kwh=5 coincident_peak_kw=3
+    [ok] exclusive export verified from disk
+    [ok] reader gets error envelope not contents
+    [ok] reader with analyst session => 404
+    [ok] old candidate token rejected 401 on fresh Starter
+    [ok] tools/list create_project absent in Starter
+    [PASS] staging rehearsal complete
+
+The rehearsal exercises HTTPS MCP create, select, calculate, and
+export for a 3 kW and 5 kWh configuration read via resources/read.
+An exclusive temporary analyst file is re-read to confirm isolation.
+The reader is denied a resource it does not own and a foreign session.
+Sessions are deleted.
+
+Reproduce with
+
+    python -I -B tools/check_staging.py
+
+See [docs/staging.md](docs/staging.md) for full steps.
+
+No external validation has been performed.
+Results are confined to the single machine described above.
+
 ## Local health and project recovery — 18 December 2026 — urban-mcp 0.9.0.dev5
 
 **Purpose** Municipal energy calculations served over authenticated local HTTP (Urban MCP).
