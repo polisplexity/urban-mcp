@@ -107,7 +107,13 @@ class ReadinessTest(unittest.TestCase):
         self.ingest()
         self.raster()
         operations = self.call("check_analysis_readiness")["operations"]
-        for name in ("service_inventory", "nearest_service", "walking", "land_cover", "sumo_scenario", "swmm_scenario"):
+        for name in ("service_inventory", "nearest_service"):
+            self.assertIn("missing_parameters", codes(operations[name]))
+            self.assertFalse(operations[name]["ready"])
+            self.assertNotIn("next_call", operations[name])
+            self.assertEqual(operations[name]["type_matches_on_page"], {"points": ["points"]})
+        self.assertIn("missing_data", codes(operations["service_inventory"]))
+        for name in ("walking", "land_cover", "sumo_scenario", "swmm_scenario"):
             entry = operations[name]
             self.assertIn("unsupported_geography", codes(entry))
             self.assertFalse(entry["ready"])
