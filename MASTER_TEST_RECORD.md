@@ -2,6 +2,16 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## Loopback Streamable HTTP · 18 December 2026
+
+A municipality can [test a client on one isolated computer](launcher/README.md#try-streamable-http-on-one-computer) with the offline starter. The optional HTTP command uses a new starter gateway per session. It rejects project roots, runtimes, module selection and engine flags. This development endpoint has no authentication or remote deployment. Project data and the historical engines remain outside HTTP.
+
+The [installed-wheel check](tools/check_launcher.py) ran on Windows with Python 3.11.9 and launcher 0.9.0.dev1 (wheel SHA-256 `52ffab13896de755dbc91a6a747e5798915f57cf93a557ff316977c2b921921b`). It started a literal loopback listener on an ephemeral port and compared complete HTTP and stdio responses for four discovery requests, a catalog search, an invalid profile and a corrected load calculation. The two synthetic hourly series yielded a 3 kW coincident peak and 5 kWh. DELETE closed the session and the next call with that ID received HTTP 404.
+
+[Socket tests](tests/test_streamable_http.py) exercised initialization order, unsupported methods, invalid origins and Host headers, session limits, idle expiry and invalid request framing. In an instrumented router, simultaneous requests with the same ID in two sessions remained independent. Explicit cancellation stopped one pending call, while the other finished once. Dropping a socket did not replay the call. Session deletion and listener shutdown drained outstanding test calls. Shutdown now stops accepting connections and drains pending calls before waiting for sockets to close. This does not establish interruption of synchronous calculations or native engines.
+
+Repository validation, 459 Python tests, five Node tests, the installed geo workflow, the live 15-slab BIM check and both stdio clients with the local GDAL modules passed. The HTTP evidence covers fixed-length requests and single JSON replies with a scripted client. The separate two-host agent trial remains pending.
+
 ## From user layers to a GIS export · 18 December 2026
 
 A municipality can request [project_gis_export](launcher/README.md#guide-an-ai-from-project-layers-to-gis-files) in English or Spanish. The prompt checks project selection, boundary revision and available inputs before giving guidance. Two JSON resources provide qualified examples. The prompt can guide a whole-layer export or a district service inventory with separate tabular and geometry files. It never supplies a substitute layer.
