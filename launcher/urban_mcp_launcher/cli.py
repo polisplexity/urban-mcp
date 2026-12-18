@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 
 from . import __version__, profiles, settings, walking, unified_mcp as gateway
 from .projects import Projects
@@ -71,6 +72,29 @@ class Starter(gateway.Gateway):
         return {"structuredContent": result, "content": [{"type": "text", "text": json.dumps(result)}]}
 
 
+class ScratchProjects(Projects):
+    """Allow only disposable project metadata during a single authenticated HTTP session."""
+
+    def catalog(self):
+        from .projects import TOOLS
+        tools = [t for t in TOOLS if t["name"] in ("list_projects", "select_project", "create_project")]
+        return dict(tools=tools, resources=[], resourceTemplates=[], prompts=[],
+                    instructions="Synthetic project metadata only. Deleted at session close.",
+                    server=dict(name="urban-mcp", version=__version__))
+
+
+class ScratchStarter(Starter):
+    def __init__(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="urban-http-")
+        super().__init__(ScratchProjects(Path(self.temp.name).resolve()))
+
+    async def close(self):
+        try:
+            await super().close()
+        finally:
+            self.temp.cleanup()
+
+
 def starter_doctor(as_json):
     try:
         result = calculate({})
@@ -97,6 +121,10 @@ def main():
     setup.add_argument("--client", choices=("codex", "json"), required=True)
     setup.add_argument("--dry-run", action="store_true", help="Also report validation on stderr")
     http = commands.add_parser("serve-http", help="Serve the offline starter on IPv4 loopback only")
+    http.add_argument("--grants-stdin", action="store_true", required=True,
+                      help="Read a disposable local issuer snapshot from a private stdin pipe")
+    http.add_argument("--scratch-projects", action="store_true",
+                      help="Allow temporary project metadata for scope checks")
     http.add_argument("--bind", default="127.0.0.1", choices=["127.0.0.1"])
     http.add_argument("--port", type=int, default=0, help="Local port, zero selects a free port")
     http.add_argument("--origin", help="Allow one exact http://127.0.0.1:PORT Origin header")
@@ -113,10 +141,17 @@ def main():
         if args.command == "serve-http":
             if (selection is not None or args.runtime is not None or args.projects_root is not None
                     or args.project_sumo or args.project_swmm):
-                parser.error("Local HTTP supports only the offline starter without projects or runtimes.")
+                parser.error("Local HTTP rejects operator storage, modules and external runtimes.")
+            from .http_auth import Grants, MAX_CONFIG
             from .streamable_http import serve
+            if sys.stdin.isatty():
+                parser.error("Supply the issuer snapshot through a private pipe.")
+
+            factory = ScratchStarter if args.scratch_projects else Starter
+
             try:
-                asyncio.run(serve(Starter, bind=args.bind, port=args.port, origin=args.origin))
+                grants = Grants(sys.stdin.buffer.read(MAX_CONFIG + 1))
+                asyncio.run(serve(factory, grants=grants, bind=args.bind, port=args.port, origin=args.origin))
             except KeyboardInterrupt:
                 pass
             except OSError:

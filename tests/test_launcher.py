@@ -165,10 +165,11 @@ class LauncherTest(unittest.TestCase):
     def test_http_declines_nonlocal_settings_and_operator_storage(self):
         for args in (["serve-http", "--bind", "0.0.0.0"], ["--projects-root", self.folder, "serve-http"],
                      ["--runtime", self.runtime, "serve-http"], ["--project-swmm", "serve-http"]):
-            self.assertEqual(self.cli(*args, code=2), "")
-        self.assertEqual(self.cli("serve-http", "--origin", "*", code=1), "")
-        self.env["URBAN_MCP_MODULES"] = "bim"
+            self.assertEqual(self.cli(*args, "--grants-stdin", code=2), "")
         self.assertEqual(self.cli("serve-http", code=2), "")
+        self.assertEqual(self.cli("serve-http", "--grants-stdin", code=1), "")
+        self.env["URBAN_MCP_MODULES"] = "bim"
+        self.assertEqual(self.cli("serve-http", "--grants-stdin", code=2), "")
 
     def test_runtime_selection_is_explicit(self):
         self.env["URBAN_MCP_MODULES"] = "bim"

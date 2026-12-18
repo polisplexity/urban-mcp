@@ -3,10 +3,12 @@ import asyncio
 from contextlib import closing
 from http.client import HTTPConnection
 import json
+import secrets
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from launcher import urban_mcp_launcher
+from launcher.urban_mcp_launcher.http_auth import Grants, LocalIssuer, DISCOVER, RUN, READ, WRITE
 from tools import unified_mcp as mcp
 
 # The wheel maps tools/unified_mcp.py into the launcher's own package.
@@ -24,11 +26,13 @@ class Observer(mcp.Gateway):
         self.started = asyncio.Event()
         self.finished = asyncio.Event()
         self.release = asyncio.Event()
+        self.received = []
         self.calls = 0
         self.closed = 0
 
     async def request(self, method, params):
-        if method != "test/slow":
+        self.received.append(method)
+        if method != "tools/call" or params.get("name") != "starter_load_summary":
             return await super().request(method, params)
         self.calls += 1
         self.started.set()
@@ -51,7 +55,13 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
             self.routers.append(Observer())
             return self.routers[-1]
 
-        self.listener = http.listen(factory)
+        issuer = LocalIssuer()
+        self.bearer = "Bearer " + issuer.issue("alpha", "first", [DISCOVER, RUN])
+        self.read = "Bearer " + issuer.issue("beta", "second", [DISCOVER, READ])
+        self.discovery = "Bearer " + issuer.issue("alpha", "first", [DISCOVER])
+        self.write = "Bearer " + issuer.issue("gamma", "third", [DISCOVER, WRITE])
+        self.grants = Grants(issuer.snapshot())
+        self.listener = http.listen(factory, grants=self.grants)
         self.server = await self.listener.__aenter__()
         self.port = self.server.sockets[0].getsockname()[1]
 
@@ -61,10 +71,12 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(r.closed == 1 for r in self.routers))
 
     async def exchange(self, method="POST", path="/mcp", body=None, sid=None, headers=None, port=None):
-        fields = {"Accept": ACCEPT, "Content-Type": "application/json"}
+        fields = {"Accept": ACCEPT, "Content-Type": "application/json", "Authorization": self.bearer}
         if sid:
             fields["Mcp-Session-Id"] = sid
         fields.update(headers or {})
+        if fields["Authorization"] is None:
+            del fields["Authorization"]
 
         def send():
             with closing(HTTPConnection(http.BIND, port or self.port, timeout=5)) as connection:
@@ -88,6 +100,87 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertRegex(sid, "^[a-f0-9]{64}$")
         self.assertEqual((await self.rpc("notifications/initialized", sid, ident=None))[0], 202)
         return sid
+
+    async def test_missing_invalid_and_expired_grants_do_not_dispatch(self):
+        for value in (None, "Bearer invalid", "Basic invalid", "Bearer " + secrets.token_urlsafe(32)):
+            status, headers, body = await self.rpc("initialize", params=INIT, headers={"Authorization": value})
+            self.assertEqual((status, body), (401, b""))
+            challenge = headers["WWW-Authenticate"]
+            self.assertEqual("invalid_token" in challenge, value is not None)
+            self.assertFalse(self.bearer in str(headers))
+        self.assertEqual(self.routers, [])
+        sid = await self.start()
+        router = self.routers[0]
+        before = list(router.received)
+        with patch("launcher.urban_mcp_launcher.http_auth.time") as clock:
+            clock.time.return_value = 2**50
+            for result in (await self.rpc("tools/list", sid),
+                           await self.rpc("tools/call", sid, dict(name="starter_load_summary")),
+                           await self.exchange("DELETE", sid=sid)):
+                self.assertEqual((result[0], result[2]), (401, b""))
+                self.assertIn("invalid_token", result[1]["WWW-Authenticate"])
+        self.assertEqual(router.received, before)
+        self.assertEqual((await self.rpc("ping", sid))[0], 200)
+
+    async def test_untrusted_issuer_audience_and_inactive_records(self):
+        issuer = LocalIssuer()
+        token = issuer.issue("observer", "client", [DISCOVER])
+        for update in (dict(aud=LocalIssuer().audience), dict(iss="https://other.invalid"),
+                       dict(active=False), dict(exp=0)):
+            data = json.loads(issuer.snapshot())
+            data["grants"][0].update(update)
+            grants = Grants(json.dumps(data).encode())
+            factory = Mock(side_effect=AssertionError)
+            async with http.listen(factory, grants=grants) as server:
+                status, fields, body = await self.rpc("initialize", params=INIT, port=server.sockets[0].getsockname()[1],
+                                                      headers={"Authorization": "Bearer " + token})
+            factory.assert_not_called()
+            self.assertEqual((status, body), (401, b""))
+            self.assertIn("invalid_token", fields["WWW-Authenticate"])
+            self.assertFalse(token in str(fields))
+
+    async def test_scope_matrix_fails_before_router_dispatch(self):
+        for token, allowed in ((self.discovery, set()), (self.read, {"list_projects", "select_project"}),
+                               (self.write, {"create_project"}), (self.bearer, {"starter_load_summary"})):
+            headers = {"Authorization": token}
+            _, fields, _ = await self.rpc("initialize", params=INIT, headers=headers)
+            sid = fields["Mcp-Session-Id"]
+            await self.rpc("notifications/initialized", sid, ident=None, headers=headers)
+            router = self.routers[-1]
+            router.release.set()
+            for name in ("list_projects", "select_project", "create_project", "starter_load_summary",
+                         "urban_catalog", "download_open_data", "future_tool"):
+                before = len(router.received)
+                status, fields, body = await self.rpc("tools/call", sid, dict(name=name), headers=headers)
+                if name in allowed or name == "urban_catalog":
+                    self.assertEqual((status, len(router.received)), (200, before + 1))
+                else:
+                    self.assertEqual((status, len(router.received), body), (403, before, b""))
+                    self.assertIn("insufficient_scope", fields["WWW-Authenticate"])
+                self.assertFalse(token in str(fields))
+        self.assertEqual((await self.rpc("prompts/get", sid, dict(name="future")))[0], 403)
+        self.assertEqual((await self.rpc("resources/read", sid, dict(uri="future://layer")))[0], 403)
+
+    async def test_another_grant_cannot_use_cancel_or_close_a_session(self):
+        sid = await self.start()
+        router = self.routers[0]
+        request = asyncio.create_task(self.rpc("tools/call", sid, {"name": "starter_load_summary"}))
+        await asyncio.wait_for(router.started.wait(), 5)
+        for token in (self.read, self.discovery):
+            headers = {"Authorization": token}
+            self.assertEqual((await self.rpc("ping", sid, headers=headers))[0], 404)
+            reply = await self.rpc("notifications/cancelled", sid, dict(requestId="a"), ident=None, headers=headers)
+            self.assertEqual(reply[0], 404)
+            self.assertEqual((await self.exchange("DELETE", sid=sid, headers=headers))[0], 404)
+        self.assertFalse(router.finished.is_set())
+        router.release.set()
+        self.assertEqual((await request)[0], 200)
+
+    async def test_no_configuration_no_listener(self):
+        with self.assertRaises(ValueError), patch.object(asyncio, "start_server") as start:
+            async with http.listen(Observer, grants=None):
+                self.fail("Missing issuer enabled a listener")
+        start.assert_not_called()
 
     async def test_lifecycle_and_negotiation(self):
         self.assertEqual((await self.rpc("tools/list"))[0], 400)
@@ -114,9 +207,9 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_cancel_targets_one_session_only_and_never_replays(self):
         left, right = await self.start(), await self.start()
         a, b = self.routers
-        requests = [asyncio.create_task(self.rpc("test/slow", key)) for key in (left, right)]
+        requests = [asyncio.create_task(self.rpc("tools/call", key, {"name": "starter_load_summary"})) for key in (left, right)]
         await asyncio.wait_for(asyncio.gather(a.started.wait(), b.started.wait()), 5)
-        self.assertEqual((await self.rpc("test/slow", left))[0], 400)
+        self.assertEqual((await self.rpc("tools/call", left, {"name": "starter_load_summary"}))[0], 400)
         status, _, body = await self.rpc("notifications/cancelled", left, {"requestId": "a"}, ident=None)
         self.assertEqual((status, body), (202, b""))
         self.assertEqual((await requests[0])[0], 204)
@@ -129,13 +222,13 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_delete_and_server_shutdown_drain_pending_calls(self):
         sid = await self.start()
-        request = asyncio.create_task(self.rpc("test/slow", sid))
+        request = asyncio.create_task(self.rpc("tools/call", sid, {"name": "starter_load_summary"}))
         await asyncio.wait_for(self.routers[0].started.wait(), 5)
         self.assertEqual((await self.exchange("DELETE", sid=sid))[0], 204)
         self.assertEqual((await request)[0], 204)
         self.assertTrue(self.routers[0].finished.is_set())
         sid = await self.start()
-        request = asyncio.create_task(self.rpc("test/slow", sid))
+        request = asyncio.create_task(self.rpc("tools/call", sid, {"name": "starter_load_summary"}))
         await asyncio.wait_for(self.routers[1].started.wait(), 5)
         await self.listener.__aexit__(None, None, None)
         self.listener = None
@@ -147,9 +240,10 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_idle_expiry_and_unannounced_socket_loss(self):
         sid = await self.start()
         _, writer = await asyncio.open_connection(http.BIND, self.port)
-        msg = json.dumps(dict(jsonrpc="2.0", method="test/slow", id=7)).encode()
+        msg = json.dumps(dict(jsonrpc="2.0", method="tools/call", params=dict(name="starter_load_summary"), id=7)).encode()
         headers = ["POST /mcp HTTP/1.1", f"Host: {http.BIND}:{self.port}", f"Accept: {ACCEPT}",
-                   "Content-Type: application/json", f"Mcp-Session-Id: {sid}", f"Content-Length: {len(msg)}"]
+                   "Content-Type: application/json", f"Mcp-Session-Id: {sid}", f"Content-Length: {len(msg)}",
+                   f"Authorization: {self.bearer}"]
         writer.write(("\r\n".join(headers) + "\r\n\r\n").encode() + msg)
         await writer.drain()
         router = self.routers[0]
@@ -176,7 +270,7 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
         origin = "http://127.0.0.1:8080"
         for headers in ({"Host": "other.invalid"}, {"Origin": origin}, {"Origin": "null"}):
             self.assertEqual((await self.rpc("initialize", params=INIT, headers=headers))[0], 403)
-        async with http.listen(Observer, origin=origin) as local:
+        async with http.listen(Observer, origin=origin, grants=self.grants) as local:
             port = local.sockets[0].getsockname()[1]
             for candidate, code in ((origin, 200), (origin + "1", 403)):
                 reply = await self.rpc("initialize", params=INIT, headers={"Origin": candidate}, port=port)
@@ -200,3 +294,35 @@ class LoopbackTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.rpc("initialize", params=INIT))[0], 503)
             self.assertEqual((await self.exchange("DELETE", sid=sid))[0], 204)
             await self.start()
+
+
+class LocalIssuerTests(unittest.TestCase):
+    def test_snapshot_rejects_malformed_and_duplicate_records(self):
+        issuer = LocalIssuer()
+        token = issuer.issue("operator", "client", [DISCOVER])
+        data = issuer.snapshot()
+        self.assertFalse(token.encode() in data)
+        self.assertFalse(token in repr(Grants(data).authenticate({"authorization": "Bearer " + token})))
+        obj = json.loads(data)
+        record, = obj["grants"]
+        for invalid in (b"", b"{}", b'{"audience":1,"audience":2}', b"x" * 65537):
+            with self.assertRaises(ValueError):
+                Grants(invalid)
+        for rows in ([], [record, record], [dict(record, exp=True)], [dict(record, scope="")],
+                     [dict(record, scope="discovery *")], [dict(record, scope="discovery discovery")],
+                     [dict(record, active=1)], [dict(record, extra=token)]):
+            with self.assertRaises(ValueError) as error:
+                Grants(json.dumps(dict(obj, grants=rows)).encode())
+            self.assertFalse(token in str(error.exception))
+
+    def test_only_permitted_grants_can_start_sessions(self):
+        issuer = LocalIssuer()
+        for scopes, lifetime in (([], 60), (["*"], 60), ([READ], 0), ([READ], 3601)):
+            with self.assertRaises(ValueError):
+                issuer.issue("alpha", "first", scopes, lifetime=lifetime)
+        token = issuer.issue("alpha", "first", [WRITE])
+        grant = Grants(issuer.snapshot()).authenticate({"authorization": "bearer " + token})
+        with self.assertRaises(http.Denied) as error:
+            grant.authorize(dict(method="initialize"))
+        self.assertEqual(error.exception.status, 403)
+        self.assertIn('scope="discovery"', error.exception.challenge)

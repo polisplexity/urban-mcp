@@ -7,11 +7,14 @@ from hashlib import sha256
 from http.client import HTTPConnection
 import json
 import os
+import secrets
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
+from uuid import uuid4
 
 
 def require(ok, reason):
@@ -73,13 +76,35 @@ def check_failure(reply, code):
             and len(json.dumps(reply).encode()) <= 1024, "Invalid recovery guidance")
 
 
-async def check_http(python, entry, env, version, work):
+def http_fixture():
+    """Independently provision disposable grants without importing source into the wheel."""
+    audience = uuid4().urn
+    tokens, records = {}, []
+    for subject, scope in (("calc", "discovery jobs:run"), ("reader", "discovery projects:read"),
+                           ("editor", "discovery projects:read projects:write"),
+                           ("expired", "discovery"), ("other", "discovery")):
+        token = secrets.token_urlsafe(32)
+        tokens[subject] = token
+        records.append(dict(sha256=sha256(token.encode()).hexdigest(), iss="https://issuer.urban-mcp.invalid",
+                            aud=uuid4().urn if subject == "other" else audience,
+                            active=True, sub=subject, client_id="wheel-check", scope=scope,
+                            exp=int(time.time()) + (-60 if subject == "expired" else 300)))
+    return tokens, json.dumps(dict(audience=audience, grants=records)).encode()
+
+
+async def check_http(python, entry, env, version, work, *, scratch=False):
     """Compare the installed launcher across real pipes and direct loopback sockets."""
+    tokens, snapshot = http_fixture()
+    extra = ["--scratch-projects"] if scratch else []
     # Invoke the CLI in the child interpreter to avoid orphaned wrapper processes on Windows.
     proc = await asyncio.create_subprocess_exec(
         python, "-I", "-B", "-c", "from urban_mcp_launcher.cli import main; raise SystemExit(main())",
-        "serve-http", cwd=work, env=env, stdout=asyncio.subprocess.PIPE)
+        "serve-http", "--grants-stdin", *extra, cwd=work, env=env, stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
+        proc.stdin.write(snapshot)
+        await proc.stdin.drain()
+        proc.stdin.close()
         url = (await asyncio.wait_for(proc.stdout.readline(), 10)).decode().strip()
         prefix = "http://127.0.0.1:"
         require(url.startswith(prefix) and url.endswith("/mcp"), "Unexpected HTTP bind")
@@ -91,16 +116,55 @@ async def check_http(python, entry, env, version, work):
                 body = json.dumps(message).encode() if message is not None else None
                 channel.request(method, "/mcp", body, headers)
                 response = channel.getresponse()
-                return response.status, response.getheader("Mcp-Session-Id"), response.read()
+                data = response.read()
+                require(all(t.encode() not in data and t not in str(response.getheaders()) for t in tokens.values()),
+                        "Credential in HTTP response")
+                return response.status, response.getheader("Mcp-Session-Id"), data
 
         hello = dict(jsonrpc="2.0", id=0, method="initialize", params=dict(
             protocolVersion="2025-11-25", capabilities={}, clientInfo=dict(name="wheel-check", version="1")))
-        status, sid, raw = await asyncio.to_thread(exchange, "POST", hello)
-        require(status == 200 and sid and response_result(json.loads(raw), 0)["serverInfo"]["version"] == version,
-                "HTTP initialization failed")
-        headers.update({"Mcp-Session-Id": sid, "MCP-Protocol-Version": "2025-11-25"})
-        initialized = dict(jsonrpc="2.0", method="notifications/initialized")
-        require(await asyncio.to_thread(exchange, "POST", initialized) == (202, None, b""), "Handshake failed")
+        for subject in (None, "expired", "other"):
+            if subject:
+                headers["Authorization"] = "Bearer " + tokens[subject]
+            require(await asyncio.to_thread(exchange, "POST", hello) == (401, None, b""), "Invalid grant accepted")
+
+        async def start(subject):
+            headers.pop("Mcp-Session-Id", None)
+            headers["Authorization"] = "Bearer " + tokens[subject]
+            status, sid, raw = await asyncio.to_thread(exchange, "POST", hello)
+            require(status == 200 and sid and response_result(json.loads(raw), 0)["serverInfo"]["version"] == version,
+                    "HTTP initialization failed")
+            headers.update({"Mcp-Session-Id": sid, "MCP-Protocol-Version": "2025-11-25"})
+            initialized = dict(jsonrpc="2.0", method="notifications/initialized")
+            require(await asyncio.to_thread(exchange, "POST", initialized) == (202, None, b""), "Handshake failed")
+
+        if scratch:
+            async def invoke(ident, name, expected, /, **arguments):
+                msg = dict(jsonrpc="2.0", id=ident, method="tools/call", params=dict(name=name, arguments=arguments))
+                status, _, raw = await asyncio.to_thread(exchange, "POST", msg)
+                require(status == expected, "Unexpected HTTP scope decision")
+                if status == 200:
+                    return answer(response_result(json.loads(raw), ident))
+                require(not raw, "Unexpected denial content")
+
+            await start("reader")
+            await invoke(1, "create_project", 403, name="Prohibited")
+            await invoke(2, "starter_load_summary", 403)
+            require((await invoke(3, "list_projects", 200))["projects"] == [], "Denied write changed state")
+            require((await asyncio.to_thread(exchange, "DELETE"))[0] == 204, "Reader disconnect failed")
+            await start("editor")
+            created = (await invoke(1, "create_project", 200, name="Synthetic project"))["project"]
+            await invoke(2, "select_project", 200, project_id=created["project_id"])
+            listing = await invoke(3, "list_projects", 200)
+            require(listing["projects"] == [created] and listing["selected_project_id"] == created["project_id"],
+                    "Scoped project mismatch")
+            await invoke(4, "starter_load_summary", 403)
+            require((await asyncio.to_thread(exchange, "DELETE"))[0] == 204, "Editor disconnect failed")
+            require(not list(Path(env["TMP"]).glob("urban-http-*")), "Temporary project survived DELETE")
+            print("Passed HTTP project reads and writes, denied execution, unchanged state and cleanup.")
+            return
+
+        await start("calc")
         profile = dict(start_utc="2026-01-01T00:00:00Z", unit="W", interval_minutes=60,
                        series={"a": [1000, 2000], "b": [2000, 0]})
         checks = [(name, {}) for name in ("tools/list", "resources/list", "resources/templates/list", "prompts/list")]
@@ -125,6 +189,8 @@ async def check_http(python, entry, env, version, work):
         if proc.returncode is None:
             proc.terminate()
         await asyncio.wait_for(proc.wait(), 10)
+        logs = await proc.stdout.read() + await proc.stderr.read()
+        require(all(t.encode() not in logs for t in tokens.values()), "Credential in launcher output")
 
 
 async def session(entry, env, version, work):
@@ -772,6 +838,7 @@ def check(wheel, root, geo_wheels=None):
         preserved()
         print(f"Passed {client} launch, starter operation, recovery and JSON export.")
     asyncio.run(check_http(python, entry, env, version, work))
+    asyncio.run(check_http(python, entry, env, version, work, scratch=True))
     preserved()
     storage = root / "project storage"
     storage.mkdir()

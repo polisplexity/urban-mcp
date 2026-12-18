@@ -9,6 +9,7 @@ import secrets
 import time
 
 from . import unified_mcp as mcp
+from .http_auth import Denied, Grants
 from .storage import unique_fields
 
 
@@ -88,6 +89,7 @@ async def read_request(reader, authority, origin):
 class Session:
     router: object
     version: str
+    grant: object = field(repr=False)
     initialized: bool = False
     pending: dict = field(default_factory=dict)
     touched: float = field(default_factory=time.monotonic)
@@ -136,18 +138,23 @@ class Session:
 
 
 class Endpoint:
-    def __init__(self, factory, origin):
+    def __init__(self, factory, origin, grants):
+        if not isinstance(grants, Grants):
+            raise ValueError("Local issuer configuration required.")
+        self.grants = grants
         self.factory = factory
         self.origin = origin
         self.sessions = {}
         self.connections = set()
 
     async def dispatch(self, headers, msg):
+        grant = self.grants.authenticate(headers)
         sid = headers.get("mcp-session-id")
         version = headers.get("mcp-protocol-version")
         if version is not None and version not in VERSIONS:
             raise Reject(400)
         if msg is not None and msg["method"] == "initialize":
+            grant.authorize(msg)
             params = msg.get("params", {})
             info = params.get("clientInfo")
             if (sid is not None or "id" not in msg or not isinstance(params.get("protocolVersion"), str)
@@ -165,13 +172,17 @@ class Endpoint:
                 await router.close()
                 return 200, dict(jsonrpc="2.0", id=msg["id"], **reply), None
             sid = secrets.token_hex(32)
-            self.sessions[sid] = Session(router, reply["result"]["protocolVersion"])
+            self.sessions[sid] = Session(router, reply["result"]["protocolVersion"], grant)
             return 200, dict(jsonrpc="2.0", id=msg["id"], **reply), sid
         if not sid:
             raise Reject(400)
-        if sid not in self.sessions:
+        session = self.sessions.get(sid)
+        if session is None or session.grant is not grant:
             raise Reject(404)
-        session = self.sessions[sid]
+        if not grant.authorize(msg):
+            if "id" not in msg:
+                raise Reject(400)
+            return 200, dict(jsonrpc="2.0", id=msg["id"], error=mcp.protocol_failure(-32601)), None
         if not session.pending and time.monotonic() - session.touched >= IDLE_SECONDS:
             await self.sessions.pop(sid).close()
             raise Reject(404)
@@ -184,6 +195,7 @@ class Endpoint:
         return await session.post(msg)
 
     async def handle(self, reader, writer):
+        challenge = None
         try:
             if len(self.connections) > 32:
                 raise Reject(503)
@@ -192,6 +204,9 @@ class Endpoint:
                 headers, msg = await read_request(reader, authority, self.origin)
             status, result, sid = await self.dispatch(headers, msg)
             body = mcp.encode(result) if result is not None else b""
+        except Denied as exc:
+            status, body, sid = exc.status, b"", None
+            challenge = exc.challenge
         except Reject as exc:
             status, body, sid = exc.args[0], b"", None
         except (ValueError, RecursionError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
@@ -201,6 +216,8 @@ class Endpoint:
         except Exception:
             status, body, sid = 500, b"", None
         fields = [f"HTTP/1.1 {status} {HTTPStatus(status).phrase}", "Connection: close", "Cache-Control: no-store"]
+        if challenge:
+            fields.append("WWW-Authenticate: " + challenge)
         if status != 204:
             fields.append(f"Content-Length: {len(body)}")
         if body:
@@ -247,9 +264,9 @@ class Endpoint:
 
 
 @asynccontextmanager
-async def listen(factory, *, bind=BIND, port=0, origin=None):
+async def listen(factory, *, grants, bind=BIND, port=0, origin=None):
     validate(bind, port, origin)
-    endpoint = Endpoint(factory, origin)
+    endpoint = Endpoint(factory, origin, grants)
     server = await asyncio.start_server(endpoint.accept, bind, port, limit=16384, backlog=32)
     expiry = asyncio.create_task(endpoint.expire())
     try:
