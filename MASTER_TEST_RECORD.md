@@ -2,6 +2,37 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## 18 December 2026 — Urban MCP #120 engineering prerelease rehearsal
+
+**Purpose** Municipal continuity verification, baseline 0.9.0.dev5 to
+candidate 1.0.0rc1 and rollback to 0.9.0.dev5.
+
+**Platforms tested**
+
+- Windows, Python 3.11.9, wheels built on this platform.
+- Isolated offline Linux x86_64, Python 3.12.14, same Windows-built wheel
+  files used unchanged.
+
+**Procedure** Two synthetic projects are created once under the
+baseline installation. Each stage runs the full contract check against both
+projects, selecting each project and computing 8 kW and 6.5 kWh loads. Storage
+snapshots are taken before and after each contract check. Returned metadata
+lists are compared across all three stages. The post-rollback snapshot is
+compared against the post-baseline snapshot.
+
+**Correction in this release** Review of the previous rehearsal identified
+that the post-rollback storage snapshot was not compared against the
+post-baseline snapshot. This check has been added to `run_rehearsal`.
+
+**Reference files** See [docs/candidate.md](docs/candidate.md) and
+[docs/candidate.sha256](docs/candidate.sha256) for build instructions and recorded digests.
+
+**Limits** Results cover only the configurations listed above. No macOS
+testing was performed. Reproducible builds are not claimed across different
+builder environments. This record covers the engineering prerelease rehearsal
+only. No stable release, publication, or independent qualification has
+occurred.
+
 ## Urban MCP #119 — Staging rehearsal
 
 **Date** 18 December 2026
