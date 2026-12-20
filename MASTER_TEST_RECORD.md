@@ -2,6 +2,10 @@
 
 This is the project entry point for evidence: what we tested, why it matters to a municipality, and how far the evidence supports a claim. A catalog entry, a successful container startup and a tool listing do not establish a working capability.
 
+## 20 December 2026 — León transfer and Celaya station-area access
+
+The [municipal mobility case](cases/leon-celaya-mobility/README.md) documents the RI-01 to L-01 transfer at Terminal San Jerónimo and reproduces two shortest walks each with and without a modeled street closure in Celaya. In León, the published routes share the terminal, while platform assignments, walking distance, wait and step-free continuity require observation. In Celaya, removing one graph edge adds 195.67 m from the bus terminal and 309.19 m from Madero. The walks end at a provisional intersection. They were reproduced against the comparator's archived OpenStreetMap graph. The public asset supports an independent geometry and time check. The case records source versions, rights, procedures and field limits. Repository validation and all 743 unit tests passed on Windows with pinned geographic dependencies. The installed walking adapter retains its existing city coverage.
+
 ## 18 December 2026 — Urban MCP #121 release candidate audit
 
 Candidate wheel `urban_mcp-1.0.0rc1-py3-none-any.whl` (SHA-256
